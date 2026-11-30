@@ -14,6 +14,18 @@ export interface PaybackApiResponse {
   data?: PaybackAnalysisResponse;
 }
 
+interface PaybackCacheEntry {
+  data: PaybackAnalysisResponse;
+  cachedAt: number;
+}
+
+const paybackMemoryCache = new Map<string, PaybackCacheEntry>();
+export const PAYBACK_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutos de cache em memória
+
+export function clearPaybackCache(): void {
+  paybackMemoryCache.clear();
+}
+
 export default async function handlePayback(
   request: NextApiRequest,
   response: NextApiResponse<PaybackApiResponse>
@@ -107,6 +119,7 @@ export default async function handlePayback(
           capexNotes: capexNotes ? capexNotes.trim() : null,
         },
       });
+      paybackMemoryCache.delete(extractedUserId);
     } catch (saveError: unknown) {
       console.error("[Payback API] Erro ao salvar configurações de CAPEX:", saveError);
       response.status(500).json({
@@ -118,6 +131,23 @@ export default async function handlePayback(
   }
 
   try {
+    const isTest = process.env.NODE_ENV === "test";
+    const skipCache =
+      (isTest && request.headers?.["x-enable-cache"] !== "true") ||
+      request.headers?.["x-skip-cache"] === "true";
+
+    if (!skipCache && paybackMemoryCache.has(extractedUserId)) {
+      const entry = paybackMemoryCache.get(extractedUserId)!;
+      if (Date.now() - entry.cachedAt < PAYBACK_CACHE_TTL_MS) {
+        response.setHeader("X-Cache", "HIT");
+        response.status(200).json({
+          success: true,
+          data: entry.data,
+        });
+        return;
+      }
+    }
+
     const configuration = await prisma.userConfiguration.findUnique({
       where: { userId: extractedUserId },
     });
@@ -154,7 +184,7 @@ export default async function handlePayback(
         batteryCycles: true,
       },
       orderBy: { executedAt: "asc" },
-      take: 50000,
+      take: 5000,
     });
 
     const reportService = AnalyticalReportService.getInstance();
@@ -178,6 +208,14 @@ export default async function handlePayback(
       now,
     });
 
+    if (!skipCache) {
+      paybackMemoryCache.set(extractedUserId, {
+        data: paybackData,
+        cachedAt: Date.now(),
+      });
+    }
+
+    response.setHeader("X-Cache", "MISS");
     response.status(200).json({
       success: true,
       data: paybackData,

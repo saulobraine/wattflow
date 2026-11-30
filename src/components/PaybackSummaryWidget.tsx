@@ -23,10 +23,17 @@ export interface PaybackSummaryWidgetProps {
 export function PaybackSummaryWidget({
   className = "",
   initialData = null,
-  refreshIntervalMs = 60000,
+  refreshIntervalMs = 300000,
 }: PaybackSummaryWidgetProps) {
   const [data, setData] = useState<PaybackAnalysisResponse | null>(initialData);
   const [isLoading, setIsLoading] = useState<boolean>(!initialData);
+
+  useEffect(() => {
+    if (initialData) {
+      setData(initialData);
+      setIsLoading(false);
+    }
+  }, [initialData]);
 
   const fetchPayback = async () => {
     try {
@@ -43,9 +50,9 @@ export function PaybackSummaryWidget({
   };
 
   useEffect(() => {
-    if (!initialData) {
-      fetchPayback();
-    }
+    if (initialData) return;
+
+    fetchPayback();
     const interval = setInterval(fetchPayback, refreshIntervalMs);
     return () => clearInterval(interval);
   }, [initialData, refreshIntervalMs]);

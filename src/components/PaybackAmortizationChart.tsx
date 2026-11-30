@@ -54,7 +54,7 @@ interface ChartGeometry {
 
 export function PaybackAmortizationChart({
   className = "",
-  refreshIntervalMs = 60000,
+  refreshIntervalMs = 300000,
 }: PaybackAmortizationChartProps) {
   const [data, setData] = useState<PaybackAnalysisResponse | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);

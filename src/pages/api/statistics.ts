@@ -759,7 +759,12 @@ export default async function handleStatistics(
 
   try {
     const liveService = new LiveTelemetryService(prisma);
-    await liveService.syncIfStale(extractedUserId, 2000);
+    const syncPromise = liveService.syncIfStale(extractedUserId, 2000);
+    if (syncPromise && typeof syncPromise.catch === "function") {
+      syncPromise.catch((err) => {
+        console.warn("[Statistics API] Sincronização em background falhou:", err);
+      });
+    }
 
     const nowTimestamp = Date.now();
     const twentyFourHoursAgo = new Date(nowTimestamp - 24 * 60 * 60 * 1000);
@@ -775,6 +780,7 @@ export default async function handleStatistics(
             executedAt: { gte: twentyFourHoursAgo },
           },
           orderBy: { executedAt: "desc" },
+          take: 500,
         },
       },
     });
@@ -794,54 +800,69 @@ export default async function handleStatistics(
     let switchSpanDays = 0;
 
     if (configuration) {
-      const thirtyDaysAgo = new Date(nowTimestamp - 30 * 24 * 60 * 60 * 1000);
-      const switchingLogs = await prisma.syncExecutionLog.findMany({
-        where: {
-          userConfigurationId: configuration.id,
-          executedAt: { gte: thirtyDaysAgo },
-          actionTriggered: {
-            in: [
-              "ENABLE_ECOFLOW_AC",
-              "DISABLE_ECOFLOW_AC",
-              "BATTERY_HIGH_DISCHARGE",
-              "BATTERY_LOW_RECHARGE",
-            ],
+      const totalDaysActive = configuration.createdAt
+        ? (nowTimestamp - new Date(configuration.createdAt).getTime()) / (1000 * 60 * 60 * 24)
+        : 0;
+      const currentCycles = configuration.atsCurrentCycles ?? 0;
+
+      // Se o contador canônico for válido, calculateAtsHealth usa fonte primária imediatamente,
+      // dispensando varredura pesada de 30 dias na tabela de logs.
+      if (totalDaysActive < 2 || currentCycles <= 0) {
+        const thirtyDaysAgo = new Date(nowTimestamp - 30 * 24 * 60 * 60 * 1000);
+        const switchingLogs = await prisma.syncExecutionLog.findMany({
+          where: {
+            userConfigurationId: configuration.id,
+            executedAt: { gte: thirtyDaysAgo },
+            actionTriggered: {
+              in: [
+                "ENABLE_ECOFLOW_AC",
+                "DISABLE_ECOFLOW_AC",
+                "BATTERY_HIGH_DISCHARGE",
+                "BATTERY_LOW_RECHARGE",
+              ],
+            },
           },
-        },
-        orderBy: { executedAt: "asc" },
-      });
+          select: {
+            executedAt: true,
+            actionTriggered: true,
+            executionDetails: true,
+          },
+          orderBy: { executedAt: "asc" },
+          take: 200,
+        });
 
-      // Filtrar apenas comutações físicas reais, ignorando logs onde o estado foi apenas mantido (polling repetido)
-      const realSwitchingLogs = switchingLogs.filter((log) => {
-        const details = (log.executionDetails || "").toLowerCase();
-        const isMaintained =
-          details.includes("mantida") ||
-          details.includes("mantido") ||
-          details.includes("já está ligada") ||
-          details.includes("já está desligada") ||
-          details.includes("estados atuais mantidos") ||
-          log.actionTriggered === "HOLD_CURRENT_STATE";
+        // Filtrar apenas comutações físicas reais, ignorando logs onde o estado foi apenas mantido (polling repetido)
+        const realSwitchingLogs = switchingLogs.filter((log) => {
+          const details = (log.executionDetails || "").toLowerCase();
+          const isMaintained =
+            details.includes("mantida") ||
+            details.includes("mantido") ||
+            details.includes("já está ligada") ||
+            details.includes("já está desligada") ||
+            details.includes("estados atuais mantidos") ||
+            log.actionTriggered === "HOLD_CURRENT_STATE";
 
-        if (isMaintained) {
-          return false;
+          if (isMaintained) {
+            return false;
+          }
+
+          const isRealAction =
+            log.actionTriggered === "ENABLE_ECOFLOW_AC" ||
+            log.actionTriggered === "DISABLE_ECOFLOW_AC";
+          const hasSwitchKeyword =
+            details.includes("comutou") ||
+            details.includes("transferida") ||
+            details.includes("cargas transferidas");
+
+          return isRealAction || hasSwitchKeyword;
+        });
+
+        recentSwitchCount = realSwitchingLogs.length;
+        if (realSwitchingLogs.length >= 2) {
+          const firstTime = realSwitchingLogs[0].executedAt.getTime();
+          const lastTime = realSwitchingLogs[realSwitchingLogs.length - 1].executedAt.getTime();
+          switchSpanDays = Math.max(1, (lastTime - firstTime) / (1000 * 60 * 60 * 24));
         }
-
-        const isRealAction =
-          log.actionTriggered === "ENABLE_ECOFLOW_AC" ||
-          log.actionTriggered === "DISABLE_ECOFLOW_AC";
-        const hasSwitchKeyword =
-          details.includes("comutou") ||
-          details.includes("transferida") ||
-          details.includes("cargas transferidas");
-
-        return isRealAction || hasSwitchKeyword;
-      });
-
-      recentSwitchCount = realSwitchingLogs.length;
-      if (realSwitchingLogs.length >= 2) {
-        const firstTime = realSwitchingLogs[0].executedAt.getTime();
-        const lastTime = realSwitchingLogs[realSwitchingLogs.length - 1].executedAt.getTime();
-        switchSpanDays = Math.max(1, (lastTime - firstTime) / (1000 * 60 * 60 * 24));
       }
     }
 

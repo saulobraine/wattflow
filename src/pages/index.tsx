@@ -250,9 +250,9 @@ export default function DashboardPage() {
     onPoll: fetchDashboardStatus,
   });
 
-  // Polling espaçado de 60s exclusivo para as estatísticas analíticas pesadas (Open-Meteo, BMS e Payback)
+  // Polling espaçado de 2 minutos para as estatísticas analíticas pesadas (Open-Meteo, BMS e Payback)
   useVisibilityPolling({
-    pollingIntervalMs: 60000,
+    pollingIntervalMs: 120000,
     onPoll: fetchStatistics,
   });
 
