@@ -33,7 +33,7 @@ export function AtsHealthWidget({
   compact = false,
   className = "",
   initialData = null,
-  refreshIntervalMs = 30000,
+  refreshIntervalMs = 300000,
 }: AtsHealthWidgetProps) {
   const [data, setData] = useState<AtsHealthMetrics | null>(initialData);
   const [isLoading, setIsLoading] = useState<boolean>(!initialData);
@@ -46,6 +46,8 @@ export function AtsHealthWidget({
   }, [initialData]);
 
   useEffect(() => {
+    if (initialData) return;
+
     let isMounted = true;
 
     const fetchAtsHealth = async () => {
@@ -64,9 +66,7 @@ export function AtsHealthWidget({
       }
     };
 
-    if (!initialData) {
-      fetchAtsHealth();
-    }
+    fetchAtsHealth();
 
     const interval = setInterval(fetchAtsHealth, refreshIntervalMs);
     return () => {

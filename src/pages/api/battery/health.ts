@@ -18,6 +18,62 @@ export interface BatteryHealthApiResponse {
   data?: BatteryHealthMetrics;
 }
 
+const bmsRefreshAttempts = new Map<string, number>();
+
+async function triggerBackgroundBmsFetch(userId: string, configurationId: string): Promise<void> {
+  try {
+    const configRepo = new ConfigurationRepository(prisma);
+    const activeConfig = await configRepo.findActiveConfigurationByUserId(userId);
+    if (!activeConfig) return;
+
+    let ecoflowCreds: EcoFlowCredentials | undefined;
+    activeConfig.configuration.provideCredentialsBundle((bundle) => {
+      bundle.provideEcoFlowCredentials((creds) => {
+        ecoflowCreds = creds;
+      });
+    });
+
+    let targetDevice: DeviceSerialNumber | undefined;
+    activeConfig.configuration.provideAutomationProfile((profile) => {
+      profile.provideDevicePair((devices) => {
+        devices.provideEcoFlowSerialNumber((serial) => {
+          targetDevice = new DeviceSerialNumber(serial);
+        });
+      });
+    });
+
+    if (ecoflowCreds && targetDevice) {
+      const endpoint = activeConfig.ecoflowEndpointRegion || "https://api.ecoflow.com";
+      const client = new EcoFlowHttpClient(ecoflowCreds, endpoint);
+      const telemetry = await client.fetchDeviceTelemetry(targetDevice);
+
+      let fetchedTemp: number | null = null;
+      let fetchedSoh: number | null = null;
+      let fetchedCycles: number | null = null;
+
+      if (telemetry.batteryTempCelsius !== null && telemetry.batteryTempCelsius !== undefined) {
+        fetchedTemp = telemetry.batteryTempCelsius;
+      }
+      if (telemetry.batterySoh !== null && telemetry.batterySoh !== undefined) {
+        fetchedSoh = telemetry.batterySoh;
+      }
+      if (telemetry.batteryCycles !== null && telemetry.batteryCycles !== undefined) {
+        fetchedCycles = telemetry.batteryCycles;
+      }
+
+      if (fetchedTemp !== null || fetchedSoh !== null || fetchedCycles !== null) {
+        await configRepo.updateBmsTelemetry(configurationId, {
+          tempCelsius: fetchedTemp,
+          soh: fetchedSoh,
+          cycles: fetchedCycles,
+        });
+      }
+    }
+  } catch (activeReadErr) {
+    console.warn("[BatteryHealth API] Leitura ativa de inicialização BMS em background falhou:", activeReadErr);
+  }
+}
+
 export default async function handleBatteryHealth(
   request: NextApiRequest,
   response: NextApiResponse<BatteryHealthApiResponse>
@@ -106,62 +162,11 @@ export default async function handleBatteryHealth(
     let amps = liveTelemetry?.batteryAmps ?? null;
 
     if (temp === null && cycles === null && soh === null) {
-      try {
-        const configRepo = new ConfigurationRepository(prisma);
-        const activeConfig = await configRepo.findActiveConfigurationByUserId(extractedUserId);
-        if (activeConfig) {
-          let ecoflowCreds: EcoFlowCredentials | undefined;
-          activeConfig.configuration.provideCredentialsBundle((bundle) => {
-            bundle.provideEcoFlowCredentials((creds) => {
-              ecoflowCreds = creds;
-            });
-          });
-
-          let targetDevice: DeviceSerialNumber | undefined;
-          activeConfig.configuration.provideAutomationProfile((profile) => {
-            profile.provideDevicePair((devices) => {
-              devices.provideEcoFlowSerialNumber((serial) => {
-                targetDevice = new DeviceSerialNumber(serial);
-              });
-            });
-          });
-
-          if (ecoflowCreds && targetDevice) {
-            const endpoint = activeConfig.ecoflowEndpointRegion || "https://api.ecoflow.com";
-            const client = new EcoFlowHttpClient(ecoflowCreds, endpoint);
-            const telemetry = await client.fetchDeviceTelemetry(targetDevice);
-
-            if (telemetry.batteryTempCelsius !== null && telemetry.batteryTempCelsius !== undefined) {
-              temp = telemetry.batteryTempCelsius;
-            }
-            if (telemetry.batterySoh !== null && telemetry.batterySoh !== undefined) {
-              soh = telemetry.batterySoh;
-            }
-            if (telemetry.batteryCycles !== null && telemetry.batteryCycles !== undefined) {
-              cycles = telemetry.batteryCycles;
-            }
-            if (telemetry.batteryVoltageVolts !== null && telemetry.batteryVoltageVolts !== undefined) {
-              volts = telemetry.batteryVoltageVolts;
-            }
-            if (telemetry.batteryAmperageAmps !== null && telemetry.batteryAmperageAmps !== undefined) {
-              amps = telemetry.batteryAmperageAmps;
-            }
-
-            if (temp !== null || soh !== null || cycles !== null) {
-              configRepo
-                .updateBmsTelemetry(configuration.id, {
-                  tempCelsius: temp,
-                  soh,
-                  cycles,
-                })
-                .catch((saveErr) => {
-                  console.warn("[BatteryHealth API] Falha ao persistir leitura ativa de BMS:", saveErr);
-                });
-            }
-          }
-        }
-      } catch (activeReadErr) {
-        console.warn("[BatteryHealth API] Leitura ativa de inicialização BMS falhou:", activeReadErr);
+      const now = Date.now();
+      const lastAttempt = bmsRefreshAttempts.get(extractedUserId) ?? 0;
+      if (now - lastAttempt > 15 * 60 * 1000) {
+        bmsRefreshAttempts.set(extractedUserId, now);
+        void triggerBackgroundBmsFetch(extractedUserId, configuration.id);
       }
     }
 

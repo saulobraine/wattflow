@@ -113,7 +113,12 @@ export default async function handleDashboardStatus(
 
     if (!isMqttConnected) {
       const liveService = new LiveTelemetryService(prisma);
-      await liveService.syncIfStale(extractedUserId, 90000);
+      const syncPromise = liveService.syncIfStale(extractedUserId, 90000);
+      if (syncPromise && typeof syncPromise.catch === "function") {
+        syncPromise.catch((syncError) => {
+          console.warn("[DashboardStatus API] Sincronização em background falhou:", syncError);
+        });
+      }
     }
 
     const configuration = await prisma.userConfiguration.findUnique({

@@ -223,7 +223,7 @@ export function Layout({ children, title }: LayoutProps) {
               </nav>
 
               {/* Indicador de Status SSE / Conexão em Tempo Real */}
-              <ConnectionStatusIndicator className="app-connection-status" />
+              <ConnectionStatusIndicator compact={true} className="app-connection-status" />
 
               {/* Botão de Acesso Direto ao Modo Kiosk (Wall Panel) */}
               <Tooltip enabled={true}>
@@ -231,10 +231,10 @@ export function Layout({ children, title }: LayoutProps) {
                   <TransitionLink
                     href="/kiosk"
                     aria-label="Abrir Modo Kiosk (Painel de Parede)"
-                    className={`flex items-center rounded-lg font-medium transition-all duration-300 active:scale-95 text-slate-300 hover:text-emerald-300 bg-slate-900/60 hover:bg-emerald-500/10 border border-slate-800 hover:border-emerald-500/30 shadow-sm ${
+                    className={`flex items-center justify-center rounded-lg font-medium transition-all duration-300 active:scale-95 text-slate-300 hover:text-emerald-300 bg-slate-900/60 hover:bg-emerald-500/10 border border-slate-800 hover:border-emerald-500/30 shadow-sm ${
                       isScrolled
-                        ? "px-2 py-1.5 text-xs gap-1.5"
-                        : "px-2.5 sm:px-3 py-2 text-sm gap-2"
+                        ? "p-1.5 text-xs"
+                        : "p-2 sm:px-2.5 text-sm"
                     }`}
                   >
                     <Monitor
@@ -243,7 +243,6 @@ export function Layout({ children, title }: LayoutProps) {
                       }`}
                       aria-hidden="true"
                     />
-                    <span className="hidden sm:inline font-semibold">Kiosk</span>
                   </TransitionLink>
                 </TooltipTrigger>
                 <TooltipContent side="bottom">Modo Kiosk (Painel de Parede)</TooltipContent>

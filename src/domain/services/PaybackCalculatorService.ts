@@ -3,6 +3,7 @@ export interface PaybackAnalysisResponse {
   totalCapexBrl: number;
   installationDateIso: string;
   daysInOperation: number;
+  activeDaysInOperation?: number;
   totalAccumulatedSavingsBrl: number;
   amortizedAmountBrl: number;
   remainingBalanceBrl: number;
@@ -78,6 +79,7 @@ export class PaybackCalculatorService {
     annualEnergyInflationRate?: number;
     targetPaybackYears?: number;
     now?: Date;
+    activeDaysInOperation?: number;
   }): PaybackAnalysisResponse {
     const now = params.now ?? new Date();
     const totalCapexBrl = Math.max(0, Number(params.totalCapexBrl ?? 0));
@@ -102,6 +104,7 @@ export class PaybackCalculatorService {
         totalCapexBrl: 0,
         installationDateIso: parsedInstallationDate.toISOString(),
         daysInOperation: 0,
+        activeDaysInOperation: 0,
         totalAccumulatedSavingsBrl: Number(totalAccumulatedSavingsBrl.toFixed(2)),
         amortizedAmountBrl: 0,
         remainingBalanceBrl: 0,
@@ -134,8 +137,12 @@ export class PaybackCalculatorService {
 
     const elapsedMs = Math.max(0, now.getTime() - parsedInstallationDate.getTime());
     const daysInOperation = Math.max(1, Math.floor(elapsedMs / (1000 * 60 * 60 * 24)));
+    const activeDaysInOperation =
+      params.activeDaysInOperation !== undefined && params.activeDaysInOperation > 0
+        ? Math.min(daysInOperation, Math.max(1, params.activeDaysInOperation))
+        : daysInOperation;
 
-    const dailyVelocity = totalAccumulatedSavingsBrl / daysInOperation;
+    const dailyVelocity = totalAccumulatedSavingsBrl / activeDaysInOperation;
     const dailyAverageSavingsBrl = Number(dailyVelocity.toFixed(2));
     const monthlyProjectedSavingsBrl = Number((dailyVelocity * 30.4375).toFixed(2));
     const annualProjectedSavingsBrl = Number((dailyVelocity * 365.25).toFixed(2));
@@ -227,6 +234,7 @@ export class PaybackCalculatorService {
       totalCapexBrl: Number(totalCapexBrl.toFixed(2)),
       installationDateIso: parsedInstallationDate.toISOString(),
       daysInOperation,
+      activeDaysInOperation,
       totalAccumulatedSavingsBrl: Number(totalAccumulatedSavingsBrl.toFixed(2)),
       amortizedAmountBrl,
       remainingBalanceBrl,

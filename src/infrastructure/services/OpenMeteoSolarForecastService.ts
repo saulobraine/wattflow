@@ -284,7 +284,7 @@ export class OpenMeteoSolarForecastService {
         headers: {
           "User-Agent": "WattFlow-SmartEnergy/1.0",
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(3000),
       });
 
       if (!response.ok) {
@@ -452,7 +452,7 @@ export class OpenMeteoSolarForecastService {
         headers: {
           "User-Agent": "WattFlow-WeatherService/1.0",
         },
-        signal: AbortSignal.timeout(5000),
+        signal: AbortSignal.timeout(3000),
       });
 
       if (!response.ok) {

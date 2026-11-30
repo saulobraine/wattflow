@@ -23,10 +23,17 @@ export interface PaybackSummaryWidgetProps {
 export function PaybackSummaryWidget({
   className = "",
   initialData = null,
-  refreshIntervalMs = 60000,
+  refreshIntervalMs = 300000,
 }: PaybackSummaryWidgetProps) {
   const [data, setData] = useState<PaybackAnalysisResponse | null>(initialData);
   const [isLoading, setIsLoading] = useState<boolean>(!initialData);
+
+  useEffect(() => {
+    if (initialData) {
+      setData(initialData);
+      setIsLoading(false);
+    }
+  }, [initialData]);
 
   const fetchPayback = async () => {
     try {
@@ -43,9 +50,9 @@ export function PaybackSummaryWidget({
   };
 
   useEffect(() => {
-    if (!initialData) {
-      fetchPayback();
-    }
+    if (initialData) return;
+
+    fetchPayback();
     const interval = setInterval(fetchPayback, refreshIntervalMs);
     return () => clearInterval(interval);
   }, [initialData, refreshIntervalMs]);
@@ -228,6 +235,9 @@ export function PaybackSummaryWidget({
             </div>
             <span className="text-[11px] text-slate-500 font-mono">
               {data.daysInOperation} dias em operação
+              {data.activeDaysInOperation && data.activeDaysInOperation < data.daysInOperation
+                ? ` (${data.activeDaysInOperation} ativos)`
+                : ""}
             </span>
           </div>
           <span className="text-[10px] text-slate-500 font-mono">

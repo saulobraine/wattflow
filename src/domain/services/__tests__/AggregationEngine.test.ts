@@ -84,6 +84,47 @@ describe("AggregationEngine (Motor de Downsampling & Exportação Multitemporal)
       expect(result.summary.peakSolarWatts).toBe(0);
       expect(result.summary.gridAvoidancePercentage).toBe(0);
     });
+
+    it("alinha a janela 24h estritamente ao DIA ATUAL (00h00 às 23h59 BRT) a partir da meia-noite", () => {
+      // fixedRefDate = 2026-11-20T18:30:00.000Z (15:30 BRT)
+      // Meia-noite de Brasília = 2026-11-20T03:00:00.000Z (00:00 BRT)
+      const todayMidnight = AggregationEngine.getBrasiliaMidnight(fixedRefDate, 0);
+
+      // Log matinal às 08:15 BRT
+      const morningLog: RawTelemetryLog = {
+        executedAt: new Date(todayMidnight.getTime() + 8 * 3600000 + 15 * 60000),
+        solarInputWatts: 1400,
+        outputWatts: 350,
+        batteryPercentage: 80,
+      };
+
+      // Log noturno às 22:30 BRT (do mesmo dia)
+      const eveningLog: RawTelemetryLog = {
+        executedAt: new Date(todayMidnight.getTime() + 22 * 3600000 + 30 * 60000),
+        solarInputWatts: 0,
+        outputWatts: 500,
+        batteryPercentage: 65,
+      };
+
+      const result = AggregationEngine.aggregate({
+        logs: [morningLog, eveningLog],
+        range: "24h",
+        referenceDate: fixedRefDate,
+      });
+
+      expect(result.points).toHaveLength(96);
+      expect(result.points[0].label).toBe("00:00");
+      expect(result.points[95].label).toBe("23:45");
+
+      // O primeiro ponto do dia deve corresponder à meia-noite de Brasília
+      expect(new Date(result.points[0].timestamp).getTime()).toBe(todayMidnight.getTime());
+
+      // Ambos os logs de hoje foram integrados
+      expect(result.summary.peakSolarWatts).toBe(1400);
+      expect(result.summary.peakOutputWatts).toBe(500);
+      expect(result.summary.totalSolarGeneratedKwh).toBeGreaterThan(0);
+      expect(result.summary.totalConsumedKwh).toBeGreaterThan(0);
+    });
   });
 
   describe("Downsampling Janela 7 Dias ('7d')", () => {
