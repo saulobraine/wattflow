@@ -170,6 +170,38 @@ describe("PaybackCalculatorService - Módulo de Retorno sobre Investimento (Payb
       expect(result.dailyAverageSavingsBrl).toBe(0);
       expect(isNaN(result.amortizationPercentage)).toBe(false);
     });
+
+    it("calcula ritmo com base em activeDaysInOperation evitando diluição irreal por dias inativos antes do monitoramento", () => {
+      // Instalação teórica há 578 dias, mas monitoramento/geração ativa começou há apenas 2 dias (economia total R$ 1,70)
+      const installationDate = new Date(fixedNow.getTime() - 578 * 86400000);
+      const totalCapexBrl = 2000;
+      const totalAccumulatedSavingsBrl = 1.70;
+
+      const result = service.calculate({
+        totalCapexBrl,
+        installationDate,
+        totalAccumulatedSavingsBrl,
+        activeDaysInOperation: 2,
+        annualEnergyInflationRate: 6.5,
+        now: fixedNow,
+      });
+
+      expect(result.isConfigured).toBe(true);
+      expect(result.daysInOperation).toBe(578);
+      expect(result.activeDaysInOperation).toBe(2);
+      // Sem o fix, 1.70 / 578 gerava R$ 0.00/dia e R$ 0.09/mês.
+      // Com o fix baseado em activeDaysInOperation (2 dias): 1.70 / 2 = R$ 0.85/dia e R$ 25.87/mês.
+      expect(result.dailyAverageSavingsBrl).toBe(0.85);
+      expect(result.monthlyProjectedSavingsBrl).toBe(25.87);
+      expect(result.annualProjectedSavingsBrl).toBe(310.46);
+      expect(result.simplePayback.remainingYearsEstimate).toBeLessThan(10);
+      expect(result.simplePayback.remainingYearsEstimate).toBeGreaterThan(5);
+
+      // Curva projetada avança de forma realista e não reta no chão
+      const firstProjected = result.amortizationCurvePoints.find((p) => p.isProjected);
+      expect(firstProjected).toBeDefined();
+      expect(firstProjected!.accumulatedSavingsBrl).toBeGreaterThan(1.70);
+    });
   });
 });
 

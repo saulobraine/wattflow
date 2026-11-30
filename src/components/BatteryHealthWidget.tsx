@@ -39,7 +39,7 @@ export function BatteryHealthWidget({
   compact = false,
   className = "",
   initialData = null,
-  refreshIntervalMs = 60000,
+  refreshIntervalMs = 120000,
 }: BatteryHealthWidgetProps) {
   const [data, setData] = useState<BatteryHealthMetrics | null>(initialData);
   const [isLoading, setIsLoading] = useState<boolean>(!initialData);

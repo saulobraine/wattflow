@@ -37,7 +37,7 @@ export function TariffStatusBadge({
     if (!initialData) {
       fetchTariffStatus();
     }
-    const interval = setInterval(fetchTariffStatus, 60000);
+    const interval = setInterval(fetchTariffStatus, 300000);
     return () => clearInterval(interval);
   }, [initialData]);
 

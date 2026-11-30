@@ -51,11 +51,14 @@ services:
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,mode=1777,size=64m
-      - /app/.next/cache:rw,nosuid,uid=1001,gid=1001,mode=0755,size=128m
+      - /app/.next/cache:rw,nosuid,uid=1001,gid=1001,mode=0755,size=256m
     security_opt:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     networks:
       - wattflow_isolated_net
     depends_on:
@@ -66,6 +69,7 @@ services:
       - "${APP_BIND_IP:-127.0.0.1}:${APP_HOST_PORT:-3050}:3000"
     environment:
       NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=1536"
       HOME: /tmp
       CHECKPOINT_DISABLE: '1'
       DATABASE_URL: postgresql://${POSTGRES_USER:-wattflow}:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD is required}@postgres:5432/${POSTGRES_DB:-wattflow}?schema=public
@@ -86,7 +90,7 @@ services:
       resources:
         limits:
           cpus: "2.0"
-          memory: 1024M
+          memory: 2048M
 
   # -------------------------------------------------------------------------
   # 3. Agendador Automático do Cron Job (Sync Periódico de Energia)
@@ -100,6 +104,9 @@ services:
       - no-new-privileges:true
     cap_drop:
       - ALL
+    dns:
+      - 1.1.1.1
+      - 8.8.8.8
     networks:
       - wattflow_isolated_net
     depends_on:

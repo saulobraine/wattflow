@@ -198,30 +198,47 @@ export class AggregationEngine {
     energyCostPerKwh: number,
     dynamicTariffConfig?: Partial<DynamicTariffConfig> | null
   ): StatisticsHistoryResponse {
-    const endTime = refDate.getTime();
-    let windowDurationMs = 24 * 60 * 60 * 1000;
-    let bucketDurationMs = 15 * 60 * 1000; // 15m para 24h (~96 pontos)
-    let bucketHours = 0.25;
+    let startTime: number;
+    let windowDurationMs: number;
+    let bucketDurationMs: number;
+    let bucketCount: number;
+    let bucketHours: number;
+    let windowEndTime: number;
 
-    if (range === "7d") {
+    if (range === "24h") {
+      // Janela estrita do DIA ATUAL (00h00 às 23h59 no fuso oficial de Brasília)
+      const todayMidnight = AggregationEngine.getBrasiliaMidnight(refDate, 0);
+      startTime = todayMidnight.getTime();
+      windowDurationMs = 24 * 60 * 60 * 1000;
+      bucketDurationMs = 15 * 60 * 1000; // 15m para 24h (96 pontos de 00h00 a 23h59)
+      bucketCount = 96;
+      bucketHours = 0.25;
+      windowEndTime = startTime + windowDurationMs;
+    } else if (range === "7d") {
+      const endTime = refDate.getTime();
       windowDurationMs = 7 * 24 * 60 * 60 * 1000;
       bucketDurationMs = 60 * 60 * 1000; // 1h para 7d (168 pontos)
       bucketHours = 1.0;
-    } else if (range === "30d") {
+      bucketCount = Math.round(windowDurationMs / bucketDurationMs);
+      startTime = endTime - windowDurationMs;
+      windowEndTime = endTime;
+    } else {
+      // 30d
+      const endTime = refDate.getTime();
       windowDurationMs = 30 * 24 * 60 * 60 * 1000;
       bucketDurationMs = 4 * 60 * 60 * 1000; // 4h para 30d (180 pontos)
       bucketHours = 4.0;
+      bucketCount = Math.round(windowDurationMs / bucketDurationMs);
+      startTime = endTime - windowDurationMs;
+      windowEndTime = endTime;
     }
-
-    const startTime = endTime - windowDurationMs;
-    const bucketCount = Math.round(windowDurationMs / bucketDurationMs);
 
     // Pré-filtra e agrupa logs por índice de bucket
     const bucketLogs: RawTelemetryLog[][] = Array.from({ length: bucketCount }, () => []);
 
     for (const log of logs) {
       const logTime = new Date(log.executedAt).getTime();
-      if (logTime >= startTime && logTime <= endTime) {
+      if (logTime >= startTime && logTime <= windowEndTime) {
         let index = Math.floor((logTime - startTime) / bucketDurationMs);
         if (index >= bucketCount) {
           index = bucketCount - 1;

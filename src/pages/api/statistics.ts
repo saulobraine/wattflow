@@ -15,6 +15,7 @@ import {
   type DynamicTariffConfig,
 } from "../../domain/services/TariffScheduleService";
 import { BatteryHealthService } from "../../domain/services/BatteryHealthService";
+import { AggregationEngine } from "../../domain/services/AggregationEngine";
 
 export type { SolarExpectationLevel, TariffPeriod };
 
@@ -759,29 +760,37 @@ export default async function handleStatistics(
 
   try {
     const liveService = new LiveTelemetryService(prisma);
-    await liveService.syncIfStale(extractedUserId, 2000);
+    const syncPromise = liveService.syncIfStale(extractedUserId, 2000);
+    if (syncPromise && typeof syncPromise.catch === "function") {
+      syncPromise.catch((err) => {
+        console.warn("[Statistics API] Sincronização em background falhou:", err);
+      });
+    }
 
     const nowTimestamp = Date.now();
-    const twentyFourHoursAgo = new Date(nowTimestamp - 24 * 60 * 60 * 1000);
+    const now = new Date(nowTimestamp);
+    const todayMidnight = AggregationEngine.getBrasiliaMidnight(now, 0);
     const thirtyMinutesAgo = new Date(nowTimestamp - 30 * 60 * 1000);
 
-    // Busca as leituras das últimas 24 horas para o cálculo de energia acumulada do dia
+    // Busca as leituras estritamente do DIA ATUAL (00h00 às 23h59 no fuso de Brasília)
+    // Constar TODO o período: sem truncamento com limits parciais baixos (take: 10000)
     const configuration = await prisma.userConfiguration.findUnique({
       where: { userId: extractedUserId },
       include: {
         applianceProfiles: true,
         syncExecutionLogs: {
           where: {
-            executedAt: { gte: twentyFourHoursAgo },
+            executedAt: { gte: todayMidnight },
           },
           orderBy: { executedAt: "desc" },
+          take: 10000,
         },
       },
     });
 
     let rawLogs24h = configuration?.syncExecutionLogs ?? [];
 
-    // Fallback: se houver poucos registros na janela de 24h, busca as amostras mais recentes disponíveis
+    // Fallback: se houver poucos registros na janela de hoje, busca as amostras mais recentes disponíveis
     if (rawLogs24h.length === 0 && configuration) {
       rawLogs24h = await prisma.syncExecutionLog.findMany({
         where: { userConfigurationId: configuration.id },
@@ -794,54 +803,69 @@ export default async function handleStatistics(
     let switchSpanDays = 0;
 
     if (configuration) {
-      const thirtyDaysAgo = new Date(nowTimestamp - 30 * 24 * 60 * 60 * 1000);
-      const switchingLogs = await prisma.syncExecutionLog.findMany({
-        where: {
-          userConfigurationId: configuration.id,
-          executedAt: { gte: thirtyDaysAgo },
-          actionTriggered: {
-            in: [
-              "ENABLE_ECOFLOW_AC",
-              "DISABLE_ECOFLOW_AC",
-              "BATTERY_HIGH_DISCHARGE",
-              "BATTERY_LOW_RECHARGE",
-            ],
+      const totalDaysActive = configuration.createdAt
+        ? (nowTimestamp - new Date(configuration.createdAt).getTime()) / (1000 * 60 * 60 * 24)
+        : 0;
+      const currentCycles = configuration.atsCurrentCycles ?? 0;
+
+      // Se o contador canônico for válido, calculateAtsHealth usa fonte primária imediatamente,
+      // dispensando varredura pesada de 30 dias na tabela de logs.
+      if (totalDaysActive < 2 || currentCycles <= 0) {
+        const thirtyDaysAgo = new Date(nowTimestamp - 30 * 24 * 60 * 60 * 1000);
+        const switchingLogs = await prisma.syncExecutionLog.findMany({
+          where: {
+            userConfigurationId: configuration.id,
+            executedAt: { gte: thirtyDaysAgo },
+            actionTriggered: {
+              in: [
+                "ENABLE_ECOFLOW_AC",
+                "DISABLE_ECOFLOW_AC",
+                "BATTERY_HIGH_DISCHARGE",
+                "BATTERY_LOW_RECHARGE",
+              ],
+            },
           },
-        },
-        orderBy: { executedAt: "asc" },
-      });
+          select: {
+            executedAt: true,
+            actionTriggered: true,
+            executionDetails: true,
+          },
+          orderBy: { executedAt: "asc" },
+          take: 200,
+        });
 
-      // Filtrar apenas comutações físicas reais, ignorando logs onde o estado foi apenas mantido (polling repetido)
-      const realSwitchingLogs = switchingLogs.filter((log) => {
-        const details = (log.executionDetails || "").toLowerCase();
-        const isMaintained =
-          details.includes("mantida") ||
-          details.includes("mantido") ||
-          details.includes("já está ligada") ||
-          details.includes("já está desligada") ||
-          details.includes("estados atuais mantidos") ||
-          log.actionTriggered === "HOLD_CURRENT_STATE";
+        // Filtrar apenas comutações físicas reais, ignorando logs onde o estado foi apenas mantido (polling repetido)
+        const realSwitchingLogs = switchingLogs.filter((log) => {
+          const details = (log.executionDetails || "").toLowerCase();
+          const isMaintained =
+            details.includes("mantida") ||
+            details.includes("mantido") ||
+            details.includes("já está ligada") ||
+            details.includes("já está desligada") ||
+            details.includes("estados atuais mantidos") ||
+            log.actionTriggered === "HOLD_CURRENT_STATE";
 
-        if (isMaintained) {
-          return false;
+          if (isMaintained) {
+            return false;
+          }
+
+          const isRealAction =
+            log.actionTriggered === "ENABLE_ECOFLOW_AC" ||
+            log.actionTriggered === "DISABLE_ECOFLOW_AC";
+          const hasSwitchKeyword =
+            details.includes("comutou") ||
+            details.includes("transferida") ||
+            details.includes("cargas transferidas");
+
+          return isRealAction || hasSwitchKeyword;
+        });
+
+        recentSwitchCount = realSwitchingLogs.length;
+        if (realSwitchingLogs.length >= 2) {
+          const firstTime = realSwitchingLogs[0].executedAt.getTime();
+          const lastTime = realSwitchingLogs[realSwitchingLogs.length - 1].executedAt.getTime();
+          switchSpanDays = Math.max(1, (lastTime - firstTime) / (1000 * 60 * 60 * 24));
         }
-
-        const isRealAction =
-          log.actionTriggered === "ENABLE_ECOFLOW_AC" ||
-          log.actionTriggered === "DISABLE_ECOFLOW_AC";
-        const hasSwitchKeyword =
-          details.includes("comutou") ||
-          details.includes("transferida") ||
-          details.includes("cargas transferidas");
-
-        return isRealAction || hasSwitchKeyword;
-      });
-
-      recentSwitchCount = realSwitchingLogs.length;
-      if (realSwitchingLogs.length >= 2) {
-        const firstTime = realSwitchingLogs[0].executedAt.getTime();
-        const lastTime = realSwitchingLogs[realSwitchingLogs.length - 1].executedAt.getTime();
-        switchSpanDays = Math.max(1, (lastTime - firstTime) / (1000 * 60 * 60 * 24));
       }
     }
 
@@ -907,7 +931,16 @@ export default async function handleStatistics(
     const currentOutputWatts = latestLog ? (latestLog.outputWatts ?? 0) : 0;
     const netWatts = currentWatts - currentOutputWatts;
 
-    // Métricas de energia acumulada da janela das últimas 24 horas (maxWindowHours = 24)
+    // Agregação multitemporal e integração de kWh do dia atual via AggregationEngine
+    const dayAggregation = AggregationEngine.aggregate({
+      logs: rawLogs24h,
+      range: "24h",
+      referenceDate: now,
+      energyCostPerKwh: configuration?.energyCostPerKwh ?? 0.92,
+      dynamicTariffConfig: configuration,
+    });
+
+    // Métricas de energia acumulada da janela do dia atual
     const telemetryPoints24h: SolarTelemetryPoint[] = rawLogs24h.map((log) => ({
       watts: new SolarGenerationWatts(log.solarInputWatts),
       outputWatts: log.outputWatts ?? 0,
@@ -921,18 +954,29 @@ export default async function handleStatistics(
     peakWattsObject.transferNumericWatts((value) => {
       numericPeakWatts = value;
     });
+    if (dayAggregation.summary.peakSolarWatts > numericPeakWatts) {
+      numericPeakWatts = dayAggregation.summary.peakSolarWatts;
+    }
 
     const averageWatts24h = collection24h.calculateAverageWatts();
     const averageOutputWatts24h = collection24h.calculateAverageOutputWatts();
 
-    const estimatedEnergyWattHours = collection24h.calculateAccumulatedEnergyWattHours(24);
-    const estimatedEnergyKwh = Number((estimatedEnergyWattHours / 1000).toFixed(3));
+    const fallbackWhGen = collection24h.calculateAccumulatedEnergyWattHours(24);
+    const dayGenKwh = dayAggregation.summary.totalSolarGeneratedKwh;
+    const estimatedEnergyKwh =
+      dayGenKwh > 0 ? Number(dayGenKwh.toFixed(3)) : Number((fallbackWhGen / 1000).toFixed(3));
+    const estimatedEnergyWattHours =
+      dayGenKwh > 0 ? Math.round(dayGenKwh * 1000) : fallbackWhGen;
 
-    const estimatedConsumedWattHours = collection24h.calculateAccumulatedConsumedWattHours(24);
-    const estimatedConsumedKwh = Number((estimatedConsumedWattHours / 1000).toFixed(3));
+    const fallbackWhCons = collection24h.calculateAccumulatedConsumedWattHours(24);
+    const dayConsKwh = dayAggregation.summary.totalConsumedKwh;
+    const estimatedConsumedKwh =
+      dayConsKwh > 0 ? Number(dayConsKwh.toFixed(3)) : Number((fallbackWhCons / 1000).toFixed(3));
+    const estimatedConsumedWattHours =
+      dayConsKwh > 0 ? Math.round(dayConsKwh * 1000) : fallbackWhCons;
 
-    const netEnergyWattHours = collection24h.calculateAccumulatedNetEnergyWattHours(24);
-    const netEnergyKwh = Number((netEnergyWattHours / 1000).toFixed(3));
+    const netEnergyKwh = Number((estimatedEnergyKwh - estimatedConsumedKwh).toFixed(3));
+    const netEnergyWattHours = estimatedEnergyWattHours - estimatedConsumedWattHours;
 
     // Filtra especificamente a janela dos últimos 30 minutos para compor os 6 baldes médios do gráfico horizontal
     let rawLogs30m = rawLogs24h.filter(
@@ -1036,9 +1080,8 @@ export default async function handleStatistics(
     let totalKwh = todayKwh;
 
     if (configuration) {
-      const startOfMonth = new Date(nowTimestamp);
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
+      const { year, month } = AggregationEngine.getBrasiliaParts(now);
+      const startOfMonth = AggregationEngine.getBrasiliaMonthStart(year, month);
 
       const monthLogs = await prisma.syncExecutionLog.findMany({
         where: {

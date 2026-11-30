@@ -77,7 +77,7 @@ export default async function handleStatisticsExport(
     let windowStart: Date;
 
     if (range === "24h") {
-      windowStart = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+      windowStart = AggregationEngine.getBrasiliaMidnight(now, 0);
     } else if (range === "7d") {
       windowStart = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
     } else if (range === "30d") {

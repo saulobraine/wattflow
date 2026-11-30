@@ -250,9 +250,9 @@ export default function DashboardPage() {
     onPoll: fetchDashboardStatus,
   });
 
-  // Polling espaçado de 60s exclusivo para as estatísticas analíticas pesadas (Open-Meteo, BMS e Payback)
+  // Polling espaçado de 2 minutos para as estatísticas analíticas pesadas (Open-Meteo, BMS e Payback)
   useVisibilityPolling({
-    pollingIntervalMs: 60000,
+    pollingIntervalMs: 120000,
     onPoll: fetchStatistics,
   });
 
@@ -571,7 +571,7 @@ export default function DashboardPage() {
           {/* Card 2: Geração Solar (PV Input) */}
           <div className="animate-card stagger-2 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
             <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 transition-transform group-hover:rotate-45 duration-300">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
                 <Sun className="w-4 h-4" aria-hidden="true" />
               </div>
               <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">

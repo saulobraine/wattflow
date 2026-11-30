@@ -241,13 +241,13 @@ export default function KioskPage() {
       </Head>
 
       <div
-        className="bg-black text-slate-100 min-h-screen h-screen w-screen overflow-hidden select-none font-sans flex flex-col justify-between p-4 sm:p-6 lg:p-8 cursor-default"
+        className="bg-black text-slate-100 min-h-screen h-screen w-screen overflow-hidden select-none font-sans flex flex-col justify-between p-3 sm:p-6 lg:p-8 cursor-default"
         style={{ backgroundColor: "#000000" }}
       >
         {/* ==============================================================
             TOPO: BARRA SUPERIOR EXECUTIVA (LOGOMARCA, STATUS, RELÓGIO)
             ============================================================== */}
-        <header className="flex items-center justify-between border-b border-slate-900 pb-4 shrink-0">
+        <header className="flex items-center justify-between border-b border-slate-900 pb-2.5 sm:pb-4 shrink-0">
           {/* Lado Esquerdo: Identificação & Wake Lock Status */}
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 shadow-lg shadow-emerald-950/40">
@@ -323,10 +323,10 @@ export default function KioskPage() {
             />
 
             <div className="text-right">
-              <div className="text-3xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight text-slate-100 drop-shadow-md">
+              <div className="text-2xl sm:text-4xl lg:text-5xl font-mono font-black tracking-tight text-slate-100 drop-shadow-md">
                 {currentTime || "00:00:00"}
               </div>
-              <div className="text-xs sm:text-sm font-medium text-slate-400 capitalize">
+              <div className="text-[10px] sm:text-xs md:text-sm font-medium text-slate-400 capitalize">
                 {currentDate}
               </div>
             </div>
@@ -362,34 +362,34 @@ export default function KioskPage() {
         {/* ==============================================================
             CENTRO: GAUGE MACROSCÓPICO DE SOC + CARDS GIGANTES DE POTÊNCIA
             ============================================================== */}
-        <main className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center flex-1 my-auto py-2">
+        <main className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-6 items-center flex-1 my-auto py-1 sm:py-2">
           {/* Card Esquerdo: Entrada Solar Fotovoltaica */}
-          <div className="lg:col-span-3 flex flex-col justify-center p-6 rounded-3xl bg-slate-950/90 border border-slate-900 shadow-2xl space-y-3">
+          <div className="lg:col-span-3 flex flex-col justify-center p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-slate-950/90 border border-slate-900 shadow-2xl space-y-1 sm:space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-amber-400 flex items-center gap-2">
-                <Sun className="w-5 h-5 animate-spin-slow" aria-hidden="true" />
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-amber-400 flex items-center gap-1.5 sm:gap-2">
+                <Sun className="w-4 h-4 sm:w-5 sm:h-5" aria-hidden="true" />
                 Geração Solar PV
               </span>
-              <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 font-bold">
+              <span className="text-[10px] sm:text-xs font-mono px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30 font-bold">
                 Pico: {telemetry?.peakWatts ?? 0} W
               </span>
             </div>
 
-            <div className="text-5xl sm:text-6xl lg:text-7xl font-mono font-black tracking-tighter text-amber-400 drop-shadow-lg">
+            <div className="text-3xl sm:text-5xl lg:text-7xl font-mono font-black tracking-tighter text-amber-400 drop-shadow-lg">
               {solarWatts}
-              <span className="text-2xl sm:text-3xl lg:text-4xl font-normal text-slate-500 ml-2">W</span>
+              <span className="text-lg sm:text-2xl lg:text-4xl font-normal text-slate-500 ml-1.5 sm:ml-2">W</span>
             </div>
 
-            <p className="text-xs text-slate-400 font-mono">
+            <p className="text-[10px] sm:text-xs text-slate-400 font-mono">
               Potência instantânea entregue pelos painéis fotovoltaicos
             </p>
           </div>
 
           {/* Coluna Central: Gauge Macroscópico de SOC % da Bateria */}
-          <div className="lg:col-span-6 flex flex-col items-center justify-center p-4">
+          <div className="lg:col-span-6 flex flex-col items-center justify-center p-1 sm:p-4">
             <div className="relative flex items-center justify-center">
               {/* SVG Circular Gauge */}
-              <svg className="w-72 h-72 sm:w-80 sm:h-80 lg:w-96 lg:h-96 transform -rotate-90" viewBox="0 0 320 320">
+              <svg className="w-48 h-48 sm:w-64 sm:h-64 lg:w-96 lg:h-96 transform -rotate-90" viewBox="0 0 320 320">
                 <circle
                   cx="160"
                   cy="160"
@@ -413,19 +413,19 @@ export default function KioskPage() {
               </svg>
 
               {/* Informações Macroscópicas no Centro do Gauge */}
-              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-4">
-                <div className="flex items-center gap-1.5 text-xs sm:text-sm font-mono uppercase tracking-widest text-slate-400 mb-1">
-                  <BatteryCharging className="w-4 h-4 text-emerald-400" aria-hidden="true" />
+              <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-2 sm:p-4">
+                <div className="flex items-center gap-1.5 text-[10px] sm:text-xs md:text-sm font-mono uppercase tracking-widest text-slate-400 mb-0.5 sm:mb-1">
+                  <BatteryCharging className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" aria-hidden="true" />
                   Nível de Carga (SOC)
                 </div>
 
-                <div className={`text-7xl sm:text-8xl lg:text-9xl font-black font-mono tracking-tighter ${batteryColorClass} drop-shadow-2xl`}>
+                <div className={`text-5xl sm:text-7xl md:text-9xl font-black font-mono tracking-tighter ${batteryColorClass} drop-shadow-2xl`}>
                   {batteryPct}
-                  <span className="text-4xl sm:text-5xl font-light text-slate-500 ml-1">%</span>
+                  <span className="text-2xl sm:text-4xl md:text-5xl font-light text-slate-500 ml-0.5 sm:ml-1">%</span>
                 </div>
 
-                {/* Autonomia Legível a 3-5 metros */}
-                <div className="mt-2 px-4 py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-slate-200 text-sm sm:text-base lg:text-lg font-mono font-bold shadow-inner">
+                {/* Autonomia Legível */}
+                <div className="mt-1 sm:mt-2 px-3 sm:px-4 py-1 sm:py-1.5 rounded-full bg-slate-900/90 border border-slate-800 text-slate-200 text-xs sm:text-base lg:text-lg font-mono font-bold shadow-inner">
                   {telemetry?.autonomyEstimate?.formattedRuntime ? (
                     telemetry.autonomyEstimate.isRecharging ? (
                       <span className="text-emerald-300">Geração supera consumo • Carregando</span>
@@ -442,41 +442,41 @@ export default function KioskPage() {
             </div>
 
             {/* Saldo Líquido Instantâneo no Rodapé do Gauge */}
-            <div className="mt-4 flex items-center gap-3 bg-slate-950 border border-slate-900 px-5 py-2.5 rounded-2xl">
-              <span className="text-xs font-mono uppercase text-slate-400 tracking-wider">
+            <div className="mt-2 sm:mt-4 flex items-center gap-2 sm:gap-3 bg-slate-950 border border-slate-900 px-3 sm:px-5 py-1.5 sm:py-2.5 rounded-xl sm:rounded-2xl">
+              <span className="text-[10px] sm:text-xs font-mono uppercase text-slate-400 tracking-wider">
                 Balanço Líquido:
               </span>
               <span
-                className={`text-xl sm:text-2xl font-mono font-black ${
+                className={`text-base sm:text-2xl font-mono font-black ${
                   netWatts >= 0 ? "text-emerald-400" : "text-amber-400"
                 }`}
               >
                 {netWatts > 0 ? `+${netWatts}` : netWatts} W
               </span>
-              <span className="text-xs text-slate-500 font-mono">
+              <span className="text-[10px] sm:text-xs text-slate-500 font-mono">
                 {netWatts >= 0 ? "(Superávit Solar)" : "(Déficit / Dreno Bateria)"}
               </span>
             </div>
           </div>
 
           {/* Card Direito: Consumo Residencial AC */}
-          <div className="lg:col-span-3 flex flex-col justify-center p-6 rounded-3xl bg-slate-950/90 border border-slate-900 shadow-2xl space-y-3">
+          <div className="lg:col-span-3 flex flex-col justify-center p-3.5 sm:p-6 rounded-2xl sm:rounded-3xl bg-slate-950/90 border border-slate-900 shadow-2xl space-y-1 sm:space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-sky-400 flex items-center gap-2">
-                <Zap className="w-5 h-5 text-sky-400" aria-hidden="true" />
+              <span className="text-xs sm:text-sm font-bold uppercase tracking-widest text-sky-400 flex items-center gap-1.5 sm:gap-2">
+                <Zap className="w-4 h-4 sm:w-5 sm:h-5 text-sky-400" aria-hidden="true" />
                 Carga Residencial AC
               </span>
-              <span className="text-xs font-mono px-2.5 py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/30 font-bold">
+              <span className="text-[10px] sm:text-xs font-mono px-2 sm:px-2.5 py-0.5 sm:py-1 rounded-full bg-sky-500/10 text-sky-300 border border-sky-500/30 font-bold">
                 Inversor Ativo
               </span>
             </div>
 
-            <div className="text-5xl sm:text-6xl lg:text-7xl font-mono font-black tracking-tighter text-sky-400 drop-shadow-lg">
+            <div className="text-3xl sm:text-5xl lg:text-7xl font-mono font-black tracking-tighter text-sky-400 drop-shadow-lg">
               {loadWatts}
-              <span className="text-2xl sm:text-3xl lg:text-4xl font-normal text-slate-500 ml-2">W</span>
+              <span className="text-lg sm:text-2xl lg:text-4xl font-normal text-slate-500 ml-1.5 sm:ml-2">W</span>
             </div>
 
-            <p className="text-xs text-slate-400 font-mono">
+            <p className="text-[10px] sm:text-xs text-slate-400 font-mono">
               Demanda de potência consumida pelos circuitos da residência
             </p>
           </div>
@@ -485,17 +485,17 @@ export default function KioskPage() {
         {/* ==============================================================
             BASE: DIAGRAMA SINÓPTICO DE FLUXO DE POTÊNCIA EM TEMPO REAL
             ============================================================== */}
-        <footer className="border-t border-slate-900 pt-4 shrink-0 space-y-3">
+        <footer className="border-t border-slate-900 pt-2.5 sm:pt-4 shrink-0 space-y-2 sm:space-y-3">
           {/* Badge de Fonte Ativa */}
           <div className="flex items-center justify-center">
             <div
-              className={`inline-flex items-center gap-2 px-5 py-2 rounded-full border text-xs sm:text-sm font-mono font-bold tracking-wider shadow-lg transition-all ${
+              className={`inline-flex items-center gap-1.5 sm:gap-2 px-3 py-1 sm:px-5 sm:py-2 rounded-full border text-[10px] sm:text-xs md:text-sm font-mono font-bold tracking-wider shadow-lg transition-all ${
                 isAtsOnBattery
                   ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/50 shadow-emerald-950/50"
                   : "bg-amber-500/20 text-amber-300 border-amber-500/50 shadow-amber-950/50"
               }`}
             >
-              <Power className="w-4 h-4 animate-pulse" aria-hidden="true" />
+              <Power className="w-3.5 h-3.5 sm:w-4 sm:h-4 animate-pulse" aria-hidden="true" />
               FONTE ATIVA NA CHAVE ATS:{" "}
               <span className="underline decoration-2 underline-offset-4">
                 {isAtsOnBattery ? "POSIÇÃO B (SOLAR & BATERIA ECOFLOW)" : "POSIÇÃO A (REDE CONCESSIONÁRIA)"}
@@ -504,67 +504,67 @@ export default function KioskPage() {
           </div>
 
           {/* Diagrama de Nós Sinópticos Conectados */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 max-w-5xl mx-auto">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3 sm:gap-4 max-w-5xl mx-auto">
             {/* Nó 1: Painéis PV */}
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-900 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-amber-500/10 text-amber-400">
-                  <Sun className="w-5 h-5" />
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-slate-950 border border-slate-900 flex items-center justify-between">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-amber-500/10 text-amber-400">
+                  <Sun className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-semibold">Painéis PV</div>
-                  <div className="text-sm font-mono font-bold text-amber-400">{solarWatts} W</div>
+                  <div className="text-[10px] sm:text-xs text-slate-400 font-semibold">Painéis PV</div>
+                  <div className="text-xs sm:text-sm font-mono font-bold text-amber-400">{solarWatts} W</div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-600 hidden md:block" />
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-600 hidden md:block" />
             </div>
 
             {/* Nó 2: Bateria EcoFlow */}
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-900 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-emerald-500/10 text-emerald-400">
-                  <BatteryCharging className="w-5 h-5" />
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-slate-950 border border-slate-900 flex items-center justify-between">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-emerald-500/10 text-emerald-400">
+                  <BatteryCharging className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-semibold">EcoFlow BMS</div>
-                  <div className="text-sm font-mono font-bold text-emerald-400">{batteryPct}% SOC</div>
+                  <div className="text-[10px] sm:text-xs text-slate-400 font-semibold">EcoFlow BMS</div>
+                  <div className="text-xs sm:text-sm font-mono font-bold text-emerald-400">{batteryPct}% SOC</div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-600 hidden md:block" />
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-600 hidden md:block" />
             </div>
 
             {/* Nó 3: Chave ATS */}
             <div
-              className={`p-3.5 rounded-2xl bg-slate-950 border flex items-center justify-between transition-colors ${
+              className={`p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-slate-950 border flex items-center justify-between transition-colors ${
                 isAtsOnBattery ? "border-emerald-500/40" : "border-amber-500/40"
               }`}
             >
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-cyan-500/10 text-cyan-400">
-                  <Cpu className="w-5 h-5" />
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-cyan-500/10 text-cyan-400">
+                  <Cpu className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-semibold">Chave ATS</div>
-                  <div className="text-xs font-mono font-bold text-cyan-300">
+                  <div className="text-[10px] sm:text-xs text-slate-400 font-semibold">Chave ATS</div>
+                  <div className="text-[11px] sm:text-xs font-mono font-bold text-cyan-300">
                     {isAtsOnBattery ? "Saída Solar" : "Rede Elétrica"}
                   </div>
                 </div>
               </div>
-              <ArrowRight className="w-4 h-4 text-slate-600 hidden md:block" />
+              <ArrowRight className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-slate-600 hidden md:block" />
             </div>
 
             {/* Nó 4: Cargas Residenciais */}
-            <div className="p-3.5 rounded-2xl bg-slate-950 border border-slate-900 flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-xl bg-sky-500/10 text-sky-400">
-                  <Zap className="w-5 h-5" />
+            <div className="p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl bg-slate-950 border border-slate-900 flex items-center justify-between">
+              <div className="flex items-center gap-2 sm:gap-3">
+                <div className="p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-sky-500/10 text-sky-400">
+                  <Zap className="w-4 h-4 sm:w-5 sm:h-5" />
                 </div>
                 <div>
-                  <div className="text-xs text-slate-400 font-semibold">Residência</div>
-                  <div className="text-sm font-mono font-bold text-sky-400">{loadWatts} W</div>
+                  <div className="text-[10px] sm:text-xs text-slate-400 font-semibold">Residência</div>
+                  <div className="text-xs sm:text-sm font-mono font-bold text-sky-400">{loadWatts} W</div>
                 </div>
               </div>
-              <ShieldCheck className="w-4 h-4 text-emerald-400" />
+              <ShieldCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-400" />
             </div>
           </div>
         </footer>
