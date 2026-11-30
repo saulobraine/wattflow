@@ -15,6 +15,7 @@ import {
   type DynamicTariffConfig,
 } from "../../domain/services/TariffScheduleService";
 import { BatteryHealthService } from "../../domain/services/BatteryHealthService";
+import { AggregationEngine } from "../../domain/services/AggregationEngine";
 
 export type { SolarExpectationLevel, TariffPeriod };
 
@@ -767,27 +768,29 @@ export default async function handleStatistics(
     }
 
     const nowTimestamp = Date.now();
-    const twentyFourHoursAgo = new Date(nowTimestamp - 24 * 60 * 60 * 1000);
+    const now = new Date(nowTimestamp);
+    const todayMidnight = AggregationEngine.getBrasiliaMidnight(now, 0);
     const thirtyMinutesAgo = new Date(nowTimestamp - 30 * 60 * 1000);
 
-    // Busca as leituras das últimas 24 horas para o cálculo de energia acumulada do dia
+    // Busca as leituras estritamente do DIA ATUAL (00h00 às 23h59 no fuso de Brasília)
+    // Constar TODO o período: sem truncamento com limits parciais baixos (take: 10000)
     const configuration = await prisma.userConfiguration.findUnique({
       where: { userId: extractedUserId },
       include: {
         applianceProfiles: true,
         syncExecutionLogs: {
           where: {
-            executedAt: { gte: twentyFourHoursAgo },
+            executedAt: { gte: todayMidnight },
           },
           orderBy: { executedAt: "desc" },
-          take: 500,
+          take: 10000,
         },
       },
     });
 
     let rawLogs24h = configuration?.syncExecutionLogs ?? [];
 
-    // Fallback: se houver poucos registros na janela de 24h, busca as amostras mais recentes disponíveis
+    // Fallback: se houver poucos registros na janela de hoje, busca as amostras mais recentes disponíveis
     if (rawLogs24h.length === 0 && configuration) {
       rawLogs24h = await prisma.syncExecutionLog.findMany({
         where: { userConfigurationId: configuration.id },
@@ -928,7 +931,16 @@ export default async function handleStatistics(
     const currentOutputWatts = latestLog ? (latestLog.outputWatts ?? 0) : 0;
     const netWatts = currentWatts - currentOutputWatts;
 
-    // Métricas de energia acumulada da janela das últimas 24 horas (maxWindowHours = 24)
+    // Agregação multitemporal e integração de kWh do dia atual via AggregationEngine
+    const dayAggregation = AggregationEngine.aggregate({
+      logs: rawLogs24h,
+      range: "24h",
+      referenceDate: now,
+      energyCostPerKwh: configuration?.energyCostPerKwh ?? 0.92,
+      dynamicTariffConfig: configuration,
+    });
+
+    // Métricas de energia acumulada da janela do dia atual
     const telemetryPoints24h: SolarTelemetryPoint[] = rawLogs24h.map((log) => ({
       watts: new SolarGenerationWatts(log.solarInputWatts),
       outputWatts: log.outputWatts ?? 0,
@@ -942,18 +954,29 @@ export default async function handleStatistics(
     peakWattsObject.transferNumericWatts((value) => {
       numericPeakWatts = value;
     });
+    if (dayAggregation.summary.peakSolarWatts > numericPeakWatts) {
+      numericPeakWatts = dayAggregation.summary.peakSolarWatts;
+    }
 
     const averageWatts24h = collection24h.calculateAverageWatts();
     const averageOutputWatts24h = collection24h.calculateAverageOutputWatts();
 
-    const estimatedEnergyWattHours = collection24h.calculateAccumulatedEnergyWattHours(24);
-    const estimatedEnergyKwh = Number((estimatedEnergyWattHours / 1000).toFixed(3));
+    const fallbackWhGen = collection24h.calculateAccumulatedEnergyWattHours(24);
+    const dayGenKwh = dayAggregation.summary.totalSolarGeneratedKwh;
+    const estimatedEnergyKwh =
+      dayGenKwh > 0 ? Number(dayGenKwh.toFixed(3)) : Number((fallbackWhGen / 1000).toFixed(3));
+    const estimatedEnergyWattHours =
+      dayGenKwh > 0 ? Math.round(dayGenKwh * 1000) : fallbackWhGen;
 
-    const estimatedConsumedWattHours = collection24h.calculateAccumulatedConsumedWattHours(24);
-    const estimatedConsumedKwh = Number((estimatedConsumedWattHours / 1000).toFixed(3));
+    const fallbackWhCons = collection24h.calculateAccumulatedConsumedWattHours(24);
+    const dayConsKwh = dayAggregation.summary.totalConsumedKwh;
+    const estimatedConsumedKwh =
+      dayConsKwh > 0 ? Number(dayConsKwh.toFixed(3)) : Number((fallbackWhCons / 1000).toFixed(3));
+    const estimatedConsumedWattHours =
+      dayConsKwh > 0 ? Math.round(dayConsKwh * 1000) : fallbackWhCons;
 
-    const netEnergyWattHours = collection24h.calculateAccumulatedNetEnergyWattHours(24);
-    const netEnergyKwh = Number((netEnergyWattHours / 1000).toFixed(3));
+    const netEnergyKwh = Number((estimatedEnergyKwh - estimatedConsumedKwh).toFixed(3));
+    const netEnergyWattHours = estimatedEnergyWattHours - estimatedConsumedWattHours;
 
     // Filtra especificamente a janela dos últimos 30 minutos para compor os 6 baldes médios do gráfico horizontal
     let rawLogs30m = rawLogs24h.filter(
@@ -1057,9 +1080,8 @@ export default async function handleStatistics(
     let totalKwh = todayKwh;
 
     if (configuration) {
-      const startOfMonth = new Date(nowTimestamp);
-      startOfMonth.setDate(1);
-      startOfMonth.setHours(0, 0, 0, 0);
+      const { year, month } = AggregationEngine.getBrasiliaParts(now);
+      const startOfMonth = AggregationEngine.getBrasiliaMonthStart(year, month);
 
       const monthLogs = await prisma.syncExecutionLog.findMany({
         where: {

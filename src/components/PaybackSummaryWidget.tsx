@@ -235,6 +235,9 @@ export function PaybackSummaryWidget({
             </div>
             <span className="text-[11px] text-slate-500 font-mono">
               {data.daysInOperation} dias em operação
+              {data.activeDaysInOperation && data.activeDaysInOperation < data.daysInOperation
+                ? ` (${data.activeDaysInOperation} ativos)`
+                : ""}
             </span>
           </div>
           <span className="text-[10px] text-slate-500 font-mono">

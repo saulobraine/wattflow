@@ -1318,7 +1318,7 @@ export default function StatisticsPage() {
               {(
                 [
                   { id: "today-vs-yesterday", label: "Hoje vs Ontem" },
-                  { id: "24h", label: "24 Horas" },
+                  { id: "24h", label: "Hoje (00h às 23h59)" },
                   { id: "7d", label: "7 Dias" },
                   { id: "30d", label: "30 Dias" },
                   { id: "year", label: "Anual" },
@@ -1400,7 +1400,8 @@ export default function StatisticsPage() {
           )}
 
           {/* Renderização do Gráfico conforme o Modo Selecionado */}
-          {historyError ? (
+          <div className={`transition-opacity duration-300 ${isHistoryLoading ? "opacity-40" : "opacity-100"}`}>
+            {historyError ? (
             <div className="py-12 px-4 text-center rounded-xl bg-slate-950/60 border border-rose-900/40 space-y-3">
               <div className="text-sm font-medium text-rose-400">
                 {historyError}
@@ -1904,6 +1905,7 @@ export default function StatisticsPage() {
               </div>
             )
           )}
+          </div>
         </section>
 
         {/* 5. Tabela com as Amostras Detalhadas da Janela */}

@@ -7,6 +7,7 @@ import {
 import { paybackPostBodySchema } from "../../../infrastructure/security/apiSchemas";
 import { PaybackCalculatorService, type PaybackAnalysisResponse } from "../../../domain/services/PaybackCalculatorService";
 import { AnalyticalReportService } from "../../../domain/services/AnalyticalReportService";
+import { AggregationEngine } from "../../../domain/services/AggregationEngine";
 
 export interface PaybackApiResponse {
   success: boolean;
@@ -198,6 +199,25 @@ export default async function handlePayback(
 
     const totalAccumulatedSavingsBrl = consolidated.summary.totalEstimatedSavingsBrl;
 
+    // Determina dias com geração ativa/efetiva para evitar diluição irreal da taxa diária de economia
+    const activeDaysSet = new Set<string>();
+    for (const log of logs) {
+      if (log.solarInputWatts > 0) {
+        const { year, month, day } = AggregationEngine.getBrasiliaParts(new Date(log.executedAt));
+        activeDaysSet.add(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+      }
+    }
+
+    let activeDaysInOperation = activeDaysSet.size;
+    if (activeDaysInOperation === 0) {
+      const anyLogDaysSet = new Set<string>();
+      for (const log of logs) {
+        const { year, month, day } = AggregationEngine.getBrasiliaParts(new Date(log.executedAt));
+        anyLogDaysSet.add(`${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`);
+      }
+      activeDaysInOperation = Math.max(1, anyLogDaysSet.size);
+    }
+
     const paybackService = PaybackCalculatorService.getInstance();
     const paybackData = paybackService.calculate({
       totalCapexBrl: configuration.totalCapexBrl ?? 0.0,
@@ -206,6 +226,7 @@ export default async function handlePayback(
       annualEnergyInflationRate: configuration.annualEnergyInflationRate ?? 6.5,
       targetPaybackYears: configuration.targetPaybackYears ?? 3.0,
       now,
+      activeDaysInOperation,
     });
 
     if (!skipCache) {

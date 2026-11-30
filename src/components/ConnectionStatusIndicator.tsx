@@ -110,9 +110,9 @@ export function ConnectionStatusIndicator({
         </div>
       </TooltipTrigger>
       <TooltipContent side="bottom">
-        <div className="text-xs space-y-0.5 max-w-[200px]">
+        <div className="text-xs space-y-1 w-max max-w-[260px] whitespace-normal break-words leading-relaxed">
           <p className="font-semibold text-slate-100">{config.label}</p>
-          <p className="text-slate-300 leading-tight">{config.tooltip}</p>
+          <p className="text-slate-300 leading-normal">{config.tooltip}</p>
           {status !== "LIVE" && (
             <p className="text-[10px] text-emerald-400 font-mono pt-0.5">
               {status === "POLLING"

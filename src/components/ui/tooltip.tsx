@@ -93,7 +93,7 @@ export function TooltipContent({
   return (
     <div
       role="tooltip"
-      className={`pointer-events-none absolute z-50 whitespace-nowrap rounded-md border border-slate-700/80 bg-slate-900/95 px-3 py-1.5 text-xs font-medium text-slate-100 shadow-xl shadow-black/60 backdrop-blur-md transition-all duration-150 animate-in fade-in-0 zoom-in-95 ${sideClasses[side]} ${className}`}
+      className={`pointer-events-none absolute z-50 whitespace-normal break-words max-w-[280px] sm:max-w-xs text-xs leading-relaxed rounded-md border border-slate-700/80 bg-slate-900/95 px-3 py-1.5 font-medium text-slate-100 shadow-xl shadow-black/60 backdrop-blur-md transition-all duration-150 animate-in fade-in-0 zoom-in-95 ${sideClasses[side]} ${className}`}
     >
       {children}
       {/* Seta indicadora padrão shadcn */}
