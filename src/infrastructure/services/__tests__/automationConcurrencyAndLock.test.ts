@@ -49,6 +49,7 @@ import { DeviceSerialNumber } from "../../../domain/values/DeviceSerialNumber";
 import { EcoFlowCredentials } from "../../../domain/models/EcoFlowCredentials";
 import { EcoFlowMqttStreamService } from "../EcoFlowMqttStreamService";
 import { OrchestratorSyncUseCase } from "../../../application/OrchestratorSyncUseCase";
+import { NotificationDispatcher } from "../../notifications/NotificationDispatcher";
 import {
   registerManualAcOverride,
   isManualAcOverrideActive,
@@ -118,6 +119,7 @@ describe("Automation Concurrency, Mutex & Manual Override Hierarchy", () => {
     resetManualAcOverrideState();
     OrchestratorSyncUseCase.resetLoggedStatesForTests();
     OrchestratorSyncUseCase.resetActiveUserSyncsForTests();
+    NotificationDispatcher.resetDeduplicationCacheForTests();
     EcoFlowMqttStreamService.getInstance().stopStream();
     mockSetAcOutputState.mockResolvedValue("SUCCESS");
   });
@@ -338,6 +340,155 @@ describe("Automation Concurrency, Mutex & Manual Override Hierarchy", () => {
 
       // Segurança crítica: executou a comutação para desligar AC
       expect(mockSetAcOutputState).toHaveBeenCalledWith(expect.anything(), false);
+    });
+  });
+
+  describe("ATS Switch & Telegram Notification Deduplication", () => {
+    it("prevents duplicate DISABLE_ECOFLOW_AC switch and Telegram alert when a second sync arrives 1s later with stale isAcOutputEnabled=true", async () => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true }),
+      } as Response);
+
+      try {
+        const mockTryClaimAtsSwitch = vi.fn().mockResolvedValue({ claimed: true });
+        const mockRepo = {
+          findActiveConfigurationByUserId: vi.fn().mockResolvedValue(
+            buildMockConfigRecord("rec-dedup-1s", {
+              notificationConfig: {
+                telegramBotToken: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+                telegramChatId: "99887766",
+                isNotificationActive: true,
+                isWebPushActive: false,
+              },
+            })
+          ),
+          recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+          tryClaimAtsSwitch: mockTryClaimAtsSwitch,
+        };
+
+        const useCase = new OrchestratorSyncUseCase(mockRepo as any);
+
+        // 13:03:02 - Bateria atinge limite inferior (20%) com AC ainda ligado
+        const res1 = await useCase.executeSyncForUser("user-dedup-1s", {
+          batteryPercentage: 20,
+          solarWatts: 0,
+          outputWatts: 150,
+          isAcOutputEnabled: true,
+        });
+
+        // 13:03:03 - Segundo sync (ex: poller / MQTT) com telemetria ainda retornando isAcOutputEnabled: true
+        const res2 = await useCase.executeSyncForUser("user-dedup-1s", {
+          batteryPercentage: 20,
+          solarWatts: 0,
+          outputWatts: 150,
+          isAcOutputEnabled: true,
+        });
+
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(res1.triggeredAction).toBe("DISABLE_ECOFLOW_AC");
+        expect(res2.triggeredAction).toBe("HOLD_CURRENT_STATE");
+        expect(mockSetAcOutputState).toHaveBeenCalledTimes(1);
+        expect(mockTryClaimAtsSwitch).toHaveBeenCalledTimes(1);
+
+        const telegramCalls = fetchSpy.mock.calls.filter(([url]) =>
+          String(url).includes("api.telegram.org")
+        );
+        expect(telegramCalls).toHaveLength(1);
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it("aborts ATS switch and Telegram alert when cross-process tryClaimAtsSwitch returns claimed=false", async () => {
+      const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+        ok: true,
+        status: 200,
+        json: async () => ({ ok: true }),
+      } as Response);
+
+      try {
+        const mockRepo = {
+          findActiveConfigurationByUserId: vi.fn().mockResolvedValue(
+            buildMockConfigRecord("rec-cross-proc", {
+              notificationConfig: {
+                telegramBotToken: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+                telegramChatId: "99887766",
+                isNotificationActive: true,
+                isWebPushActive: false,
+              },
+            })
+          ),
+          recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+          tryClaimAtsSwitch: vi.fn().mockResolvedValue({ claimed: false }),
+        };
+
+        const useCase = new OrchestratorSyncUseCase(mockRepo as any);
+        const res = await useCase.executeSyncForUser("user-cross-proc", {
+          batteryPercentage: 20,
+          solarWatts: 0,
+          outputWatts: 100,
+          isAcOutputEnabled: true,
+        });
+
+        await new Promise((r) => setTimeout(r, 20));
+
+        expect(res.triggeredAction).toBe("HOLD_CURRENT_STATE");
+        expect(mockSetAcOutputState).not.toHaveBeenCalled();
+        expect(fetchSpy).not.toHaveBeenCalled();
+      } finally {
+        fetchSpy.mockRestore();
+      }
+    });
+
+    it("deduplicates concurrent and rapid duplicate Telegram dispatches in NotificationDispatcher and releases slot on failure", async () => {
+      const fetchSpy = vi
+        .spyOn(globalThis, "fetch")
+        .mockResolvedValueOnce({
+          ok: false,
+          status: 502,
+          json: async () => ({ ok: false, description: "Bad Gateway" }),
+        } as Response)
+        .mockResolvedValue({
+          ok: true,
+          status: 200,
+          json: async () => ({ ok: true }),
+        } as Response);
+
+      try {
+        const dispatcher = new NotificationDispatcher();
+        const payload = {
+          title: "ATS Comutada para Concessionária",
+          message: "Teste de deduplicação.",
+          batteryPercentage: 20,
+          solarWatts: 0,
+          actionState: "GRID" as const,
+        };
+        const config = {
+          telegramBotToken: "123456:ABC-DEF1234ghIkl-zyx57W2v1u123ew11",
+          telegramChatId: "55443322",
+          isNotificationActive: true,
+          isWebPushActive: false,
+        };
+
+        // 1ª tentativa falha (502) -> deve liberar o slot para retry
+        const failed = await dispatcher.dispatchNotification(payload, config);
+        expect(failed.telegramSuccess).toBe(false);
+
+        // 2ª e 3ª tentativas concorrentes -> apenas 1 chamada HTTP ao Telegram deve ocorrer
+        const [ok1, ok2] = await Promise.all([
+          dispatcher.dispatchNotification(payload, config),
+          dispatcher.dispatchNotification(payload, config),
+        ]);
+
+        expect(ok1.telegramSuccess).toBe(true);
+        expect(ok2.telegramSuccess).toBe(true);
+        expect(fetchSpy).toHaveBeenCalledTimes(2); // 1 falha + 1 sucesso deduplicado
+      } finally {
+        fetchSpy.mockRestore();
+      }
     });
   });
 });

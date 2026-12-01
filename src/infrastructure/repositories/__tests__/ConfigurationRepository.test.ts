@@ -124,3 +124,30 @@ describe("ConfigurationRepository.findAllActiveConfigurations", () => {
     expect(mockFindMany).not.toHaveBeenCalled();
   });
 });
+
+describe("ConfigurationRepository.tryClaimAtsSwitch", () => {
+  it("claims ATS switch atomically via updateMany when outside debounce window and rejects concurrent claim", async () => {
+    const mockUpdateMany = vi
+      .fn()
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 0 });
+
+    const mockPrisma = {
+      userConfiguration: {
+        updateMany: mockUpdateMany,
+      },
+    } as unknown as PrismaClient;
+
+    const repo = new ConfigurationRepository(mockPrisma);
+
+    const firstClaim = await repo.tryClaimAtsSwitch("cfg-atomic-1", 15_000);
+    const secondClaim = await repo.tryClaimAtsSwitch("cfg-atomic-1", 15_000);
+
+    expect(firstClaim).toEqual({ claimed: true });
+    expect(secondClaim).toEqual({ claimed: false });
+    expect(mockUpdateMany).toHaveBeenCalledTimes(2);
+    expect(mockUpdateMany.mock.calls[0][0].where.id).toBe("cfg-atomic-1");
+    expect(mockUpdateMany.mock.calls[0][0].where.OR).toHaveLength(2);
+    expect(mockUpdateMany.mock.calls[0][0].data.atsCurrentCycles).toEqual({ increment: 1 });
+  });
+});

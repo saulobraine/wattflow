@@ -75,10 +75,16 @@ export class OrchestratorSyncUseCase {
     this.ecoflowBaseApiUrl = ecoflowBaseApiUrl;
   }
 
+  private static readonly ATS_SWITCH_DEBOUNCE_MS = 15_000;
   private static readonly activeUserSyncs = new Map<string, Promise<SyncExecutionResult>>();
+  private static readonly lastAtsSwitchByRecordId = new Map<
+    string,
+    { actionName: string; switchedAtMs: number }
+  >();
 
   public static resetActiveUserSyncsForTests(): void {
     OrchestratorSyncUseCase.activeUserSyncs.clear();
+    OrchestratorSyncUseCase.lastAtsSwitchByRecordId.clear();
   }
 
   public async executeSyncForUser(
@@ -843,6 +849,7 @@ export class OrchestratorSyncUseCase {
   public static resetLoggedStatesForTests(): void {
     OrchestratorSyncUseCase.lastLoggedStatesByRecordId.clear();
     OrchestratorSyncUseCase.activeUserSyncs.clear();
+    OrchestratorSyncUseCase.lastAtsSwitchByRecordId.clear();
   }
 
   private async recordExecutionLogThrottled(
@@ -940,6 +947,38 @@ export class OrchestratorSyncUseCase {
     }
   }
 
+  private async isDuplicateAtsTransition(
+    databaseRecordId: string,
+    targetAction: "ENABLE_ECOFLOW_AC" | "DISABLE_ECOFLOW_AC"
+  ): Promise<boolean> {
+    const now = Date.now();
+    const cachedSwitch = OrchestratorSyncUseCase.lastAtsSwitchByRecordId.get(databaseRecordId);
+    if (
+      cachedSwitch &&
+      cachedSwitch.actionName === targetAction &&
+      now - cachedSwitch.switchedAtMs < OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+    ) {
+      return true;
+    }
+
+    if (typeof this.repository.findLatestExecutionLog === "function") {
+      const latestDbLog = await this.repository.findLatestExecutionLog(databaseRecordId);
+      if (
+        latestDbLog &&
+        latestDbLog.actionTriggered === targetAction &&
+        now - latestDbLog.executedAt.getTime() < OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+      ) {
+        OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
+          actionName: targetAction,
+          switchedAtMs: latestDbLog.executedAt.getTime(),
+        });
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   private async dispatchEcoFlowAcAction(
     desiredAction: DesiredDeviceAction,
     ecoflowDevice: DeviceSerialNumber,
@@ -959,10 +998,34 @@ export class OrchestratorSyncUseCase {
           didSwitchAts: false,
         };
       }
-      const feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, true);
-      if (typeof this.repository.incrementAtsCycle === "function") {
+      if (await this.isDuplicateAtsTransition(databaseRecordId, "ENABLE_ECOFLOW_AC")) {
+        return {
+          detailMessage: "Comutação para Solar/Bateria já executada recentemente (janela de propagação). Chave ATS mantida.",
+          actionName: "HOLD_CURRENT_STATE",
+          didSwitchAts: false,
+        };
+      }
+      if (typeof this.repository.tryClaimAtsSwitch === "function") {
+        const claim = await this.repository.tryClaimAtsSwitch(
+          databaseRecordId,
+          OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+        );
+        if (!claim.claimed) {
+          return {
+            detailMessage: "Comutação para Solar/Bateria bloqueada por trava atômica concorrente. Chave ATS mantida.",
+            actionName: "HOLD_CURRENT_STATE",
+            didSwitchAts: false,
+          };
+        }
+      } else if (typeof this.repository.incrementAtsCycle === "function") {
         await this.repository.incrementAtsCycle(databaseRecordId);
       }
+
+      OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
+        actionName: "ENABLE_ECOFLOW_AC",
+        switchedAtMs: Date.now(),
+      });
+      const feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, true);
 
       // Dispara notificação de comutação para Solar/Bateria
       this.dispatchSafeAlert(
@@ -993,10 +1056,34 @@ export class OrchestratorSyncUseCase {
           didSwitchAts: false,
         };
       }
-      const feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
-      if (typeof this.repository.incrementAtsCycle === "function") {
+      if (await this.isDuplicateAtsTransition(databaseRecordId, "DISABLE_ECOFLOW_AC")) {
+        return {
+          detailMessage: "Comutação para Concessionária já executada recentemente (janela de propagação). Chave ATS mantida.",
+          actionName: "HOLD_CURRENT_STATE",
+          didSwitchAts: false,
+        };
+      }
+      if (typeof this.repository.tryClaimAtsSwitch === "function") {
+        const claim = await this.repository.tryClaimAtsSwitch(
+          databaseRecordId,
+          OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+        );
+        if (!claim.claimed) {
+          return {
+            detailMessage: "Comutação para Concessionária bloqueada por trava atômica concorrente. Chave ATS mantida.",
+            actionName: "HOLD_CURRENT_STATE",
+            didSwitchAts: false,
+          };
+        }
+      } else if (typeof this.repository.incrementAtsCycle === "function") {
         await this.repository.incrementAtsCycle(databaseRecordId);
       }
+
+      OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
+        actionName: "DISABLE_ECOFLOW_AC",
+        switchedAtMs: Date.now(),
+      });
+      const feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
 
       // Dispara notificação de comutação para a Concessionária
       this.dispatchSafeAlert(
