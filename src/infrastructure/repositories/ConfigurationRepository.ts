@@ -269,6 +269,34 @@ export class ConfigurationRepository {
     return updated.atsCurrentCycles;
   }
 
+  /**
+   * Reivindica atomicamente no PostgreSQL o direito de executar uma comutação ATS
+   * dentro da janela de debounce, evitando disparos concorrentes entre múltiplos workers/processos.
+   */
+  public async tryClaimAtsSwitch(
+    configurationId: string,
+    debounceMs = 15_000
+  ): Promise<{ claimed: boolean }> {
+    const now = new Date();
+    const cutoff = new Date(now.getTime() - debounceMs);
+
+    const result = await this.databaseClient.userConfiguration.updateMany({
+      where: {
+        id: configurationId,
+        OR: [
+          { atsLastSwitchedAt: null },
+          { atsLastSwitchedAt: { lt: cutoff } },
+        ],
+      },
+      data: {
+        atsCurrentCycles: { increment: 1 },
+        atsLastSwitchedAt: now,
+      },
+    });
+
+    return { claimed: result.count > 0 };
+  }
+
   public async setStormMode(userId: string, isStormModeActive: boolean): Promise<boolean> {
     const updated = await this.databaseClient.userConfiguration.update({
       where: { userId },

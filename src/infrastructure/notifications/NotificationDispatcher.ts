@@ -9,6 +9,7 @@ export interface NotificationConfig {
   isWebPushActive?: boolean;
   userId?: string;
   webPushSubscriptions?: WebPushSubscriptionData[];
+  skipDeduplication?: boolean;
 }
 
 export interface NotificationPayload {
@@ -31,6 +32,8 @@ export interface NotificationDispatchResult {
 }
 
 const EXTERNAL_HTTP_TIMEOUT_MS = 8000;
+const NOTIFICATION_DEDUP_WINDOW_MS = 30_000;
+const MAX_DEDUP_CACHE_ENTRIES = 250;
 
 /**
  * Escapa caracteres especiais HTML para evitar injeção ou quebra de marcação no parse_mode="HTML" do Telegram (SEC-11).
@@ -54,6 +57,35 @@ export function escapeHtml(rawText: string): string {
  * - Nomes sem abreviação
  */
 export class NotificationDispatcher {
+  private static readonly recentDispatches = new Map<string, number>();
+
+  public static resetDeduplicationCacheForTests(): void {
+    NotificationDispatcher.recentDispatches.clear();
+  }
+
+  private static claimDispatchSlot(dedupKey: string): boolean {
+    const now = Date.now();
+    const existingTimestamp = NotificationDispatcher.recentDispatches.get(dedupKey);
+    if (existingTimestamp !== undefined && now - existingTimestamp < NOTIFICATION_DEDUP_WINDOW_MS) {
+      return false;
+    }
+
+    if (NotificationDispatcher.recentDispatches.size >= MAX_DEDUP_CACHE_ENTRIES) {
+      for (const [key, recordedAt] of NotificationDispatcher.recentDispatches.entries()) {
+        if (now - recordedAt >= NOTIFICATION_DEDUP_WINDOW_MS) {
+          NotificationDispatcher.recentDispatches.delete(key);
+        }
+      }
+    }
+
+    NotificationDispatcher.recentDispatches.set(dedupKey, now);
+    return true;
+  }
+
+  private static releaseDispatchSlot(dedupKey: string): void {
+    NotificationDispatcher.recentDispatches.delete(dedupKey);
+  }
+
   public async dispatchNotification(
     payload: NotificationPayload,
     config: NotificationConfig
@@ -67,19 +99,31 @@ export class NotificationDispatcher {
       };
     }
 
+    const dedupSuffix = `${payload.actionState ?? "NONE"}:${payload.title.trim()}`;
+    const shouldDeduplicate = config.skipDeduplication !== true;
+
     let telegramSuccess = false;
     let telegramError: string | undefined;
     const trimmedTelegramToken = config.telegramBotToken?.trim() ?? "";
     const trimmedTelegramChat = config.telegramChatId?.trim() ?? "";
     const hasTelegram = trimmedTelegramToken.length > 0 && trimmedTelegramChat.length > 0;
     if (hasTelegram) {
-      const telegramResult = await this.dispatchTelegramOnly(
-        payload,
-        trimmedTelegramToken,
-        trimmedTelegramChat
-      );
-      telegramSuccess = telegramResult.isSuccess;
-      telegramError = telegramResult.errorMessage;
+      const telegramDedupKey = `telegram:${trimmedTelegramChat}:${dedupSuffix}`;
+      const telegramClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(telegramDedupKey);
+      if (telegramClaimed) {
+        const telegramResult = await this.dispatchTelegramOnly(
+          payload,
+          trimmedTelegramToken,
+          trimmedTelegramChat
+        );
+        telegramSuccess = telegramResult.isSuccess;
+        telegramError = telegramResult.errorMessage;
+        if (shouldDeduplicate && !telegramSuccess) {
+          NotificationDispatcher.releaseDispatchSlot(telegramDedupKey);
+        }
+      } else {
+        telegramSuccess = true;
+      }
     }
 
     let whatsappSuccess = false;
@@ -88,13 +132,22 @@ export class NotificationDispatcher {
     const trimmedWhatsappKey = config.whatsappApiKey?.trim() ?? "";
     const hasWhatsApp = trimmedWhatsappPhone.length > 0 && trimmedWhatsappKey.length > 0;
     if (hasWhatsApp) {
-      const whatsappResult = await this.dispatchWhatsAppOnly(
-        payload,
-        trimmedWhatsappPhone,
-        trimmedWhatsappKey
-      );
-      whatsappSuccess = whatsappResult.isSuccess;
-      whatsappError = whatsappResult.errorMessage;
+      const whatsappDedupKey = `whatsapp:${trimmedWhatsappPhone}:${dedupSuffix}`;
+      const whatsappClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(whatsappDedupKey);
+      if (whatsappClaimed) {
+        const whatsappResult = await this.dispatchWhatsAppOnly(
+          payload,
+          trimmedWhatsappPhone,
+          trimmedWhatsappKey
+        );
+        whatsappSuccess = whatsappResult.isSuccess;
+        whatsappError = whatsappResult.errorMessage;
+        if (shouldDeduplicate && !whatsappSuccess) {
+          NotificationDispatcher.releaseDispatchSlot(whatsappDedupKey);
+        }
+      } else {
+        whatsappSuccess = true;
+      }
     }
 
     let webPushSuccess = false;
@@ -108,10 +161,19 @@ export class NotificationDispatcher {
       payload.actionState === "ALERT";
 
     if (config.isWebPushActive !== false && isAtsSwitchOrAlert) {
-      const pushResult = await this.dispatchWebPushOnly(payload, config);
+      const webPushDedupKey = `webpush:${config.userId ?? "broadcast"}:${dedupSuffix}`;
+      const webPushClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(webPushDedupKey);
       hasWebPush = true;
-      webPushSuccess = pushResult.isSuccess;
-      webPushError = pushResult.errorMessage;
+      if (webPushClaimed) {
+        const pushResult = await this.dispatchWebPushOnly(payload, config);
+        webPushSuccess = pushResult.isSuccess;
+        webPushError = pushResult.errorMessage;
+        if (shouldDeduplicate && !webPushSuccess) {
+          NotificationDispatcher.releaseDispatchSlot(webPushDedupKey);
+        }
+      } else {
+        webPushSuccess = true;
+      }
     }
 
     const summary = this.buildSummary(
