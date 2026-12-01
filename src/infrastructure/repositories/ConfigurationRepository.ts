@@ -257,6 +257,63 @@ export class ConfigurationRepository {
     });
   }
 
+  // Ações que representam uma comutação real da ATS (saída AC ligada/desligada).
+  // Inclui STORM_MODE_RESERVE (AC->rede) e os aliases legados BATTERY_HIGH_DISCHARGE
+  // (ligado) / BATTERY_LOW_RECHARGE (desligado) que DesiredDeviceAction ainda reconhece.
+  // ponytail: THERMAL_CUTOFF_PROTECTION removida — nunca é emitida pelo caso de uso.
+  private static readonly ATS_TRANSITION_ACTIONS = [
+    "ENABLE_ECOFLOW_AC",
+    "BATTERY_HIGH_DISCHARGE",
+    "DISABLE_ECOFLOW_AC",
+    "BATTERY_LOW_RECHARGE",
+    "STORM_MODE_RESERVE",
+    "AUTO_STORM_DEFENSE",
+    "THERMAL_PROTECTION_DISARM",
+  ];
+
+  /**
+   * Último log de TRANSIÇÃO da ATS (não o último log global): é ele que revela
+   * se a saída AC está ligada/desligada, já que o caminho diurno grava
+   * MONITORAMENTO a cada variação de SOC e mascararia a transição real.
+   */
+  public async findLatestAtsTransitionLog(configurationId: string): Promise<{
+    batteryPercentage: number;
+    actionTriggered: string;
+    executedAt: Date;
+  } | null> {
+    return this.databaseClient.syncExecutionLog.findFirst({
+      where: {
+        userConfigurationId: configurationId,
+        actionTriggered: { in: [...ConfigurationRepository.ATS_TRANSITION_ACTIONS] },
+      },
+      orderBy: { executedAt: "desc" },
+      select: {
+        batteryPercentage: true,
+        actionTriggered: true,
+        executedAt: true,
+      },
+    });
+  }
+
+  /**
+   * Desfaz uma reivindicação de comutação ATS quando a chamada à API falha:
+   * devolve o contador de ciclos e o horário da última comutação ao estado
+   * anterior, para não inflar a métrica do relé nem marcar comutação inexistente.
+   */
+  // ponytail: decremento simples (guardado em >0); trava exata por claimedAt só se surgir corrida real.
+  public async rollbackAtsSwitchClaim(
+    configurationId: string,
+    restoreSwitchedAt: Date | null
+  ): Promise<void> {
+    await this.databaseClient.userConfiguration.updateMany({
+      where: { id: configurationId, atsCurrentCycles: { gt: 0 } },
+      data: {
+        atsCurrentCycles: { decrement: 1 },
+        atsLastSwitchedAt: restoreSwitchedAt,
+      },
+    });
+  }
+
   public async incrementAtsCycle(configurationId: string): Promise<number> {
     const updated = await this.databaseClient.userConfiguration.update({
       where: { id: configurationId },

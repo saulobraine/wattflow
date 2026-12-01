@@ -571,8 +571,9 @@ export class EcoFlowMqttStreamService {
       return;
     }
 
-    // Se Operação Exclusiva em Período Solar estiver ativa e for noite, suspende a avaliação de automação
-    if (!this.isDaylightNow(userState)) {
+    // Operação Exclusiva em Período Solar: à noite suspende a automação, exceto
+    // quando a saída AC ainda está ligada — aí o caso de uso precisa comutar a ATS para a rede.
+    if (!this.isDaylightNow(userState) && currentSnapshot.isAcOutputEnabled !== true) {
       return;
     }
 
