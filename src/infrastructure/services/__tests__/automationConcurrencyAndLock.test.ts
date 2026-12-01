@@ -393,9 +393,13 @@ describe("Automation Concurrency, Mutex & Manual Override Hierarchy", () => {
         expect(mockSetAcOutputState).toHaveBeenCalledTimes(1);
         expect(mockTryClaimAtsSwitch).toHaveBeenCalledTimes(1);
 
-        const telegramCalls = fetchSpy.mock.calls.filter(([url]) =>
-          String(url).includes("api.telegram.org")
-        );
+        const telegramCalls = fetchSpy.mock.calls.filter(([url]) => {
+          try {
+            return new URL(String(url)).hostname === "api.telegram.org";
+          } catch {
+            return false;
+          }
+        });
         expect(telegramCalls).toHaveLength(1);
       } finally {
         fetchSpy.mockRestore();
