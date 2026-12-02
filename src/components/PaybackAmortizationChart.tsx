@@ -178,13 +178,13 @@ export function PaybackAmortizationChart({
   if (isLoading) {
     return (
       <div
-        className={`animate-pulse p-6 rounded-2xl bg-slate-900 border border-slate-800 h-96 w-full ${className}`}
+        className={`animate-pulse p-6 rounded-[8px] bg-surface-container-low border border-outline-variant/30 h-96 w-full ${className}`}
         role="status"
         aria-label="Carregando curva de amortização do CAPEX solar"
       >
-        <div className="h-6 bg-slate-800 rounded w-1/3 mb-4" />
-        <div className="h-4 bg-slate-800 rounded w-1/2 mb-8" />
-        <div className="h-56 bg-slate-800/60 rounded-xl" />
+        <div className="h-6 bg-surface-container rounded-[2px] w-1/3 mb-4" />
+        <div className="h-4 bg-surface-container rounded-[2px] w-1/2 mb-8" />
+        <div className="h-56 bg-surface-container/60 rounded-[8px]" />
       </div>
     );
   }
@@ -197,35 +197,35 @@ export function PaybackAmortizationChart({
       <section
         id="curva-payback"
         aria-label="Curva de Amortização & Payback Solar"
-        className={`animate-card interactive-card p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl ${className}`}
+        className={`animate-card interactive-card p-6 rounded-[8px] bg-surface-container-low border border-outline-variant/30 ${className}`}
       >
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-outline-variant/30 pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+            <div className="p-2.5 rounded-[4px] bg-primary/10 text-primary border border-primary/25">
               <TrendingUp className="w-5 h-5" aria-hidden="true" />
             </div>
             <div>
-              <h3 className="font-bold text-lg text-slate-100">
+              <h3 className="font-bold text-lg text-on-surface">
                 Curva de Amortização &amp; Payback Solar
               </h3>
-              <p className="text-xs text-slate-400">
+              <p className="text-xs text-on-surface-variant">
                 Cadastre o investimento total (CAPEX) para visualizar a trajetória até o Break-Even
               </p>
             </div>
           </div>
           <TransitionLink
             href="/settings"
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-md shrink-0"
+            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-[4px] text-xs font-bold bg-primary hover:bg-primary-fixed-dim text-surface-container-lowest transition-all shrink-0"
           >
             <span>Configurar CAPEX em Ajustes</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
           </TransitionLink>
         </div>
 
-        <div className="py-12 text-center text-xs text-slate-400 space-y-2">
-          <Wallet className="w-8 h-8 text-slate-600 mx-auto" aria-hidden="true" />
+        <div className="py-12 text-center text-xs text-on-surface-variant space-y-2">
+          <Wallet className="w-8 h-8 text-outline mx-auto" aria-hidden="true" />
           <p>Nenhum valor de investimento inicial cadastrado.</p>
-          <p className="text-slate-500">
+          <p className="text-outline">
             Informe o custo da sua estação EcoFlow e painéis solares para desbloquear a curva de amortização.
           </p>
         </div>
@@ -238,78 +238,132 @@ export function PaybackAmortizationChart({
   // ==============================================================
   const isBreakEven = data.isBreakEvenAchieved;
 
+  const MONTHS_PT = [
+    "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
+    "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
+  ];
+  const breakEvenIso = isBreakEven
+    ? data.actualBreakEvenDateIso
+    : data.simplePayback.estimatedBreakEvenDateIso ?? data.discountedPayback.estimatedBreakEvenDateIso;
+  const breakEvenDate = breakEvenIso ? new Date(breakEvenIso) : null;
+  const breakEvenLabel = breakEvenDate
+    ? `${MONTHS_PT[breakEvenDate.getMonth()]} / ${breakEvenDate.getFullYear()}`
+    : "—";
+
   return (
     <section
       id="curva-payback"
       aria-label="Curva de Amortização & Payback Solar"
-      className={`animate-card interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6 ${className}`}
+      className={`animate-card interactive-card p-5 sm:p-6 rounded-[8px] bg-surface-container-low border border-outline-variant/30 space-y-6 ${className}`}
     >
-      {/* 1. Topo: Título, Subtítulo e Badges Executivos */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      {/* 1. Topo: Eyebrow Executivo, Título e Progresso de Amortização */}
+      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-outline-variant/30 pb-4">
         <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <TrendingUp className="w-5 h-5 text-emerald-400" aria-hidden="true" />
-            <h3 className="font-bold text-lg text-slate-100">
-              Curva de Amortização &amp; Payback Solar
-            </h3>
-            <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 uppercase">
-              CAPEX vs Retorno
+          <div className="flex flex-wrap items-center gap-3 font-label-caps text-label-caps uppercase tracking-wider">
+            <span className={isBreakEven ? "text-primary font-bold" : "text-secondary font-bold"}>
+              {isBreakEven
+                ? `Amortização concluída (${data.amortizationPercentage.toFixed(2)}%)`
+                : `Amortização em andamento (${data.amortizationPercentage.toFixed(2)}% concluído)`}
+            </span>
+            <span className="text-outline">
+              ROI estimado: {data.simplePayback.remainingMonthsEstimate} meses
             </span>
           </div>
-          <p className="text-xs text-slate-400">
-            Trajetória de amortização do capital investido e cruzamento no ponto de equilíbrio (Break-Even)
-          </p>
+          <h3 className="font-headline-md text-headline-md font-bold text-on-surface tracking-tight">
+            Curva de Amortização Financeira &amp; Break-Even do Sistema
+          </h3>
         </div>
 
-        {/* Resumo Rápido em Badges */}
-        <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
-          <span className="px-3 py-1 rounded-full bg-slate-950 border border-slate-800 text-slate-300">
-            Investimento: <strong className="text-slate-100">{formatCurrency(data.totalCapexBrl)}</strong>
+        <div className="flex flex-col items-start lg:items-end gap-1 shrink-0">
+          <span className="font-label-caps text-label-caps text-outline uppercase tracking-wider">
+            Progresso
           </span>
-          <span className="px-3 py-1 rounded-full bg-slate-950 border border-slate-800 text-emerald-400">
-            Amortizado: <strong>{formatCurrency(data.amortizedAmountBrl)}</strong> ({data.amortizationPercentage.toFixed(1)}%)
+          <span className="font-telemetry-md text-telemetry-md font-bold text-on-surface">
+            {formatCurrency(data.amortizedAmountBrl)}{" "}
+            <span className="text-outline font-normal">/ {formatCurrency(data.totalCapexBrl)}</span>
           </span>
-          {isBreakEven ? (
-            <span className="px-3 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 font-bold animate-pulse">
-              🎉 Sistema 100% Quitado
-            </span>
-          ) : (
-            <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-300 border border-amber-500/30">
-              Break-Even: ~{data.discountedPayback.remainingYearsEstimate} anos
-            </span>
-          )}
+          <div className="w-full lg:w-44 h-1.5 rounded-[2px] bg-surface-container-lowest overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-[2px] transition-all duration-700"
+              style={{ width: `${Math.max(2, Math.min(100, data.amortizationPercentage))}%` }}
+            />
+          </div>
         </div>
       </div>
 
-      {/* 2. Legenda do Gráfico Multi-Série */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-950/80 border border-slate-800/80 p-3.5 rounded-xl text-xs font-mono">
+      {/* 2. Métricas Executivas da Amortização */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-sm">
+        <div className="bg-surface-container-lowest p-space-sm rounded-[4px]">
+          <span className="font-label-caps text-label-caps text-outline uppercase tracking-wider block">
+            CAPEX Total Investido
+          </span>
+          <div className="font-telemetry-lg text-telemetry-lg font-bold text-on-surface mt-0.5">
+            {formatCurrency(data.totalCapexBrl)}
+          </div>
+          <span className="font-caption text-caption text-outline font-mono">Placas + EcoFlow + ATS</span>
+        </div>
+        <div className="bg-surface-container-lowest p-space-sm rounded-[4px]">
+          <span className="font-label-caps text-label-caps text-outline uppercase tracking-wider block">
+            Economia Acumulada
+          </span>
+          <div className="font-telemetry-lg text-telemetry-lg font-bold text-primary mt-0.5">
+            {formatCurrency(data.amortizedAmountBrl)}
+          </div>
+          <span className="font-caption text-caption text-outline font-mono">
+            ROI acumulado: {data.accumulatedRoiPercentage.toFixed(1)}%
+          </span>
+        </div>
+        <div className="bg-surface-container-lowest p-space-sm rounded-[4px]">
+          <span className="font-label-caps text-label-caps text-outline uppercase tracking-wider block">
+            Saldo Devedor Residual
+          </span>
+          <div className="font-telemetry-lg text-telemetry-lg font-bold text-secondary mt-0.5">
+            {formatCurrency(data.remainingBalanceBrl)}
+          </div>
+          <span className="font-caption text-caption text-outline font-mono">
+            {(100 - data.amortizationPercentage).toFixed(2)}% para paridade zero
+          </span>
+        </div>
+        <div className="bg-surface-container-lowest p-space-sm rounded-[4px]">
+          <span className="font-label-caps text-label-caps text-outline uppercase tracking-wider block">
+            Previsão Break-Even
+          </span>
+          <div className="font-telemetry-lg text-telemetry-lg font-bold text-on-surface mt-0.5">
+            {breakEvenLabel}
+          </div>
+          <span className="font-caption text-caption text-outline font-mono">Baseado na tarifa atual</span>
+        </div>
+      </div>
+
+      {/* 3. Legenda do Gráfico Multi-Série */}
+      <div className="flex flex-wrap items-center justify-between gap-3 bg-surface-container-lowest border border-outline-variant/30 p-3.5 rounded-[8px] text-xs font-mono">
         <div className="flex flex-wrap items-center gap-4">
           {/* Linha CAPEX */}
           <div className="flex items-center gap-2">
-            <span className="w-4 h-0.5 bg-rose-400/80 border-t border-rose-400" />
-            <span className="text-rose-300">Linha de Investimento (CAPEX)</span>
+            <span className="w-4 h-0.5 bg-error/80 border-t border-error" />
+            <span className="text-error">Linha de Investimento (CAPEX)</span>
           </div>
 
           {/* Linha Real */}
           <div className="flex items-center gap-2">
-            <span className="w-4 h-1 bg-emerald-500 rounded-full shadow-sm shadow-emerald-500/50" />
-            <span className="text-emerald-300 font-bold">Economia Real Acumulada</span>
+            <span className="w-4 h-1 bg-primary rounded-full shadow-sm shadow-primary/50" />
+            <span className="text-primary font-bold">Economia Real Acumulada</span>
           </div>
 
           {/* Linha Projetada */}
           <div className="flex items-center gap-2">
-            <span className="w-4 h-1 border-t-2 border-dashed border-cyan-400" />
-            <span className="text-cyan-300">Projeção Futura (Inflação 6.5% a.a.)</span>
+            <span className="w-4 h-1 border-t-2 border-dashed border-tertiary" />
+            <span className="text-tertiary">Projeção Futura (Inflação 6.5% a.a.)</span>
           </div>
 
           {/* Marcador Break-Even */}
           <div className="flex items-center gap-1.5">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-400 border border-white ring-2 ring-amber-400/50" />
-            <span className="text-amber-300">Ponto de Break-Even</span>
+            <span className="w-2.5 h-2.5 rounded-full bg-secondary border border-white ring-2 ring-secondary/50" />
+            <span className="text-secondary">Ponto de Break-Even</span>
           </div>
         </div>
 
-        <span className="text-[11px] text-slate-500">
+        <span className="text-[11px] text-outline">
           Passe o mouse ou toque para inspecionar os meses
         </span>
       </div>
@@ -342,7 +396,7 @@ export function PaybackAmortizationChart({
               y1={chartGeometry.capexY}
               x2={chartGeometry.svgW - chartGeometry.padX}
               y2={chartGeometry.capexY}
-              stroke="#f43f5e"
+              stroke="#ffb95f"
               strokeWidth="2"
               strokeDasharray="4 4"
               opacity="0.8"
@@ -350,7 +404,7 @@ export function PaybackAmortizationChart({
             <text
               x={chartGeometry.padX + 8}
               y={chartGeometry.capexY - 6}
-              fill="#f43f5e"
+              fill="#ffb95f"
               fontSize="11"
               fontFamily="monospace"
               fontWeight="bold"
@@ -386,7 +440,7 @@ export function PaybackAmortizationChart({
               <path
                 d={chartGeometry.projectedPath}
                 fill="none"
-                stroke="#38bdf8"
+                stroke="#4cd7f6"
                 strokeWidth="2.5"
                 strokeDasharray="6 4"
                 strokeLinecap="round"
@@ -401,13 +455,13 @@ export function PaybackAmortizationChart({
                 transform={`translate(${chartGeometry.breakEvenCoords.x}, ${chartGeometry.breakEvenCoords.y})`}
                 className="animate-bounce"
               >
-                <circle r="7" fill="#f59e0b" stroke="#ffffff" strokeWidth="2.5" />
-                <circle r="12" fill="none" stroke="#f59e0b" strokeWidth="1.5" opacity="0.6" />
+                <circle r="7" fill="#ffb95f" stroke="#ffffff" strokeWidth="2.5" />
+                <circle r="12" fill="none" stroke="#ffb95f" strokeWidth="1.5" opacity="0.6" />
                 <text
                   x="0"
                   y="-16"
                   textAnchor="middle"
-                  fill="#fcd34d"
+                  fill="#ffb95f"
                   fontSize="11"
                   fontFamily="monospace"
                   fontWeight="bold"
@@ -425,14 +479,14 @@ export function PaybackAmortizationChart({
                   y1={-hoveredPoint.y + chartGeometry.padTop}
                   x2="0"
                   y2={chartGeometry.svgH - chartGeometry.padBottom - hoveredPoint.y}
-                  stroke="#94a3b8"
+                  stroke="#86948a"
                   strokeWidth="1"
                   strokeDasharray="2 2"
                   opacity="0.5"
                 />
                 <circle
                   r="6"
-                  fill={hoveredPoint.isProjected ? "#38bdf8" : "#10b981"}
+                  fill={hoveredPoint.isProjected ? "#4cd7f6" : "#10b981"}
                   stroke="#ffffff"
                   strokeWidth="2"
                 />
@@ -486,34 +540,34 @@ export function PaybackAmortizationChart({
           {/* Tooltip Flutuante Interativo */}
           {hoveredPoint && (
             <div
-              className="absolute z-10 p-3 rounded-xl bg-slate-950 border border-slate-800 shadow-2xl pointer-events-none text-xs font-mono space-y-1 transition-all"
+              className="absolute z-10 p-3 rounded-[8px] bg-surface-container-lowest border border-outline-variant/30 shadow-2xl pointer-events-none text-xs font-mono space-y-1 transition-all"
               style={{
                 left: `${Math.max(10, Math.min(85, (hoveredPoint.x / chartGeometry.svgW) * 100))}%`,
                 top: "10%",
                 transform: "translateX(-50%)",
               }}
             >
-              <div className="flex items-center justify-between gap-3 border-b border-slate-800 pb-1">
-                <span className="font-bold text-slate-200">{hoveredPoint.label}</span>
+              <div className="flex items-center justify-between gap-3 border-b border-outline-variant/30 pb-1">
+                <span className="font-bold text-on-surface">{hoveredPoint.label}</span>
                 <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-[4px] ${
                     hoveredPoint.isProjected
-                      ? "bg-sky-500/20 text-sky-300"
-                      : "bg-emerald-500/20 text-emerald-300"
+                      ? "bg-tertiary/20 text-tertiary"
+                      : "bg-primary/20 text-primary"
                   }`}
                 >
                   {hoveredPoint.isProjected ? "Projetado" : "Realizado"}
                 </span>
               </div>
-              <div className="text-slate-300">
+              <div className="text-on-surface-variant">
                 Economia:{" "}
-                <strong className="text-emerald-400">
+                <strong className="text-primary">
                   {formatCurrency(hoveredPoint.accumulatedSavingsBrl)}
                 </strong>
               </div>
-              <div className="text-slate-400 text-[11px]">
+              <div className="text-on-surface-variant text-[11px]">
                 Amortização:{" "}
-                <strong className="text-slate-200">{hoveredPoint.percentage.toFixed(1)}%</strong> do
+                <strong className="text-on-surface">{hoveredPoint.percentage.toFixed(1)}%</strong> do
                 CAPEX
               </div>
             </div>
@@ -522,75 +576,75 @@ export function PaybackAmortizationChart({
       )}
 
       {/* 4. Grid Sintético de Projeção da Vida Útil (10 Anos LiFePO4) */}
-      <div className="space-y-3 pt-2 border-t border-slate-800/80">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-300 uppercase tracking-wider">
-          <Sparkles className="w-4 h-4 text-emerald-400" />
+      <div className="space-y-3 pt-2 border-t border-outline-variant/30">
+        <div className="flex items-center gap-2 text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
+          <Sparkles className="w-4 h-4 text-primary" />
           <span>Projeção Financeira de Vida Útil (10 Anos LiFePO4 / ~3.000 Ciclos)</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
           {/* Card 1: Economia Bruta */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between">
-            <span className="text-[11px] font-mono text-slate-400 uppercase">Economia Bruta (10 Anos)</span>
+          <div className="p-3.5 rounded-[8px] bg-surface-container border border-outline-variant/30 flex flex-col justify-between">
+            <span className="text-[11px] font-mono text-on-surface-variant uppercase">Economia Bruta (10 Anos)</span>
             <div className="my-1.5">
-              <div className="text-xl font-extrabold font-mono text-slate-100">
+              <div className="text-xl font-extrabold font-mono text-on-surface">
                 {formatCurrency(data.tenYearProjection.lifetimeGrossSavingsBrl)}
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-[11px] text-on-surface-variant font-mono">
                 Energia evitada da rede
               </span>
             </div>
-            <span className="text-[10px] text-slate-500 font-mono">
+            <span className="text-[10px] text-outline font-mono">
               Com inflação tarifária ANEEL
             </span>
           </div>
 
           {/* Card 2: Lucro Líquido Acumulado */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between">
-            <span className="text-[11px] font-mono text-slate-400 uppercase">Lucro Líquido Real</span>
+          <div className="p-3.5 rounded-[8px] bg-surface-container border border-outline-variant/30 flex flex-col justify-between">
+            <span className="text-[11px] font-mono text-on-surface-variant uppercase">Lucro Líquido Real</span>
             <div className="my-1.5">
-              <div className="text-xl font-extrabold font-mono text-emerald-400">
+              <div className="text-xl font-extrabold font-mono text-primary">
                 {data.tenYearProjection.lifetimeNetProfitBrl >= 0
                   ? `+${formatCurrency(data.tenYearProjection.lifetimeNetProfitBrl)}`
                   : formatCurrency(data.tenYearProjection.lifetimeNetProfitBrl)}
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-[11px] text-on-surface-variant font-mono">
                 Economia (-) CAPEX pago
               </span>
             </div>
-            <span className="text-[10px] text-slate-500 font-mono">
+            <span className="text-[10px] text-outline font-mono">
               Retorno financeiro puro
             </span>
           </div>
 
           {/* Card 3: ROI Vitalício */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between">
-            <span className="text-[11px] font-mono text-slate-400 uppercase">ROI Acumulado (10 Anos)</span>
+          <div className="p-3.5 rounded-[8px] bg-surface-container border border-outline-variant/30 flex flex-col justify-between">
+            <span className="text-[11px] font-mono text-on-surface-variant uppercase">ROI Acumulado (10 Anos)</span>
             <div className="my-1.5">
-              <div className="text-xl font-extrabold font-mono text-cyan-300">
+              <div className="text-xl font-extrabold font-mono text-tertiary">
                 {data.tenYearProjection.lifetimeRoiPercentage.toFixed(0)}% ROI
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-[11px] text-on-surface-variant font-mono">
                 Retorno sobre o capital
               </span>
             </div>
-            <span className="text-[10px] text-slate-500 font-mono">
+            <span className="text-[10px] text-outline font-mono">
               Supera aplicações tradicionais
             </span>
           </div>
 
           {/* Card 4: Payback Simples vs Descontado */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex flex-col justify-between">
-            <span className="text-[11px] font-mono text-slate-400 uppercase">Tempo de Retorno</span>
+          <div className="p-3.5 rounded-[8px] bg-surface-container border border-outline-variant/30 flex flex-col justify-between">
+            <span className="text-[11px] font-mono text-on-surface-variant uppercase">Tempo de Retorno</span>
             <div className="my-1.5">
-              <div className="text-sm font-extrabold font-mono text-amber-300">
+              <div className="text-sm font-extrabold font-mono text-secondary">
                 {data.discountedPayback.remainingYearsEstimate} anos (Descontado)
               </div>
-              <span className="text-[11px] text-slate-400 font-mono">
+              <span className="text-[11px] text-on-surface-variant font-mono">
                 {data.simplePayback.remainingYearsEstimate} anos (Simples)
               </span>
             </div>
-            <span className="text-[10px] text-slate-500 font-mono">
+            <span className="text-[10px] text-outline font-mono">
               Inflação média: {data.discountedPayback.annualEnergyInflationRate}% a.a.
             </span>
           </div>

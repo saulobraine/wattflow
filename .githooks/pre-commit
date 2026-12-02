@@ -1,0 +1,21 @@
+#!/bin/sh
+# [pre-commit] Gate de TDD: bloqueia o commit se o typecheck ou os testes falharem.
+# Instalado via `git config core.hooksPath .githooks` (script "prepare" do package.json).
+# Bypass consciente (emergencia): git commit --no-verify
+
+echo "[pre-commit] Rodando typecheck (tsc --noEmit)..."
+
+if ! npx tsc --noEmit; then
+  echo "[pre-commit] Erros de TypeScript. Commit bloqueado."
+  exit 1
+fi
+
+echo "[pre-commit] Rodando testes (vitest run)..."
+
+if ! npx vitest run; then
+  echo "[pre-commit] Testes falharam. Commit bloqueado."
+  exit 1
+fi
+
+echo "[pre-commit] Typecheck + testes verdes. Commit liberado."
+exit 0

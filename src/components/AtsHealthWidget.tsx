@@ -97,7 +97,7 @@ export function AtsHealthWidget({
   if (isLoading && !data) {
     return (
       <div
-        className={`animate-pulse rounded-2xl bg-slate-800/60 border border-slate-700/50 ${
+        className={`animate-pulse rounded-[8px] bg-slate-800/60 border border-slate-700/50 ${
           compact ? "h-9 w-44" : "h-64 w-full"
         } ${className}`}
         role="status"
@@ -148,13 +148,13 @@ export function AtsHealthWidget({
     <div
       id="ats-health"
       aria-label="Saúde Operacional da Chave de Transferência Automática"
-      className={`animate-card stagger-5 interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between ${className}`}
+      className={`animate-card stagger-5 interactive-card p-4 sm:p-6 rounded-[8px] bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between ${className}`}
     >
       <div className="space-y-4">
         {/* Topo do Card: Título, Ícone e Status Badge */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
           <div className="flex items-center gap-3">
-            <div className="p-2.5 rounded-xl bg-cyan-500/10 text-cyan-400 shrink-0 border border-cyan-500/20">
+            <div className="p-2.5 rounded-[4px] bg-cyan-500/10 text-cyan-400 shrink-0 border border-cyan-500/20">
               <ArrowLeftRight className="w-5 h-5 animate-float" aria-hidden="true" />
             </div>
             <div>
@@ -181,7 +181,7 @@ export function AtsHealthWidget({
         </div>
 
         {/* Gauge de % de Vida Útil e Barra de Progresso Animada */}
-        <div className="p-4 sm:p-5 rounded-xl bg-slate-950/80 border border-slate-800/80 space-y-3">
+        <div className="p-4 sm:p-5 rounded-[8px] bg-slate-950/80 border border-slate-800/80 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
             <div>
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -228,7 +228,7 @@ export function AtsHealthWidget({
         {/* Grid com Indicadores Principais */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
           {/* 1. Ciclos Realizados */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/90 flex flex-col justify-between group hover:border-slate-700 transition-colors">
+          <div className="p-4 rounded-[8px] bg-slate-950 border border-slate-800/90 flex flex-col justify-between group hover:border-slate-700 transition-colors">
             <div className="space-y-1">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
@@ -260,7 +260,7 @@ export function AtsHealthWidget({
           </div>
 
           {/* 2. Estimativa de Durabilidade */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/90 flex flex-col justify-between group hover:border-slate-700 transition-colors">
+          <div className="p-4 rounded-[8px] bg-slate-950 border border-slate-800/90 flex flex-col justify-between group hover:border-slate-700 transition-colors">
             <div className="space-y-1">
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Clock
@@ -285,7 +285,7 @@ export function AtsHealthWidget({
           </div>
 
           {/* 3. Registro da Última Comutação */}
-          <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/90 flex flex-col justify-between group hover:border-slate-700 transition-colors">
+          <div className="p-4 rounded-[8px] bg-slate-950 border border-slate-800/90 flex flex-col justify-between group hover:border-slate-700 transition-colors">
             <div className="space-y-1">
               <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider flex items-center gap-1.5">
                 <Activity
