@@ -14,8 +14,17 @@ export interface LiveTelemetrySnapshot {
   batteryCycles?: number | null;
   batteryVolts?: number | null;
   batteryAmps?: number | null;
+  mpptVoltageVolts?: number | null;
+  mpptCurrentAmps?: number | null;
   deviceMaxChargeSoc?: number | null;
   deviceMinDsgSoc?: number | null;
+  // Fase 1: contrato de Kiosk (null quando não há fonte confiável)
+  solarTodayKwh?: number | null;
+  mpptEfficiencyPct?: number | null;
+  mpptPowerPerSquareMeter?: number | null;
+  dailyConsumptionKwh?: number | null;
+  autonomyHours?: number | null;
+  autonomyMinutes?: number | null;
 }
 
 export interface UseLiveTelemetryOptions {
@@ -276,6 +285,14 @@ export class LiveTelemetryController {
           updatedAt: d.lastSyncTime ? new Date(d.lastSyncTime) : new Date(),
           deviceMaxChargeSoc: d.deviceMaxChargeSoc ?? null,
           deviceMinDsgSoc: d.deviceMinDsgSoc ?? null,
+          mpptVoltageVolts: d.mpptVoltageVolts ?? null,
+          mpptCurrentAmps: d.mpptCurrentAmps ?? null,
+          solarTodayKwh: d.solarTodayKwh ?? null,
+          mpptEfficiencyPct: d.mpptEfficiencyPct ?? null,
+          mpptPowerPerSquareMeter: d.mpptPowerPerSquareMeter ?? null,
+          dailyConsumptionKwh: d.dailyConsumptionKwh ?? null,
+          autonomyHours: d.autonomyHours ?? null,
+          autonomyMinutes: d.autonomyMinutes ?? null,
         };
         this.consecutivePollFailures = 0;
         this.handleNewSnapshot(snapshot);

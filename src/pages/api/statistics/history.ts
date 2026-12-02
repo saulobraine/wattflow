@@ -6,6 +6,7 @@ import {
   AggregationEngine,
   type StatisticsHistoryResponse,
 } from "../../../domain/services/AggregationEngine";
+import { loadTelemetryLogsForWindow } from "../../../infrastructure/services/TelemetryRetentionService";
 
 export default async function handleStatisticsHistory(
   request: NextApiRequest,
@@ -96,26 +97,10 @@ export default async function handleStatisticsHistory(
       windowStart = AggregationEngine.getBrasiliaMidnight(now, -1);
     }
 
-    const logs = await prisma.syncExecutionLog.findMany({
-      where: {
-        userConfigurationId: configuration.id,
-        executedAt: {
-          gte: windowStart,
-          lte: now,
-        },
-      },
-      select: {
-        executedAt: true,
-        solarInputWatts: true,
-        outputWatts: true,
-        batteryPercentage: true,
-        actionTriggered: true,
-        executionDetails: true,
-        batteryTempCelsius: true,
-        batterySoh: true,
-        batteryCycles: true,
-      },
-      orderBy: { executedAt: "asc" },
+    const logs = await loadTelemetryLogsForWindow(prisma, {
+      userConfigurationId: configuration.id,
+      windowStart,
+      windowEnd: now,
     });
 
     const result = AggregationEngine.aggregate({
