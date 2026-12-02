@@ -29,6 +29,9 @@ export interface LiveTelemetrySnapshot {
   batteryCycles?: number | null;
   batteryVolts?: number | null;
   batteryAmps?: number | null;
+  /** Informação de MPPT (V/A) somente quando o payload do device a expõe. */
+  mpptVoltageVolts?: number | null;
+  mpptCurrentAmps?: number | null;
   deviceMaxChargeSoc?: number | null;
   deviceMinDsgSoc?: number | null;
 }
@@ -709,6 +712,8 @@ export class EcoFlowMqttStreamService {
     const extractedAmps = this.extractBatteryAmps(quotaData, parsedJson);
     const extractedMaxChargeSoc = this.extractMaxChargeSoc(quotaData, parsedJson);
     const extractedMinDsgSoc = this.extractMinDsgSoc(quotaData, parsedJson);
+    const extractedMpptVolts = this.extractMpptVolts(quotaData);
+    const extractedMpptAmps = this.extractMpptAmps(quotaData);
 
     const previousSnapshot = userState.latestTelemetry;
 
@@ -751,6 +756,10 @@ export class EcoFlowMqttStreamService {
       extractedMaxChargeSoc !== null ? extractedMaxChargeSoc : (previousSnapshot?.deviceMaxChargeSoc ?? null);
     const resolvedMinDsgSoc =
       extractedMinDsgSoc !== null ? extractedMinDsgSoc : (previousSnapshot?.deviceMinDsgSoc ?? null);
+    const resolvedMpptVolts =
+      extractedMpptVolts !== null ? extractedMpptVolts : (previousSnapshot?.mpptVoltageVolts ?? null);
+    const resolvedMpptAmps =
+      extractedMpptAmps !== null ? extractedMpptAmps : (previousSnapshot?.mpptCurrentAmps ?? null);
 
     userState.latestTelemetry = {
       batteryPercentage: resolvedBattery,
@@ -763,6 +772,8 @@ export class EcoFlowMqttStreamService {
       batteryCycles: resolvedCycles,
       batteryVolts: resolvedVolts,
       batteryAmps: resolvedAmps,
+      mpptVoltageVolts: resolvedMpptVolts,
+      mpptCurrentAmps: resolvedMpptAmps,
       deviceMaxChargeSoc: resolvedMaxChargeSoc,
       deviceMinDsgSoc: resolvedMinDsgSoc,
     };
@@ -1185,6 +1196,80 @@ export class EcoFlowMqttStreamService {
       }
     }
 
+    return null;
+  }
+
+  private extractMpptVolts(quotaData: Record<string, unknown>): number | null {
+    const directKeys = [
+      "mppt.pvVol",
+      "mppt.pvVoltage",
+      "mppt.inVol",
+      "mppt.inVoltage",
+      "mppt.vol",
+      "pvVol",
+      "pvVoltage",
+    ];
+    const direct = this.readFirstValidNumber(quotaData, directKeys, (value) => value > 0 && value < 1000);
+    if (direct !== null) {
+      return Number(direct.toFixed(2));
+    }
+
+    const mpptNested = quotaData["mppt"];
+    if (typeof mpptNested === "object" && mpptNested !== null) {
+      const nested = mpptNested as Record<string, unknown>;
+      const raw = this.readFirstValidNumber(
+        nested,
+        ["pvVol", "pvVoltage", "inVol", "inVoltage", "vol"],
+        (value) => value > 0 && value < 1000
+      );
+      if (raw !== null) {
+        return Number(raw.toFixed(2));
+      }
+    }
+    return null;
+  }
+
+  private extractMpptAmps(quotaData: Record<string, unknown>): number | null {
+    const directKeys = [
+      "mppt.pvAmp",
+      "mppt.pvCurrent",
+      "mppt.inAmp",
+      "mppt.inCurrent",
+      "mppt.amp",
+      "pvAmp",
+      "pvCurrent",
+    ];
+    const direct = this.readFirstValidNumber(quotaData, directKeys, (value) => value >= 0 && value < 1000);
+    if (direct !== null) {
+      return Number(direct.toFixed(2));
+    }
+
+    const mpptNested = quotaData["mppt"];
+    if (typeof mpptNested === "object" && mpptNested !== null) {
+      const nested = mpptNested as Record<string, unknown>;
+      const raw = this.readFirstValidNumber(
+        nested,
+        ["pvAmp", "pvCurrent", "inAmp", "inCurrent", "amp"],
+        (value) => value >= 0 && value < 1000
+      );
+      if (raw !== null) {
+        return Number(raw.toFixed(2));
+      }
+    }
+    return null;
+  }
+
+  private readFirstValidNumber(
+    data: Record<string, unknown>,
+    keys: string[],
+    isValid: (value: number) => boolean
+  ): number | null {
+    for (const key of keys) {
+      const parsed = this.parseNumericCandidate(data[key]);
+      if (parsed !== null && isValid(parsed)) {
+        return parsed;
+      }
+    }
     return null;
   }
 
