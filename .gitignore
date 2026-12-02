@@ -41,3 +41,7 @@ scratch_*
 
 # Coverage
 /coverage/
+
+# Temp files
+qa03r-tmp.cjs
+qa03shot-tmp.cjs
