@@ -9,6 +9,8 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
+    "prepare": "git config core.hooksPath .githooks",
+    "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "prisma:generate": "prisma generate",
     "prisma:push": "prisma db push"
@@ -34,6 +36,7 @@
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
     "@types/web-push": "^3.6.4",
+    "@vitest/coverage-v8": "^5.1.2",
     "autoprefixer": "^10.4.20",
     "postcss": "^8.5.3",
     "prisma": "^6.4.1",

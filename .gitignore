@@ -38,3 +38,6 @@ scratch_*
 # Playwright
 /playwright-report/
 /test-results/
+
+# Coverage
+/coverage/

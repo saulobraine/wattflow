@@ -1,0 +1,77 @@
+import com.android.build.api.variant.ResValue
+import groovy.json.JsonOutput
+
+plugins {
+    id 'com.android.application' version '8.9.2'
+}
+
+static String httpsOrigin(String propertyName, String value) {
+    def message = "${propertyName} deve ser uma origem HTTPS, sem credenciais, caminho, query ou fragmento."
+    URI origin
+    try {
+        origin = URI.create(value)
+    } catch (IllegalArgumentException exception) {
+        throw new GradleException(message, exception)
+    }
+    if (origin.scheme != 'https' || !origin.host || origin.rawUserInfo != null ||
+            origin.rawQuery != null || origin.rawFragment != null ||
+            !(origin.rawPath in ['', '/']) || origin.port == 0 || origin.port > 65535 ||
+            origin.rawAuthority.endsWith(':')) {
+        throw new GradleException(message)
+    }
+    def port = origin.port == 443 ? -1 : origin.port
+    return new URI('https', null, origin.host.toLowerCase(Locale.ROOT), port, null, null, null).toASCIIString()
+}
+
+android {
+    namespace 'app.wattflow.android'
+    compileSdk 36
+    buildToolsVersion '35.0.0'
+
+    defaultConfig {
+        applicationId 'app.wattflow.android'
+        minSdk 23
+        targetSdk 35
+        versionCode 1
+        versionName '1.0.0'
+    }
+    buildTypes {
+        debug {
+            applicationIdSuffix '.debug'
+        }
+    }
+}
+
+def releaseOrigin = providers.gradleProperty('wattflowCanonicalOrigin').map { value ->
+    httpsOrigin('wattflowCanonicalOrigin', value)
+}.orElse(providers.provider {
+    throw new GradleException('Release exige -PwattflowCanonicalOrigin com a origem HTTPS canônica verificada.')
+})
+def debugOrigin = providers.gradleProperty('wattflowDebugOrigin').map { value ->
+    httpsOrigin('wattflowDebugOrigin', value)
+}
+
+androidComponents {
+    onVariants(selector().all()) { variant ->
+        def debug = variant.buildType == 'debug'
+        def origin = debug ? debugOrigin : releaseOrigin
+        def launchUrl = origin.map { site -> new ResValue("${site}/".toString(), null) }
+        def statements = origin.map { site ->
+            def json = JsonOutput.toJson([[
+                relation: ['delegate_permission/common.handle_all_urls'],
+                target: [namespace: 'web', site: site]
+            ]])
+            new ResValue(json.replace('"', '\\"'), null)
+        }
+        if (debug) {
+            launchUrl = launchUrl.orElse(new ResValue('http://127.0.0.1:3000/', null))
+            statements = statements.orElse(new ResValue('[]', null))
+        }
+        variant.resValues.put(variant.makeResValueKey('string', 'wattflow_url'), launchUrl)
+        variant.resValues.put(variant.makeResValueKey('string', 'asset_statements'), statements)
+    }
+}
+
+dependencies {
+    implementation 'com.google.androidbrowserhelper:androidbrowserhelper:2.6.2'
+}
