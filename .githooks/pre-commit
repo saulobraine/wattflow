@@ -2,7 +2,37 @@
 # [pre-commit] Gate de TDD: bloqueia o commit se o typecheck ou os testes falharem.
 # Instalado via `git config core.hooksPath .githooks` (script "prepare" do package.json).
 # Bypass consciente (emergencia): git commit --no-verify
+# Bypass do check de diff (emergencia): SKIP_TEST_DIFF_CHECK=1 git commit ...
 
+# --- Gate 1: mudanca em src/ precisa trazer teste no diff ---
+STAGED=$(git diff --cached --name-only --diff-filter=ACMR)
+
+if [ -z "$STAGED" ]; then
+  echo "[pre-commit] Nada staged. Nada a validar."
+  exit 0
+fi
+
+# Arquivos de codigo-fonte em src/ que NAO sao teste.
+SRC_CODE=$(printf '%s\n' "$STAGED" \
+  | grep -E '^src/.*\.(ts|tsx)$' \
+  | grep -Ev '(\.test\.|\.spec\.|/__tests__/|/__mocks__/|\.d\.ts$)' || true)
+
+# Arquivos de teste no diff (nome *.test/*.spec ou sob qualquer __tests__/).
+STAGED_TESTS=$(printf '%s\n' "$STAGED" \
+  | grep -E '(\.test\.|\.spec\.)(ts|tsx)$|/__tests__/.*\.(ts|tsx)$' || true)
+
+if [ -n "$SRC_CODE" ] && [ -z "$STAGED_TESTS" ]; then
+  if [ "$SKIP_TEST_DIFF_CHECK" = "1" ]; then
+    echo "[pre-commit] AVISO: mudanca em src/ SEM teste no diff, mas SKIP_TEST_DIFF_CHECK=1. Seguindo."
+  else
+    echo "[pre-commit] Mudanca em src/ SEM teste no diff. Commit bloqueado. Adicione/atualize um *.test.ts(x) ou use --no-verify conscientemente."
+    echo "[pre-commit] Arquivos src/ sem teste:"
+    printf '%s\n' "$SRC_CODE" | sed 's/^/  - /'
+    exit 1
+  fi
+fi
+
+# --- Gate 2: typecheck + testes ---
 echo "[pre-commit] Rodando typecheck (tsc --noEmit)..."
 
 if ! npx tsc --noEmit; then
