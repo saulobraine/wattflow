@@ -16,7 +16,9 @@ import {
   PERSISTENT_SESSION_MAX_AGE_SECONDS,
   setSessionCookie,
   SHORT_SESSION_MAX_AGE_SECONDS,
+  extractUserAgentHeader,
 } from "../../../infrastructure/auth/sessionHelper";
+import { generateSessionId, registerSession } from "../../../infrastructure/auth/sessionRegistry";
 import {
   checkRateLimit,
   extractClientIp,
@@ -172,11 +174,22 @@ export default async function handleLogin(
     ? PERSISTENT_SESSION_MAX_AGE_SECONDS
     : SHORT_SESSION_MAX_AGE_SECONDS;
 
+  const sessionJti = generateSessionId();
+  const sessionExpiresAt = new Date(Date.now() + validityDays * 24 * 60 * 60 * 1000);
+  const isSessionRegistered = await registerSession(prisma, {
+    userId: user.id,
+    jti: sessionJti,
+    userAgent: extractUserAgentHeader(request),
+    ip: clientIp,
+    expiresAt: sessionExpiresAt,
+  });
+
   const sessionToken = tokenService.createSessionToken(
     user.id,
     user.email,
     validityDays,
-    currentTokenVersion
+    currentTokenVersion,
+    isSessionRegistered ? sessionJti : undefined
   );
   setSessionCookie(response, sessionToken, maxAgeSeconds);
 
