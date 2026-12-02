@@ -8,6 +8,8 @@ export const DEFAULT_SESSION_VALIDITY_DAYS = 30;
 export interface InspectedSessionToken {
   identity: UserIdentity;
   expiresAt: number;
+  /** Identificador único da sessão (registro em `sessions`). Tokens legados retornam null. */
+  jti: string | null;
 }
 
 type TokenScope = "session" | "2fa_challenge";
@@ -18,6 +20,7 @@ interface RawTokenPayload {
   scope: TokenScope;
   tokenVersion: number;
   expiresAt: number;
+  jti?: string;
 }
 
 const FIVE_MINUTES_MS = 5 * 60 * 1000;
@@ -48,19 +51,24 @@ export class AuthenticationTokenService {
     userId: string,
     email: string,
     validityDays = DEFAULT_SESSION_VALIDITY_DAYS,
-    tokenVersion = 0
+    tokenVersion = 0,
+    jti?: string
   ): UserSessionToken {
     const isIntegerVersion = Number.isInteger(tokenVersion);
     const isValidVersion = isIntegerVersion && tokenVersion >= 0;
     const normalizedVersion = isValidVersion ? tokenVersion : 0;
     const expiresAt = Date.now() + validityDays * 24 * 60 * 60 * 1000;
-    const serializedToken = this.signPayload({
+    const payload: RawTokenPayload = {
       userId,
       email,
       scope: "session",
       tokenVersion: normalizedVersion,
       expiresAt,
-    });
+    };
+    if (typeof jti === "string" && jti.trim().length > 0) {
+      payload.jti = jti.trim();
+    }
+    const serializedToken = this.signPayload(payload);
     return new UserSessionToken(serializedToken);
   }
 
@@ -227,12 +235,17 @@ export class AuthenticationTokenService {
       return null;
     }
 
+    const rawJti = parsedPayload.jti;
+    const jti =
+      typeof rawJti === "string" && rawJti.trim().length > 0 ? rawJti.trim() : null;
+
     try {
       const emailValue = new UserEmail(payloadEmail);
       const identity = new UserIdentity(payloadUserId, emailValue, payloadVersion);
       return {
         identity,
         expiresAt: payloadExpiresAt,
+        jti,
       };
     } catch {
       return null;

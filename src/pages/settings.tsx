@@ -1,27 +1,75 @@
-import React, { useEffect, useState, FormEvent } from "react";
+import React, { useEffect, useMemo, useState, FormEvent } from "react";
 import { Layout } from "../components/Layout";
 import { toast } from "../hooks/use-toast";
 import {
-  KeyRound,
+  Cloud,
+  Lock,
   Cpu,
-  ShieldCheck,
+  Copy,
+  Eye,
+  EyeOff,
+  Radar,
+  ChevronDown,
+  BellRing,
+  Smartphone,
+  Megaphone,
+  Send,
+  MessageSquare,
+  Moon,
+  AlertTriangle,
+  Landmark,
+  Calculator,
+  RefreshCw,
+  RotateCcw,
+  BadgeCheck,
   CheckCircle2,
   AlertCircle,
-  Zap,
   Loader2,
-  Bell,
-  MessageSquare,
-  Send,
-  DollarSign,
-  Clock,
   TrendingUp,
-  Wallet,
-  Search,
-  Radio,
-  FileText,
-  AlertTriangle,
-  BellRing,
 } from "lucide-react";
+
+type ReportMetricKey = "generation" | "savings" | "atsCycles" | "soc";
+
+const REPORT_METRICS: { key: ReportMetricKey; label: string }[] = [
+  { key: "generation", label: "Geração Total Fotovoltaica (kWh)" },
+  { key: "savings", label: "Economia Estimada em R$ (Tarifa Base)" },
+  { key: "atsCycles", label: "Contagem de Ciclos Comutação ATS" },
+  { key: "soc", label: "Nível SoC de Fechamento do Banco" },
+];
+
+const ALERT_TONES: Record<"error" | "tertiary" | "secondary", { dot: string; badge: string }> = {
+  error: { dot: "bg-error", badge: "text-error bg-error-container/40" },
+  tertiary: { dot: "bg-tertiary", badge: "text-tertiary bg-surface-container-lowest" },
+  secondary: { dot: "bg-secondary", badge: "text-secondary bg-surface-container-lowest" },
+};
+
+function ToggleSwitch({
+  checked,
+  onChange,
+  ariaLabel,
+  size = "md",
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  ariaLabel: string;
+  size?: "md" | "sm";
+}) {
+  const track = size === "sm" ? "w-9 h-5 after:h-4 after:w-4" : "w-11 h-6 after:h-5 after:w-5";
+  return (
+    <label className="relative inline-flex items-center cursor-pointer shrink-0">
+      <input
+        type="checkbox"
+        className="sr-only peer"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={ariaLabel}
+      />
+      <div
+        className={`${track} bg-surface-container rounded-full peer peer-checked:bg-primary after:content-[''] after:absolute after:top-[2px] after:start-[2px] after:bg-on-primary-container after:rounded-full after:transition-all peer-checked:after:translate-x-full peer-checked:after:border-white`}
+      />
+    </label>
+  );
+}
 
 export default function SettingsPage() {
   // Credenciais EcoFlow Open API
@@ -189,6 +237,15 @@ export default function SettingsPage() {
           typeof json.data.targetPaybackYears === "number" ? json.data.targetPaybackYears : 3.0
         );
         setCapexNotes(json.data.capexNotes || "");
+
+        setCriticalAlertChannel(json.data.criticalAlertChannel || "");
+        setEcoFlowStatus(json.data.ecoFlowStatus ?? null);
+        setReportMetrics({
+          generation: json.data.dailyReportMetricGeneration ?? true,
+          savings: json.data.dailyReportMetricSavings ?? true,
+          atsCycles: json.data.dailyReportMetricAtsCycles ?? true,
+          soc: json.data.dailyReportMetricSoc ?? true,
+        });
       }
     } catch (err) {
       console.error("Erro ao carregar configurações:", err);
@@ -253,6 +310,11 @@ export default function SettingsPage() {
           annualEnergyInflationRate: Number(annualEnergyInflationRate),
           targetPaybackYears: Number(targetPaybackYears),
           capexNotes: capexNotes || undefined,
+          criticalAlertChannel,
+          dailyReportMetricGeneration: reportMetrics.generation,
+          dailyReportMetricSavings: reportMetrics.savings,
+          dailyReportMetricAtsCycles: reportMetrics.atsCycles,
+          dailyReportMetricSoc: reportMetrics.soc,
         }),
       });
 
@@ -524,535 +586,1127 @@ export default function SettingsPage() {
     }
   };
 
+  // ------------------------------------------------------------------
+  // TELA 06 — elementos visuais da região do mock (Stitch)
+  // ------------------------------------------------------------------
+  const [showEcoflowSecret, setShowEcoflowSecret] = useState(false);
+  const [reportMetrics, setReportMetrics] = useState<Record<ReportMetricKey, boolean>>({
+    generation: true,
+    savings: true,
+    atsCycles: true,
+    soc: true,
+  });
+
+  interface EcoFlowStatus {
+    status: "ok" | "error";
+    latencyMs: number | null;
+    checkedAt: string;
+    quotaRemaining: number | null;
+    message: string | null;
+  }
+  const [ecoFlowStatus, setEcoFlowStatus] = useState<EcoFlowStatus | null>(null);
+  const [criticalAlertChannel, setCriticalAlertChannel] = useState("");
+
+  // Projeção de payback exibida no mock (CAPEX amortizado vs meta em anos)
+  const paybackProjection = useMemo(() => {
+    const capex = Number(totalCapexBrl) || 0;
+    const months = Math.max(1, Math.round((Number(targetPaybackYears) || 0) * 12));
+    let elapsedMonths = 0;
+    let projectedLabel = "—";
+    if (installationDate) {
+      const start = new Date(`${installationDate}T00:00:00`);
+      if (!Number.isNaN(start.getTime())) {
+        const now = new Date();
+        elapsedMonths = Math.max(
+          0,
+          (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth())
+        );
+        const projected = new Date(start);
+        projected.setMonth(projected.getMonth() + months);
+        const raw = projected.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+        projectedLabel = raw.charAt(0).toUpperCase() + raw.slice(1).replace(" de ", " / ");
+      }
+    }
+    const pct = Math.max(0, Math.min(100, (elapsedMonths / months) * 100));
+    return { months, elapsedMonths, pct, projectedLabel, amortized: (capex * pct) / 100 };
+  }, [totalCapexBrl, targetPaybackYears, installationDate]);
+
+  const pushStatusLabel = !isPushSupported
+    ? "Não Suportado"
+    : pushPermission === "granted"
+      ? "Ativo (Navegador)"
+      : pushPermission === "denied"
+        ? "Bloqueado"
+        : "Pendente de Autorização";
+
+  const ecoFlowTone =
+    ecoFlowStatus?.status === "ok"
+      ? {
+          icon: "ok" as const,
+          text: "text-primary",
+          topContainer: "bg-primary-container/15 text-primary",
+          dot: "bg-primary",
+          label: `API Conectada • Latência ${ecoFlowStatus.latencyMs ?? "—"}${ecoFlowStatus.latencyMs == null ? "" : "ms"}`,
+        }
+      : ecoFlowStatus?.status === "error"
+        ? {
+            icon: "error" as const,
+            text: "text-error",
+            topContainer: "bg-error-container/20 text-error",
+            dot: "bg-error",
+            label: `API em Falha • ${ecoFlowStatus.message ?? "—"}`,
+          }
+        : {
+            icon: "neutral" as const,
+            text: "text-on-surface-variant",
+            topContainer: "bg-surface-container text-on-surface-variant",
+            dot: "bg-outline-variant",
+            label: "API Sem Diagnóstico • —",
+          };
+
+  const ecoFlowRibbonLabel =
+    ecoFlowStatus?.status === "ok"
+      ? `Handshake API V2: 200 OK • Latência ${ecoFlowStatus.latencyMs ?? "—"}${ecoFlowStatus.latencyMs == null ? "" : "ms"}`
+      : ecoFlowStatus?.status === "error"
+        ? `Handshake API V2: FALHA • ${ecoFlowStatus.message ?? "—"}`
+        : "Handshake API V2: — • Latência —";
+
+  const handleFactoryReset = () => {
+    loadSettings();
+    toast({
+      title: "Configurações Recarregadas",
+      description: "Valores persistidos foram recarregados do servidor.",
+      variant: "default",
+    });
+  };
+
+  const handleCopyAccessKey = () => {
+    if (!ecoflowAccessKey) {
+      return;
+    }
+    navigator.clipboard
+      .writeText(ecoflowAccessKey)
+      .then(() =>
+        toast({ title: "Chave Copiada", description: "Access Key copiada para a área de transferência.", variant: "success" })
+      )
+      .catch(() => toast({ title: "Falha ao copiar", description: "Não foi possível copiar a chave.", variant: "destructive" }));
+  };
+
+  const handleRecalculate = () => {
+    toast({
+      title: "Projeção Recalculada",
+      description: "Os balizadores de ROI, Break-Even e Payback foram reprocessados.",
+      variant: "success",
+    });
+  };
+
+  const alertRows = [
+    {
+      title: "Blecaute na Concessionária",
+      badge: "LATÊNCIA < 500ms",
+      tone: "error",
+      pulse: true,
+      desc: "Disparo instantâneo no milissegundo em que a ATS comuta para alimentação das baterias EcoFlow.",
+      channels: "Todos Canais",
+      checked: isAlertOnBlackout,
+      onChange: setIsAlertOnBlackout,
+    },
+    {
+      title: "Retorno de Rede Pública Estabilizada",
+      badge: "TIMER: 3 MINUTOS",
+      tone: "tertiary",
+      pulse: false,
+      desc: "Confirmação de que a tensão da concessionária permaneceu em 127V/220V sem surtos antes da retransferência da ATS.",
+      channels: "Push + Telegram",
+      checked: isAlertOnGridRestore,
+      onChange: setIsAlertOnGridRestore,
+    },
+    {
+      title: "Sobrecarga AC / Consumo Crítico",
+      badge: "> 2.800 W POR 10s",
+      tone: "secondary",
+      pulse: false,
+      desc: "Alerta preventivo antes que os inversores atinjam o limite de corte de pico de 3.600W.",
+      channels: "Todos Canais",
+      checked: isAlertOnOverload,
+      onChange: setIsAlertOnOverload,
+    },
+    {
+      title: "Risco Térmico da Bateria (LiFePO4)",
+      badge: "SOS / CRÍTICO > 45°C",
+      tone: "error",
+      pulse: false,
+      desc: "Gatilho de resfriamento forçado e comutação para bypass em caso de superaquecimento celular.",
+      channels: "SOS Imediato",
+      checked: isAlertOnThermalRisk,
+      onChange: setIsAlertOnThermalRisk,
+    },
+    {
+      title: "Anomalia ou Falha Mecânica na ATS",
+      badge: "DELAYS > 25ms",
+      tone: "secondary",
+      pulse: false,
+      desc: "Disparo se os contatos da ATS Tomzn levarem mais de 25ms para fechar arco ou perda de telemetria Modbus.",
+      channels: "Push + Telegram",
+      checked: isAlertOnAtsFailure,
+      onChange: setIsAlertOnAtsFailure,
+    },
+  ] as const;
+
   return (
-    <Layout title="Configurações do Sistema">
-      <div className="space-y-4 md:space-y-6">
+    <Layout>
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="flex flex-col w-full -mt-4 sm:-mt-6 space-y-space-lg pb-16"
+      >
+        {/* ============================================================ */}
+        {/* TOP COCKPIT CONTROL HEADER */}
+        {/* ============================================================ */}
+        <section className="flex flex-col xl:flex-row items-start xl:items-center justify-between gap-space-md bg-surface-container-low p-space-lg rounded-[8px] shadow-md relative overflow-hidden">
+          <div className="absolute -right-24 -top-24 w-80 h-80 rounded-full bg-primary/5 pointer-events-none blur-3xl" />
+          <div className="space-y-space-xs z-10">
+            <div className="flex flex-wrap items-center gap-space-sm">
+              <h1 className="font-headline-xl text-headline-xl text-on-surface tracking-tight">
+                Configurações do Sistema
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-primary-container/20 text-primary font-label-caps text-label-caps tracking-wide uppercase">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                Sistema Operacional Seguro
+              </span>
+              <span className="font-label-caps text-label-caps text-on-surface-variant bg-surface-container-high px-2 py-1 rounded">
+                SYS.CFG-2024 • KERNEL TELEMETRIA v2.4.9
+              </span>
+            </div>
+            <p className="font-body-md text-body-md text-on-surface-variant max-w-3xl">
+              <strong className="text-on-surface font-medium">
+                Credenciais, Mensageria &amp; Parâmetros Econômicos:
+              </strong>{" "}
+              Central unificada de parametrização de chaves de API, gateways de alerta via push/mensageiros e
+              balizadores contábeis de payback.
+            </p>
+          </div>
+          <div className="flex items-center gap-space-sm shrink-0 z-10 w-full xl:w-auto justify-end">
+            <button
+              type="button"
+              onClick={handleFactoryReset}
+              className="px-4 py-2.5 rounded font-body-sm text-body-sm font-medium text-on-surface-variant bg-surface-container-high hover:bg-surface-variant hover:text-on-surface transition-all flex items-center gap-2 cursor-pointer"
+            >
+              <RotateCcw className="w-[18px] h-[18px]" aria-hidden="true" />
+              <span>Restaurar Padrões de Fábrica</span>
+            </button>
+            <button
+              type="submit"
+              disabled={isSaving}
+              className="px-5 py-2.5 rounded font-body-sm text-body-sm font-semibold bg-primary text-on-primary hover:bg-surface-tint shadow-lg transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50"
+            >
+              {isSaving ? (
+                <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+              ) : (
+                <BadgeCheck className="w-[18px] h-[18px]" aria-hidden="true" />
+              )}
+              <span>{isSaving ? "Sincronizando..." : "Salvar Todas as Configurações"}</span>
+            </button>
+          </div>
+        </section>
+
+        {/* TOAST / FEEDBACK (oculto por padrão) */}
         {feedback && (
           <div
             role="alert"
             aria-live="polite"
-            className={`p-4 rounded-xl border flex items-center gap-3 text-sm shadow-md ${
+            className={`flex items-center justify-between gap-space-md p-space-md rounded-lg shadow-xl transition-all ${
               feedback.type === "success"
-                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300"
-                : "bg-rose-500/10 border-rose-500/40 text-rose-300"
+                ? "bg-surface-container-high text-primary"
+                : "bg-error-container/30 text-error"
             }`}
           >
-            {feedback.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" aria-hidden="true" />
-            ) : (
-              <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" aria-hidden="true" />
-            )}
-            <span className="font-medium">{feedback.message}</span>
+            <div className="flex items-center gap-3">
+              {feedback.type === "success" ? (
+                <CheckCircle2 className="w-5 h-5 shrink-0 text-primary" aria-hidden="true" />
+              ) : (
+                <AlertCircle className="w-5 h-5 shrink-0 text-error" aria-hidden="true" />
+              )}
+              <span className="font-body-sm text-body-sm text-on-surface">{feedback.message}</span>
+            </div>
+            <span className="font-label-caps text-label-caps uppercase">
+              {feedback.type === "success" ? "ACK 200 OK" : "ERRO"}
+            </span>
           </div>
         )}
 
-        {/* Banner Informativo */}
-        <section
-          aria-label="Sobre as configurações do sistema"
-          className="p-4 rounded-xl bg-slate-900 border border-slate-800 flex items-start gap-3 shadow-lg"
-        >
-          <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0">
-            <ShieldCheck className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="text-xs text-slate-300 space-y-1">
-            <span className="font-semibold text-slate-100 text-sm block">
-              Credenciais, Mensageria &amp; Parâmetros Econômicos
-            </span>
-            <p className="text-slate-400">
-              Configure as chaves da EcoFlow Open API, os canais de alerta imediato (Telegram, WhatsApp e Web Push) e as tarifas de energia para cálculo do balanço financeiro e retorno do investimento (CAPEX).
-            </p>
-          </div>
-        </section>
-
-        <form onSubmit={handleSubmit} noValidate className="space-y-4 md:space-y-6">
-          {/* ============================================================ */}
-          {/* 1. EcoFlow Developer Open API */}
-          {/* ============================================================ */}
-          <div className="p-3 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <KeyRound className="w-5 h-5" aria-hidden="true" />
+        {/* ============================================================ */}
+        {/* BENTO GRID */}
+        {/* ============================================================ */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-space-lg">
+          {/* ---------------------------------------------------------- */}
+          {/* 1. EcoFlow Developer Open API (Span 12) */}
+          {/* ---------------------------------------------------------- */}
+          <section className="xl:col-span-12 bg-surface-container-low p-space-lg rounded-[8px] shadow-sm space-y-space-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm">
+              <div className="flex items-center gap-space-sm">
+                <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary shrink-0">
+                  <Cloud className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-100">1. EcoFlow Developer Open API</h2>
-                  <p className="text-xs text-slate-400">
-                    Credenciais de acesso para leitura de telemetria e comutação física via MQTT/REST
+                  <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">
+                    1. EcoFlow Developer Open API
+                  </h2>
+                  <p className="font-caption text-caption text-on-surface-variant">
+                    Integração direta com a nuvem IoT da EcoFlow para telemetria em tempo real de baterias River e
+                    Delta Pro.
                   </p>
                 </div>
               </div>
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-surface-container text-tertiary font-label-caps text-label-caps uppercase">
+                  <Lock className="w-[14px] h-[14px]" aria-hidden="true" />
+                  Cifrado (AES-256)
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded font-label-caps text-label-caps uppercase ${ecoFlowTone.topContainer}`}
+                  title={ecoFlowStatus?.checkedAt || undefined}
+                >
+                  <span className={`w-1.5 h-1.5 rounded-full ${ecoFlowTone.dot}`} />
+                  {ecoFlowTone.label}
+                </span>
+              </div>
+            </div>
 
-              <button
-                type="button"
-                onClick={handleDiscoverDevices}
-                disabled={isDiscoveringDevices || !ecoflowAccessKey}
-                className="px-3.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-300 border border-emerald-500/30 active:scale-95 transition-all flex items-center gap-1.5 cursor-pointer disabled:opacity-40 self-start sm:self-auto"
-              >
-                {isDiscoveringDevices ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Search className="w-3.5 h-3.5" />}
-                {isDiscoveringDevices ? "Buscando..." : "Buscar Dispositivos na Conta"}
-              </button>
+            {/* Form Row 1: Region & SN */}
+            <div className="grid grid-cols-1 md:grid-cols-12 gap-space-md items-end">
+              <div className="md:col-span-4 space-y-1">
+                <label
+                  htmlFor="ecoflow-region-select"
+                  className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                >
+                  Região do Endpoint
+                </label>
+                <div className="relative">
+                  <select
+                    id="ecoflow-region-select"
+                    value={ecoflowEndpointRegion}
+                    onChange={(e) => setEcoflowEndpointRegion(e.target.value)}
+                    className="w-full h-10 px-3 pr-8 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md appearance-none focus:outline-none focus:bg-surface-container-high transition-colors cursor-pointer"
+                  >
+                    <option value="https://api.ecoflow.com">Global / Brasil (api.ecoflow.com)</option>
+                    <option value="https://api-e.ecoflow.com">Europa (api-e.ecoflow.com)</option>
+                    <option value="https://api-a.ecoflow.com">América do Norte (api-a.ecoflow.com)</option>
+                  </select>
+                  <ChevronDown
+                    className="absolute right-2.5 top-2.5 w-[18px] h-[18px] text-on-surface-variant pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              <div className="md:col-span-5 space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="ecoflow-sn-input"
+                    className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                  >
+                    Número de Série (SN) do Dispositivo
+                  </label>
+                  <span className="font-label-caps text-label-caps text-primary bg-primary-container/20 px-1.5 rounded whitespace-nowrap">
+                    Detectado: {activeDetectedBadge?.productName ?? "—"}
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    id="ecoflow-sn-input"
+                    type="text"
+                    spellCheck={false}
+                    placeholder="Ex: R331ZEB..."
+                    value={ecoflowSerialNumber}
+                    onChange={(e) => setEcoflowSerialNumber(e.target.value)}
+                    className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors uppercase"
+                  />
+                  <Cpu
+                    className="absolute right-2.5 w-[18px] h-[18px] text-outline pointer-events-none"
+                    aria-hidden="true"
+                  />
+                </div>
+              </div>
+
+              <div className="md:col-span-3">
+                <button
+                  type="button"
+                  onClick={handleDiscoverDevices}
+                  disabled={isDiscoveringDevices || !ecoflowAccessKey}
+                  className="w-full h-10 px-4 rounded font-body-sm text-body-sm font-semibold bg-surface-container text-primary hover:bg-surface-container-high transition-all flex items-center justify-center gap-2 cursor-pointer disabled:opacity-40"
+                >
+                  {isDiscoveringDevices ? (
+                    <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Radar className="w-[18px] h-[18px]" aria-hidden="true" />
+                  )}
+                  <span>{isDiscoveringDevices ? "Buscando..." : "Buscar Dispositivos"}</span>
+                </button>
+              </div>
             </div>
 
             {discoveryMessage && (
               <div
-                className={`p-3 rounded-xl border text-xs font-mono ${
-                  discoveryMessage.isSuccess
-                    ? "bg-emerald-950/40 border-emerald-500/40 text-emerald-300"
-                    : "bg-rose-950/40 border-rose-500/40 text-rose-300"
+                className={`p-space-sm rounded font-caption text-caption font-mono ${
+                  discoveryMessage.isSuccess ? "bg-surface-container-lowest text-primary" : "bg-error-container/30 text-error"
                 }`}
               >
                 {discoveryMessage.text}
               </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className="space-y-1.5">
-                <label htmlFor="ecoflow-region-select" className="text-xs font-semibold text-slate-300 block">
-                  Região do Endpoint da API
-                </label>
-                <select
-                  id="ecoflow-region-select"
-                  value={ecoflowEndpointRegion}
-                  onChange={(e) => setEcoflowEndpointRegion(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-base sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500 cursor-pointer"
+            {/* Form Row 2: Access Credentials */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
+              <div className="space-y-1">
+                <label
+                  htmlFor="ecoflow-ak-input"
+                  className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
                 >
-                  <option value="https://api.ecoflow.com">Global / Brasil (api.ecoflow.com)</option>
-                  <option value="https://api-e.ecoflow.com">Europa (api-e.ecoflow.com)</option>
-                  <option value="https://api-a.ecoflow.com">América do Norte (api-a.ecoflow.com)</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label htmlFor="ecoflow-sn-input" className="text-xs font-semibold text-slate-300 block">
-                  Número de Série da Estação (SN)
+                  Access Key
                 </label>
-                <input
-                  id="ecoflow-sn-input"
-                  type="text"
-                  placeholder="Ex: R331ZEB..."
-                  value={ecoflowSerialNumber}
-                  onChange={(e) => setEcoflowSerialNumber(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-base sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500 font-mono uppercase"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    id="ecoflow-ak-input"
+                    type="text"
+                    placeholder="AK..."
+                    value={ecoflowAccessKey}
+                    onChange={(e) => setEcoflowAccessKey(e.target.value)}
+                    className="w-full h-10 px-3 pr-10 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleCopyAccessKey}
+                    title="Copiar Chave"
+                    aria-label="Copiar Access Key"
+                    className="absolute right-1.5 h-7 w-7 flex items-center justify-center rounded hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                  >
+                    <Copy className="w-4 h-4" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
-              <div className="space-y-1.5">
-                <label htmlFor="ecoflow-ak-input" className="text-xs font-semibold text-slate-300 block">
-                  Access Key (Chave de Acesso)
-                </label>
-                <input
-                  id="ecoflow-ak-input"
-                  type="text"
-                  placeholder="AK..."
-                  value={ecoflowAccessKey}
-                  onChange={(e) => setEcoflowAccessKey(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-base sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="ecoflow-sk-input" className="text-xs font-semibold text-slate-300 block">
-                    Access Secret (Chave Secreta)
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="ecoflow-sk-input"
+                    className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                  >
+                    Access Secret
                   </label>
                   {hasEcoflowAccessSecret && (
-                    <span className="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                      Cifrado (AES-256)
+                    <span className="font-label-caps text-label-caps text-tertiary bg-surface-container px-1.5 rounded whitespace-nowrap">
+                      Hardware Enclave Secure Storage
                     </span>
                   )}
                 </div>
-                <input
-                  id="ecoflow-sk-input"
-                  type="password"
-                  placeholder={hasEcoflowAccessSecret ? ecoflowAccessSecretMasked || "••••••••••••••••" : "SK..."}
-                  value={ecoflowAccessSecret}
-                  onChange={(e) => setEcoflowAccessSecret(e.target.value)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 text-base sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500 font-mono"
-                />
+                <div className="relative flex items-center">
+                  <input
+                    id="ecoflow-sk-input"
+                    type={showEcoflowSecret ? "text" : "password"}
+                    placeholder={hasEcoflowAccessSecret ? ecoflowAccessSecretMasked || "••••••••••••••••" : "SK..."}
+                    value={ecoflowAccessSecret}
+                    onChange={(e) => setEcoflowAccessSecret(e.target.value)}
+                    className="w-full h-10 px-3 pr-10 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowEcoflowSecret((v) => !v)}
+                    title="Alternar Visibilidade"
+                    aria-label={showEcoflowSecret ? "Ocultar Access Secret" : "Mostrar Access Secret"}
+                    className="absolute right-1.5 h-7 w-7 flex items-center justify-center rounded hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer"
+                  >
+                    {showEcoflowSecret ? (
+                      <EyeOff className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Eye className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </button>
+                </div>
               </div>
             </div>
-          </div>
 
-          {/* ============================================================ */}
-          {/* 2. Canais de Notificação (Web Push, Telegram, WhatsApp) */}
-          {/* ============================================================ */}
-          <div className="p-3 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Bell className="w-5 h-5" aria-hidden="true" />
+            {/* Diagnostic Status Ribbon */}
+            <div
+              className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 px-3 py-2 bg-surface-container-lowest rounded font-caption text-caption"
+              title={ecoFlowStatus?.checkedAt || undefined}
+            >
+              <div className={`flex items-center gap-2 font-telemetry-md text-telemetry-md ${ecoFlowTone.text}`}>
+                {ecoFlowTone.icon === "ok" ? (
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                ) : ecoFlowTone.icon === "error" ? (
+                  <AlertTriangle className="w-4 h-4" aria-hidden="true" />
+                ) : (
+                  <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                )}
+                <span>{ecoFlowRibbonLabel}</span>
+              </div>
+              <div className="flex items-center gap-3 flex-wrap text-on-surface-variant font-telemetry-md text-telemetry-md">
+                <span>
+                  Quota Restante:{" "}
+                  <strong className="text-on-surface">
+                    {ecoFlowStatus?.quotaRemaining == null
+                      ? "—"
+                      : ecoFlowStatus.quotaRemaining.toLocaleString("pt-BR")}
+                  </strong>{" "}
+                  requisições diárias
+                </span>
+                <span className="w-1.5 h-1.5 rounded-full bg-outline-variant" />
+                <span>Próxima renovação: —</span>
+              </div>
+            </div>
+          </section>
+
+          {/* ---------------------------------------------------------- */}
+          {/* 2. Canais de Notificação (Span 8) */}
+          {/* ---------------------------------------------------------- */}
+          <section className="xl:col-span-8 bg-surface-container-low p-space-lg rounded-[8px] shadow-sm space-y-space-md">
+            <div className="flex items-center justify-between gap-space-sm pb-space-sm">
+              <div className="flex items-center gap-space-sm">
+                <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary shrink-0">
+                  <BellRing className="w-5 h-5" aria-hidden="true" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-bold text-slate-100">2. Canais de Notificação</h2>
-                  <p className="text-xs text-slate-400">
-                    Alertas instantâneos de comutação ATS, riscos térmicos e blecautes
+                  <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">
+                    2. Canais de Notificação
+                  </h2>
+                  <p className="font-caption text-caption text-on-surface-variant">
+                    Gateways de envio de eventos instantâneos e alarmes de sistema.
                   </p>
                 </div>
               </div>
-
-              <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto">
-                <span className="text-xs font-semibold text-slate-300">
-                  {isNotificationActive ? "Notificações Ativas" : "Notificações Desativadas"}
-                </span>
-                <input
-                  type="checkbox"
+              <div className="flex items-center gap-2.5 shrink-0">
+                <ToggleSwitch
                   checked={isNotificationActive}
-                  onChange={(e) => setIsNotificationActive(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-500 bg-slate-950 border-slate-700"
+                  onChange={setIsNotificationActive}
+                  ariaLabel="Notificações Ativas"
                 />
-              </label>
+                <span className="font-label-caps text-label-caps text-on-surface uppercase hidden sm:inline-block">
+                  Notificações Ativas
+                </span>
+              </div>
             </div>
 
-            {/* Web Push */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <Radio className="w-4 h-4 text-emerald-400" />
-                  <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                    Notificações Web Push (PWA / Navegador)
-                  </span>
+            {/* Web Push Banner */}
+            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-space-sm p-space-md bg-surface-container-lowest rounded-lg">
+              <div className="flex items-center gap-3">
+                <div className="w-9 h-9 rounded bg-surface-container-high flex items-center justify-center text-tertiary shrink-0">
+                  <Smartphone className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={handleSubscribePush}
-                    disabled={isSubscribingPush}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    {isSubscribingPush ? "Ativando..." : "Ativar neste Navegador"}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={handleTestPush}
-                    disabled={isTestingPush}
-                    className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 active:scale-95 transition-all cursor-pointer disabled:opacity-50"
-                  >
-                    {isTestingPush ? "Disparando..." : "Testar Push"}
-                  </button>
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="font-body-md text-body-md font-semibold text-on-surface">
+                      Notificações Web Push (PWA)
+                    </span>
+                    <span className="font-label-caps text-label-caps text-primary bg-primary-container/20 px-1.5 py-0.5 rounded">
+                      {pushStatusLabel}
+                    </span>
+                  </div>
+                  <p className="font-caption text-caption text-on-surface-variant">
+                    Notificações nativas na área de trabalho e celular sem depender de apps de terceiros.
+                  </p>
                 </div>
               </div>
-              {pushFeedback && (
-                <div
-                  className={`p-2.5 rounded-lg text-xs font-mono ${
-                    pushFeedback.isSuccess
-                      ? "bg-emerald-950/40 text-emerald-300 border border-emerald-500/30"
-                      : "bg-rose-950/40 text-rose-300 border border-rose-500/30"
-                  }`}
+              <div className="flex items-center gap-2 w-full md:w-auto">
+                <button
+                  type="button"
+                  onClick={handleSubscribePush}
+                  disabled={isSubscribingPush}
+                  className="flex-1 md:flex-none px-3 py-1.5 rounded font-body-sm text-body-sm bg-surface-container hover:bg-surface-container-high text-on-surface transition-colors cursor-pointer disabled:opacity-50"
                 >
-                  {pushFeedback.message}
-                </div>
-              )}
+                  {isSubscribingPush ? "Ativando..." : "Reautorizar"}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleTestPush}
+                  disabled={isTestingPush}
+                  className="flex-1 md:flex-none px-3 py-1.5 rounded font-body-sm text-body-sm bg-primary/20 text-primary hover:bg-primary/30 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Megaphone className="w-4 h-4" aria-hidden="true" />
+                  <span>{isTestingPush ? "Disparando..." : "Testar Push"}</span>
+                </button>
+              </div>
             </div>
 
-            {/* Telegram & WhatsApp */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {pushFeedback && (
+              <div
+                className={`p-space-sm rounded font-caption text-caption font-mono ${
+                  pushFeedback.isSuccess ? "bg-surface-container-lowest text-primary" : "bg-error-container/30 text-error"
+                }`}
+              >
+                {pushFeedback.message}
+              </div>
+            )}
+
+            {/* Sub-Cards 2-Column Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md">
               {/* Telegram */}
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Send className="w-3.5 h-3.5 text-sky-400" />
-                    Telegram Bot
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleTestTelegram}
-                    disabled={isTestingTelegram}
-                    className="px-2.5 py-1 rounded text-xs font-semibold bg-sky-950 text-sky-300 border border-sky-800 hover:bg-sky-900 cursor-pointer disabled:opacity-50"
-                  >
-                    {isTestingTelegram ? "Enviando..." : "Testar"}
-                  </button>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div>
-                    <label className="text-slate-400 block mb-1">Bot Token</label>
+              <div className="bg-surface-container p-space-md rounded-lg space-y-space-sm flex flex-col justify-between">
+                <div className="space-y-space-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <Send className="w-5 h-5 text-tertiary" aria-hidden="true" />
+                      <span className="font-body-lg text-body-lg font-semibold text-on-surface">Telegram Bot</span>
+                    </div>
+                    <span className="font-label-caps text-label-caps text-primary bg-surface-container-lowest px-2 py-0.5 rounded flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                      Online
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="telegram-token"
+                      className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                    >
+                      Bot Token
+                    </label>
                     <input
+                      id="telegram-token"
                       type="password"
                       placeholder={hasTelegramBotToken ? telegramBotTokenMasked || "••••••••" : "123456:ABC-DEF..."}
                       value={telegramBotToken}
                       onChange={(e) => setTelegramBotToken(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
+                      className="w-full h-9 px-2.5 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
                     />
                   </div>
-                  <div>
-                    <label className="text-slate-400 block mb-1">Chat ID</label>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="telegram-chat"
+                      className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                    >
+                      Chat ID / Grupo
+                    </label>
                     <input
+                      id="telegram-chat"
                       type="text"
                       placeholder="Ex: -100123456789"
                       value={telegramChatId}
                       onChange={(e) => setTelegramChatId(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
+                      className="w-full h-9 px-2.5 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+                    />
+                    <label
+                      htmlFor="critical-alert-channel"
+                      className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                    >
+                      Canal
+                    </label>
+                    <input
+                      id="critical-alert-channel"
+                      type="text"
+                      placeholder="#wattflow-alertas-criticos"
+                      value={criticalAlertChannel}
+                      onChange={(e) => setCriticalAlertChannel(e.target.value)}
+                      className="w-full h-9 px-2.5 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
                     />
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleTestTelegram}
+                  disabled={isTestingTelegram}
+                  className="w-full mt-2 py-2 rounded font-body-sm text-body-sm bg-surface-container-lowest hover:bg-surface-container-high text-tertiary transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isTestingTelegram ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>{isTestingTelegram ? "Enviando..." : "Testar Mensagem Telegram"}</span>
+                </button>
                 {telegramFeedback && (
-                  <span className="text-[11px] font-mono text-sky-300 block">
+                  <span className="font-caption text-caption font-mono text-tertiary block">
                     {telegramFeedback.message}
                   </span>
                 )}
               </div>
 
               {/* WhatsApp */}
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <MessageSquare className="w-3.5 h-3.5 text-emerald-400" />
-                    WhatsApp (CallMeBot)
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleTestWhatsApp}
-                    disabled={isTestingWhatsApp}
-                    className="px-2.5 py-1 rounded text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800 hover:bg-emerald-900 cursor-pointer disabled:opacity-50"
-                  >
-                    {isTestingWhatsApp ? "Enviando..." : "Testar"}
-                  </button>
-                </div>
-                <div className="space-y-2 text-xs">
-                  <div>
-                    <label className="text-slate-400 block mb-1">Número de Telefone</label>
+              <div className="bg-surface-container p-space-md rounded-lg space-y-space-sm flex flex-col justify-between">
+                <div className="space-y-space-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <MessageSquare className="w-5 h-5 text-primary" aria-hidden="true" />
+                      <span className="font-body-lg text-body-lg font-semibold text-on-surface">
+                        WhatsApp (CallMeBot)
+                      </span>
+                    </div>
+                    <span className="font-label-caps text-label-caps text-primary bg-surface-container-lowest px-2 py-0.5 rounded flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
+                      Ativo
+                    </span>
+                  </div>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="whatsapp-phone"
+                      className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                    >
+                      Número de Telefone Internacional
+                    </label>
                     <input
+                      id="whatsapp-phone"
                       type="text"
                       placeholder="+5511999999999"
                       value={whatsappPhoneNumber}
                       onChange={(e) => setWhatsappPhoneNumber(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
+                      className="w-full h-9 px-2.5 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
                     />
                   </div>
-                  <div>
-                    <label className="text-slate-400 block mb-1">API Key CallMeBot</label>
+                  <div className="space-y-1">
+                    <label
+                      htmlFor="whatsapp-key"
+                      className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                    >
+                      API Key (CallMeBot)
+                    </label>
                     <input
+                      id="whatsapp-key"
                       type="password"
                       placeholder={hasWhatsappApiKey ? whatsappApiKeyMasked || "••••••••" : "Chave da API"}
                       value={whatsappApiKey}
                       onChange={(e) => setWhatsappApiKey(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
+                      className="w-full h-9 px-2.5 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
                     />
+                    <span className="font-caption text-caption text-on-surface-variant block">
+                      Auth Key validada para broadcast
+                    </span>
                   </div>
                 </div>
+                <button
+                  type="button"
+                  onClick={handleTestWhatsApp}
+                  disabled={isTestingWhatsApp}
+                  className="w-full mt-2 py-2 rounded font-body-sm text-body-sm bg-surface-container-lowest hover:bg-surface-container-high text-primary transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {isTestingWhatsApp ? (
+                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <MessageSquare className="w-4 h-4" aria-hidden="true" />
+                  )}
+                  <span>{isTestingWhatsApp ? "Enviando..." : "Testar Disparo WhatsApp"}</span>
+                </button>
                 {whatsappFeedback && (
-                  <span className="text-[11px] font-mono text-emerald-300 block">
+                  <span className="font-caption text-caption font-mono text-primary block">
                     {whatsappFeedback.message}
                   </span>
                 )}
               </div>
             </div>
+          </section>
 
-            {/* Relatório Executivo Noturno */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          {/* ---------------------------------------------------------- */}
+          {/* 3. Relatório Executivo Noturno (Span 4) */}
+          {/* ---------------------------------------------------------- */}
+          <section className="xl:col-span-4 bg-surface-container-low p-space-lg rounded-[8px] shadow-sm space-y-space-md flex flex-col justify-between">
+            <div className="space-y-space-sm">
+              <div className="flex items-center justify-between gap-space-sm pb-space-sm">
                 <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-emerald-400" />
-                  <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                    Relatório Executivo Noturno (WhatsApp)
+                  <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-secondary shrink-0">
+                    <Moon className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">
+                    3. Relatório Noturno
+                  </h2>
+                </div>
+                <ToggleSwitch
+                  size="sm"
+                  checked={isDailyReportActive}
+                  onChange={setIsDailyReportActive}
+                  ariaLabel="Relatório Noturno Ativo"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label
+                  htmlFor="daily-report-time"
+                  className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+                >
+                  Horário Programado de Disparo
+                </label>
+                <div className="relative flex items-center">
+                  <input
+                    id="daily-report-time"
+                    type="time"
+                    value={dailyReportTime}
+                    onChange={(e) => setDailyReportTime(e.target.value)}
+                    className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+                  />
+                  <span className="absolute right-3 font-label-caps text-label-caps text-on-surface-variant pointer-events-none">
+                    BRT
                   </span>
                 </div>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <span className="text-xs text-slate-400">Ativar Relatório Diário</span>
-                  <input
-                    type="checkbox"
-                    checked={isDailyReportActive}
-                    onChange={(e) => setIsDailyReportActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-500 bg-slate-900 border-slate-700"
-                  />
-                </label>
               </div>
-              <div className="flex items-center gap-3 text-xs">
-                <label className="text-slate-400">Horário de Disparo:</label>
-                <input
-                  type="time"
-                  value={dailyReportTime}
-                  onChange={(e) => setDailyReportTime(e.target.value)}
-                  className="bg-slate-900 border border-slate-800 rounded-lg px-3 py-1 text-slate-200 font-mono"
-                />
-              </div>
-            </div>
 
-            {/* Alertas Críticos em Tempo Real */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="w-4 h-4 text-amber-400" />
-                <span className="text-xs font-bold text-slate-200 uppercase tracking-wider">
-                  Gatilhos de Notificação Imediata
+              <div className="space-y-2 pt-2">
+                <span className="block font-label-caps text-label-caps text-on-surface-variant uppercase">
+                  Métricas Inclusas no Sumário
                 </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 text-xs">
-                <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={isAlertOnBlackout}
-                    onChange={(e) => setIsAlertOnBlackout(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-500 bg-slate-950 border-slate-700"
-                  />
-                  <span className="text-slate-300">Queda de Rede / Blecaute</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={isAlertOnGridRestore}
-                    onChange={(e) => setIsAlertOnGridRestore(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-500 bg-slate-950 border-slate-700"
-                  />
-                  <span className="text-slate-300">Restauração da Rede</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={isAlertOnOverload}
-                    onChange={(e) => setIsAlertOnOverload(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-500 bg-slate-950 border-slate-700"
-                  />
-                  <span className="text-slate-300">Sobrecarga de Saída AC</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={isAlertOnThermalRisk}
-                    onChange={(e) => setIsAlertOnThermalRisk(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-500 bg-slate-950 border-slate-700"
-                  />
-                  <span className="text-slate-300">Risco Térmico BMS</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer p-2 rounded-lg bg-slate-900/60 border border-slate-800">
-                  <input
-                    type="checkbox"
-                    checked={isAlertOnAtsFailure}
-                    onChange={(e) => setIsAlertOnAtsFailure(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-500 bg-slate-950 border-slate-700"
-                  />
-                  <span className="text-slate-300">Anomalia na Comutação ATS</span>
-                </label>
+                <div className="space-y-1.5">
+                  {REPORT_METRICS.map((metric) => (
+                    <label
+                      key={metric.key}
+                      className="flex items-center gap-2 p-2 rounded bg-surface-container cursor-pointer hover:bg-surface-container-high transition-colors"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={reportMetrics[metric.key]}
+                        onChange={(e) =>
+                          setReportMetrics((prev) => ({ ...prev, [metric.key]: e.target.checked }))
+                        }
+                        className="rounded bg-surface-container-lowest text-primary focus:ring-0 w-4 h-4 cursor-pointer"
+                      />
+                      <span className="font-body-sm text-body-sm text-on-surface">{metric.label}</span>
+                    </label>
+                  ))}
+                </div>
               </div>
             </div>
-          </div>
-
-          {/* ============================================================ */}
-          {/* 3. Parâmetros Econômicos, Tarifas & CAPEX */}
-          {/* ============================================================ */}
-          <div className="p-3 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex items-center gap-3 border-b border-slate-800 pb-4">
-              <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                <DollarSign className="w-5 h-5" aria-hidden="true" />
+            <div className="pt-2">
+              <div className="p-2.5 rounded bg-surface-container-lowest flex items-center justify-between text-on-surface-variant font-caption text-caption">
+                <span>Destinatários:</span>
+                <span className="text-on-surface font-telemetry-md text-telemetry-md">Telegram &amp; WhatsApp</span>
               </div>
-              <div>
-                <h2 className="text-lg font-bold text-slate-100">3. Parâmetros Econômicos &amp; CAPEX</h2>
-                <p className="text-xs text-slate-400">
-                  Custo do kWh, tarifas horárias da concessionária e cálculo de Retorno sobre Investimento (Payback)
+            </div>
+          </section>
+
+          {/* ---------------------------------------------------------- */}
+          {/* 4. Alertas Críticos em Tempo Real (Span 12) */}
+          {/* ---------------------------------------------------------- */}
+          <section className="xl:col-span-12 bg-surface-container-low p-space-lg rounded-[8px] shadow-sm space-y-space-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm">
+              <div className="flex items-center gap-space-sm">
+                <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-error shrink-0">
+                  <AlertTriangle className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">
+                    4. Alertas Críticos em Tempo Real (Gatilhos Imediatos)
+                  </h2>
+                  <p className="font-caption text-caption text-on-surface-variant">
+                    Políticas de interrupção instantânea, comutação de barramento e despacho de notificações
+                    prioritárias.
+                  </p>
+                </div>
+              </div>
+              <span className="font-label-caps text-label-caps text-primary bg-primary-container/20 px-3 py-1 rounded whitespace-nowrap self-start sm:self-auto">
+                {alertRows.filter((row) => row.checked).length} GATILHOS ATIVOS
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              {alertRows.map((row) => {
+                const tone = ALERT_TONES[row.tone];
+                return (
+                  <div
+                    key={row.title}
+                    className="flex flex-col md:flex-row md:items-center justify-between gap-space-sm p-3.5 bg-surface-container rounded-lg"
+                  >
+                    <div className="flex items-start md:items-center gap-3">
+                      <span
+                        className={`w-2.5 h-2.5 rounded-full shrink-0 mt-1 md:mt-0 ${tone.dot} ${
+                          row.pulse ? "animate-ping" : ""
+                        }`}
+                      />
+                      <div>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-body-md text-body-md font-semibold text-on-surface">{row.title}</span>
+                          <span className={`font-label-caps text-label-caps px-1.5 rounded ${tone.badge}`}>
+                            {row.badge}
+                          </span>
+                        </div>
+                        <p className="font-caption text-caption text-on-surface-variant">{row.desc}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center justify-between md:justify-end gap-3 shrink-0">
+                      <div className="flex items-center gap-1 text-on-surface-variant font-label-caps text-label-caps bg-surface-container-lowest px-2 py-1 rounded">
+                        <Smartphone className="w-[15px] h-[15px] text-primary" aria-hidden="true" />
+                        <Send className="w-[15px] h-[15px] text-tertiary" aria-hidden="true" />
+                        {row.channels !== "Push + Telegram" && (
+                          <MessageSquare className="w-[15px] h-[15px] text-primary" aria-hidden="true" />
+                        )}
+                        <span className="ml-1 text-on-surface">{row.channels}</span>
+                      </div>
+                      <ToggleSwitch
+                        size="sm"
+                        checked={row.checked}
+                        onChange={row.onChange}
+                        ariaLabel={`Ativar alerta: ${row.title}`}
+                      />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+
+          {/* ---------------------------------------------------------- */}
+          {/* 5. Parâmetros Econômicos & CAPEX (Span 12) */}
+          {/* ---------------------------------------------------------- */}
+          <section className="xl:col-span-12 bg-surface-container-low p-space-lg rounded-[8px] shadow-sm space-y-space-md">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm">
+              <div className="flex items-center gap-space-sm">
+                <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary shrink-0">
+                  <Landmark className="w-5 h-5" aria-hidden="true" />
+                </div>
+                <div>
+                  <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">
+                    5. Parâmetros Econômicos &amp; CAPEX
+                  </h2>
+                  <p className="font-caption text-caption text-on-surface-variant">
+                    Balizadores contábeis utilizados pelos algoritmos de ROI, Break-Even e Payback em tempo real.
+                  </p>
+                </div>
+              </div>
+              <span className="font-label-caps text-label-caps text-on-surface-variant bg-surface-container px-2 py-1 rounded whitespace-nowrap self-start sm:self-auto">
+                MODELO FINANCEIRO PEUKERT v1.8
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-space-md">
+              {/* Param 1: Tarifa Referência */}
+              <div className="p-space-md rounded-[4px] bg-surface-container space-y-space-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="energy-cost"
+                    className="font-label-caps text-label-caps text-on-surface-variant uppercase"
+                  >
+                    Tarifa Referência
+                  </label>
+                  <span className="font-label-caps text-label-caps text-primary bg-primary-container/20 px-1.5 rounded whitespace-nowrap">
+                    Bandeira Verde
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <span className="absolute left-3 font-telemetry-md text-telemetry-md text-on-surface-variant pointer-events-none">
+                    {currencySymbol}
+                  </span>
+                  <input
+                    id="energy-cost"
+                    type="number"
+                    step="0.01"
+                    min="0.1"
+                    value={energyCostPerKwh}
+                    onChange={(e) => setEnergyCostPerKwh(parseFloat(e.target.value) || 0.92)}
+                    className="w-full h-10 pl-11 pr-16 rounded bg-surface-container-lowest text-on-surface font-telemetry-lg text-telemetry-lg focus:outline-none focus:bg-surface-container-high transition-colors"
+                  />
+                  <span className="absolute right-3 font-telemetry-md text-telemetry-md text-on-surface-variant pointer-events-none">
+                    / kWh
+                  </span>
+                </div>
+                <p className="font-caption text-caption text-on-surface-variant">
+                  Concessionária local (Enel/CPFL).
                 </p>
               </div>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
-              <div className="space-y-1.5">
-                <label className="font-semibold text-slate-300 block">Tarifa Padrão / Fora Ponta ({currencySymbol}/kWh)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.1"
-                  value={energyCostPerKwh}
-                  onChange={(e) => setEnergyCostPerKwh(parseFloat(e.target.value) || 0.92)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-slate-300 block">Tarifa no Horário de Ponta ({currencySymbol}/kWh)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  min="0.1"
-                  value={peakTariffPerKwh}
-                  onChange={(e) => setPeakTariffPerKwh(parseFloat(e.target.value) || 1.85)}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono"
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label className="font-semibold text-slate-300 block">Símbolo da Moeda</label>
-                <input
-                  type="text"
-                  value={currencySymbol}
-                  onChange={(e) => setCurrencySymbol(e.target.value || "R$")}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-slate-200 font-mono"
-                />
-              </div>
-            </div>
-
-            {/* Bloco de CAPEX e Payback */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-4">
-              <div className="flex items-center gap-2">
-                <Wallet className="w-4 h-4 text-emerald-400" />
-                <h4 className="text-xs sm:text-sm font-bold text-slate-200 uppercase tracking-wider">
-                  Investimento Total em Hardware (CAPEX)
-                </h4>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-                <div className="space-y-1.5">
-                  <label className="text-slate-400 block">Custo Total dos Equipamentos ({currencySymbol})</label>
+              {/* Param 2: CAPEX Inicial */}
+              <div className="p-space-md rounded-[4px] bg-surface-container space-y-space-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="total-capex"
+                    className="font-label-caps text-label-caps text-on-surface-variant uppercase"
+                  >
+                    CAPEX Inicial do Sistema
+                  </label>
+                  <span className="font-label-caps text-label-caps text-tertiary bg-surface-container-lowest px-1.5 rounded whitespace-nowrap">
+                    Hardware Total
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <span className="absolute left-3 font-telemetry-md text-telemetry-md text-on-surface-variant pointer-events-none">
+                    {currencySymbol}
+                  </span>
                   <input
+                    id="total-capex"
                     type="number"
                     step="50"
                     min="0"
+                    placeholder="Ex: 12500"
                     value={totalCapexBrl}
                     onChange={(e) => setTotalCapexBrl(parseFloat(e.target.value) || 0)}
-                    placeholder="Ex: 12500"
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
+                    className="w-full h-10 pl-11 pr-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-lg text-telemetry-lg focus:outline-none focus:bg-surface-container-high transition-colors"
                   />
                 </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-slate-400 block">Data de Instalação</label>
-                  <input
-                    type="date"
-                    value={installationDate}
-                    onChange={(e) => setInstallationDate(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
-                  />
-                </div>
-
-                <div className="space-y-1.5">
-                  <label className="text-slate-400 block">Meta de Payback (Anos)</label>
-                  <input
-                    type="number"
-                    step="0.5"
-                    min="0.5"
-                    value={targetPaybackYears}
-                    onChange={(e) => setTargetPaybackYears(parseFloat(e.target.value) || 3.0)}
-                    className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200 font-mono"
-                  />
-                </div>
+                <p className="font-caption text-caption text-on-surface-variant truncate" title={capexNotes || undefined}>
+                  {capexNotes || "4x Painéis 300W + Delta Pro + ATS 63A."}
+                </p>
               </div>
 
-              <div className="space-y-1.5 text-xs">
-                <label className="text-slate-400 block">Notas dos Equipamentos Instalados</label>
+              {/* Param 3: Data de Instalação */}
+              <div className="p-space-md rounded-[4px] bg-surface-container space-y-space-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="installation-date"
+                    className="font-label-caps text-label-caps text-on-surface-variant uppercase"
+                  >
+                    Data de Instalação
+                  </label>
+                  <span className="font-label-caps text-label-caps text-primary bg-surface-container-lowest px-1.5 rounded whitespace-nowrap">
+                    ~{paybackProjection.elapsedMonths} meses ativo
+                  </span>
+                </div>
                 <input
-                  type="text"
-                  placeholder="Ex: EcoFlow DELTA 2 Max + Chave ATS Tomzn 63A + 2x Painéis 400W"
-                  value={capexNotes}
-                  onChange={(e) => setCapexNotes(e.target.value)}
-                  className="w-full bg-slate-900 border border-slate-800 rounded-lg px-3 py-2 text-slate-200"
+                  id="installation-date"
+                  type="date"
+                  value={installationDate}
+                  onChange={(e) => setInstallationDate(e.target.value)}
+                  className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-lg text-telemetry-lg focus:outline-none focus:bg-surface-container-high transition-colors"
                 />
+                <p className="font-caption text-caption text-on-surface-variant">Início do ciclo contábil.</p>
+              </div>
+
+              {/* Param 4: Meta de Payback */}
+              <div className="p-space-md rounded-[4px] bg-surface-container space-y-space-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="font-label-caps text-label-caps text-on-surface-variant uppercase">
+                    Meta de Payback
+                  </div>
+                  <span className="font-label-caps text-label-caps text-primary bg-primary-container/20 px-1.5 rounded whitespace-nowrap">
+                    {paybackProjection.months} meses
+                  </span>
+                </div>
+                <div className="font-telemetry-lg text-telemetry-lg text-primary">{paybackProjection.projectedLabel}</div>
+                <div className="space-y-1 pt-1">
+                  <div
+                    role="progressbar"
+                    aria-label="Progresso de amortização do payback"
+                    aria-valuenow={Math.round(paybackProjection.pct)}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    className="w-full h-2 rounded bg-surface-container-lowest overflow-hidden flex"
+                  >
+                    <div className="h-full bg-primary" style={{ width: `${paybackProjection.pct.toFixed(2)}%` }} />
+                  </div>
+                  <div className="flex items-center justify-between font-caption text-caption text-on-surface-variant">
+                    <span>
+                      {paybackProjection.pct.toLocaleString("pt-BR", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                      % amortizado
+                    </span>
+                    <span className="text-on-surface font-medium">
+                      {currencySymbol}{" "}
+                      {paybackProjection.amortized.toLocaleString("pt-BR", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Recalculation Footer Action */}
+            <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm p-space-md bg-surface-container-lowest rounded-[4px]">
+              <div className="flex items-center gap-2">
+                <Calculator className="w-5 h-5 text-secondary shrink-0" aria-hidden="true" />
+                <span className="font-body-sm text-body-sm text-on-surface-variant">
+                  Os cálculos usam degradação linear de 0,5%/ano nos painéis e 3.500 ciclos na bateria LiFePO4.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={handleRecalculate}
+                className="px-4 py-2 rounded font-body-sm text-body-sm font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
+              >
+                <RefreshCw className="w-4 h-4" aria-hidden="true" />
+                <span>Recalcular Projeção Financeira Peukert</span>
+              </button>
+            </div>
+          </section>
+        </div>
+
+        {/* ============================================================ */}
+        {/* EXTRAS WIP (fora da região do mock) — re-estilizados */}
+        {/* ============================================================ */}
+        <section className="bg-surface-container-low p-space-lg rounded-[8px] shadow-sm space-y-space-md">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-sm">
+            <div className="flex items-center gap-space-sm">
+              <div className="w-8 h-8 rounded bg-surface-container flex items-center justify-center text-primary shrink-0">
+                <TrendingUp className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div>
+                <h2 className="font-headline-md text-headline-md text-on-surface tracking-tight">
+                  6. Tarifas Avançadas &amp; Projeção
+                </h2>
+                <p className="font-caption text-caption text-on-surface-variant">
+                  Parâmetros complementares de tarifação horária e projeção de payback do WattFlow.
+                </p>
               </div>
             </div>
           </div>
 
-          {/* Botão de Envio Principal */}
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-lg shadow-emerald-950"
-            >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-              {isSaving ? "Salvando Configurações..." : "Salvar Configurações"}
-            </button>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-space-md">
+            <div className="space-y-1">
+              <label
+                htmlFor="peak-tariff"
+                className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+              >
+                Tarifa no Horário de Ponta ({currencySymbol}/kWh)
+              </label>
+              <input
+                id="peak-tariff"
+                type="number"
+                step="0.01"
+                min="0.1"
+                value={peakTariffPerKwh}
+                onChange={(e) => setPeakTariffPerKwh(parseFloat(e.target.value) || 1.85)}
+                className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="currency-symbol"
+                className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+              >
+                Símbolo da Moeda
+              </label>
+              <input
+                id="currency-symbol"
+                type="text"
+                value={currencySymbol}
+                onChange={(e) => setCurrencySymbol(e.target.value || "R$")}
+                className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label
+                htmlFor="target-payback-years"
+                className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+              >
+                Meta de Payback (Anos)
+              </label>
+              <input
+                id="target-payback-years"
+                type="number"
+                step="0.5"
+                min="0.5"
+                value={targetPaybackYears}
+                onChange={(e) => setTargetPaybackYears(parseFloat(e.target.value) || 3.0)}
+                className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-md text-telemetry-md focus:outline-none focus:bg-surface-container-high transition-colors"
+              />
+            </div>
+
+            <div className="space-y-1 sm:col-span-2 lg:col-span-3">
+              <label
+                htmlFor="capex-notes"
+                className="block font-label-caps text-label-caps text-on-surface-variant uppercase"
+              >
+                Notas dos Equipamentos Instalados
+              </label>
+              <input
+                id="capex-notes"
+                type="text"
+                placeholder="Ex: EcoFlow DELTA 2 Max + Chave ATS Tomzn 63A + 2x Painéis 400W"
+                value={capexNotes}
+                onChange={(e) => setCapexNotes(e.target.value)}
+                className="w-full h-10 px-3 rounded bg-surface-container-lowest text-on-surface font-body-md text-body-md focus:outline-none focus:bg-surface-container-high transition-colors"
+              />
+            </div>
           </div>
-        </form>
-      </div>
+        </section>
+      </form>
     </Layout>
   );
 }

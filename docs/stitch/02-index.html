@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"surface-tint":"#4edea3","inverse-primary":"#006c49","primary-fixed":"#6ffbbe","on-surface-variant":"#bbcabf","on-tertiary-fixed-variant":"#004e5c","tertiary-fixed":"#acedff","tertiary-container":"#00b2d0","background":"#0e1419","surface-container-high":"#252b30","primary-container":"#10b981","on-secondary-container":"#5b3800","surface-container":"#1a2025","on-secondary-fixed-variant":"#653e00","outline":"#86948a","on-error":"#690005","surface-bright":"#343a3f","surface-container-lowest":"#090f14","on-primary-fixed":"#002113","on-secondary-fixed":"#2a1700","surface-container-highest":"#2f353b","surface":"#0e1419","inverse-on-surface":"#2b3137","on-tertiary-container":"#003f4b","on-tertiary-fixed":"#001f26","on-secondary":"#472a00","tertiary":"#4cd7f6","surface-container-low":"#161c21","secondary":"#ffb95f","secondary-container":"#ee9800","on-background":"#dde3ea","on-error-container":"#ffdad6","tertiary-fixed-dim":"#4cd7f6","surface-variant":"#2f353b","secondary-fixed":"#ffddb8","secondary-fixed-dim":"#ffb95f","on-primary-fixed-variant":"#005236","on-primary":"#003824","error":"#ffb4ab","on-tertiary":"#003640","surface-dim":"#0e1419","outline-variant":"#3c4a42","on-surface":"#dde3ea","inverse-surface":"#dde3ea","primary-fixed-dim":"#4edea3","error-container":"#93000a","on-primary-container":"#00422b","primary":"#4edea3"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-lg":"1.25rem","margin-desktop":"2rem","space-xs":"0.25rem","margin-tablet":"1.5rem","space-xl":"1.75rem","space-md":"0.75rem","space-sm":"0.5rem","gutter":"1rem","margin":"1rem","gutter-desktop":"1.25rem"},fontFamily:{"telemetry-xl":["JetBrains Mono"],"headline-lg":["Inter"],"headline-xl-mobile":["Inter"],"headline-md":["Inter"],"telemetry-lg":["JetBrains Mono"],"caption":["Inter"],"body-md":["Inter"],"body-lg":["Inter"],"body-sm":["Inter"],"headline-xl":["Inter"],"telemetry-md":["JetBrains Mono"],"label-caps":["JetBrains Mono"]},fontSize:{"telemetry-xl":["30px",{lineHeight:"36px",letterSpacing:"-0.03em",fontWeight:"700"}],"headline-lg":["22px",{lineHeight:"28px",letterSpacing:"-0.015em",fontWeight:"600"}],"headline-xl-mobile":["26px",{lineHeight:"32px",letterSpacing:"-0.015em",fontWeight:"600"}],"headline-md":["18px",{lineHeight:"24px",letterSpacing:"-0.01em",fontWeight:"600"}],"telemetry-lg":["20px",{lineHeight:"26px",letterSpacing:"-0.02em",fontWeight:"600"}],"caption":["11px",{lineHeight:"14px",fontWeight:"400"}],"body-md":["13px",{lineHeight:"18px",fontWeight:"400"}],"body-lg":["15px",{lineHeight:"22px",fontWeight:"400"}],"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"headline-xl":["32px",{lineHeight:"40px",letterSpacing:"-0.02em",fontWeight:"600"}],"telemetry-md":["14px",{lineHeight:"20px",letterSpacing:"0",fontWeight:"500"}],"label-caps":["11px",{lineHeight:"14px",letterSpacing:"0.08em",fontWeight:"600"}]}}}};</script></head><body class="bg-background font-body-md text-on-surface antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/30"><div class="h-16 w-full max-w-[1600px] mx-auto px-gutter flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md shrink-0"><img alt="WattFlow Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrBNDKXNhHr5lvmdcO8d0c2K3C4Wpzg6KDG3Q1mLj2wE3l2KgJLF2SzX_S8tAoaqz1M4lwXJw9d5Of_5CP6JTHHEu0QFRHQFgZvk0shD_yYsqJg1Ky_VmqvvityexPhmPSFI3wXCGCv4CRmu9ezC9P5PFSrebEl5TR-y78Hg3SG5g79ox273UpBCjZ4XMg_5WK4q6MT-4xyOlUZ-YaZJwP92W41D6I6GD9CLq24E8Kc"/><div class="flex items-center gap-space-sm"><span class="font-headline-md text-headline-md font-bold tracking-tight text-on-surface">WattFlow</span><span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-surface-container-high text-primary border border-outline-variant/40 uppercase">v2.4 Pro</span></div></div><nav class="hidden lg:flex items-center gap-1.5 p-1 rounded-lg bg-surface-container-low border border-outline-variant/30" data-active-classes="bg-primary-container text-on-primary-container font-semibold"><a aria-current="page" class="px-3.5 py-1.5 rounded transition-colors bg-primary-container text-on-primary-container font-semibold" data-path="painel" href="#">Painel</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="estatisticas" href="#">Estatísticas</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="automacoes" href="#">Automações</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="dispositivos" href="#">Dispositivos</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="configuracoes" href="#">Configurações</a></nav><div class="flex items-center gap-space-md shrink-0"><div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span><span class="font-label-caps text-label-caps text-primary uppercase">Ao Vivo</span></div><button class="h-8 w-8 flex items-center justify-center rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface border border-outline-variant/30 transition-colors" title="Modo Kiosk" type="button"><span class="material-symbols-outlined text-[18px]">fullscreen</span></button><div class="flex items-center gap-space-sm pl-2 border-l border-outline-variant/40"><div class="flex items-center gap-2 px-2 py-1 rounded bg-surface-container-low border border-outline-variant/20"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><span class="font-body-sm text-body-sm text-on-surface font-medium hidden sm:inline-block">Saulo Braine</span></div><button class="h-8 w-8 flex items-center justify-center rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-error border border-outline-variant/30 transition-colors" title="Sair" type="button"><span class="material-symbols-outlined text-[18px]">logout</span></button></div></div></div></header><main class="w-full max-w-[1600px] mx-auto px-gutter pt-16 flex-1 bg-background"><div class="flex flex-col w-full pb-10">
+<!-- TOP OPERATIONAL BAR & COMMAND STRIP -->
+<section class="w-full flex flex-col xl:flex-row xl:items-center justify-between gap-space-md py-space-lg mb-space-md border-b border-outline-variant/30">
+<div class="flex flex-col gap-1.5">
+<div class="flex flex-wrap items-center gap-2.5">
+<div class="w-7 h-7 rounded bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+<span class="material-symbols-outlined text-[18px]">bolt</span>
+</div>
+<h1 class="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">Painel de Energia EcoFlow &amp; ATS</h1>
+<div class="flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-surface-container-high border border-outline-variant/40">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+<span class="font-label-caps text-label-caps text-on-surface-variant">CICLO TELEMETRIA: 1.2s</span>
+</div>
+</div>
+<p class="font-body-sm text-body-sm text-outline">
+        Monitoramento e controle bidirecional em tempo real • Micro-rede de alta fidelidade
+      </p>
+</div>
+<!-- Telemetry Badges & Action Triggers -->
+<div class="flex flex-wrap items-center gap-space-sm sm:gap-space-md">
+<!-- Tarifa Tag -->
+<div class="flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container-low border border-outline-variant/30">
+<span class="material-symbols-outlined text-[15px] text-outline">monetization_on</span>
+<span class="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider">Tarifa:</span>
+<span class="font-telemetry-md text-telemetry-md text-on-surface font-semibold">R$ 1,00/kWh</span>
+</div>
+<!-- Fonte Atual Node -->
+<div class="flex items-center gap-2 px-3 py-1.5 rounded bg-tertiary-container/10 border border-tertiary/30">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-tertiary opacity-75"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-tertiary"></span>
+</span>
+<span class="font-label-caps text-label-caps text-tertiary font-bold tracking-wide">FONTE: REDE (ATS BYPASS)</span>
+</div>
+<!-- Control Triggers -->
+<div class="flex items-center gap-2 ml-auto xl:ml-0">
+<!-- Modo Tempestade Trigger -->
+<button class="group flex items-center gap-2 px-3.5 py-1.5 rounded bg-secondary/10 hover:bg-secondary/20 border border-secondary/40 text-secondary transition-all active:scale-[0.98]" id="stormModeBtn" type="button">
+<span class="material-symbols-outlined text-[17px] group-hover:rotate-12 transition-transform">thunderstorm</span>
+<span class="font-label-caps text-label-caps font-semibold uppercase tracking-wider">Modo Tempestade</span>
+</button>
+<!-- Sincronizar Agora Button -->
+<button class="flex items-center gap-2 px-4 py-1.5 rounded bg-primary text-on-primary font-body-sm text-body-sm font-semibold hover:bg-primary-fixed transition-all shadow-sm shadow-primary/25 active:scale-[0.98]" id="syncNowBtn" type="button">
+<span class="material-symbols-outlined text-[17px] transition-transform duration-700" id="syncIcon">refresh</span>
+<span>Sincronizar</span>
+</button>
+</div>
+</div>
+</section>
+<!-- BENTO GRID 4x2 INDUSTRIAL COCKPIT (8 TELEMETRY BLOCKS) -->
+<section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md mb-space-lg">
+<!-- CARD 1: SOC BATERIA -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">battery_charging_90</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">SOC Bateria</span>
+</div>
+<span class="font-label-caps text-[10px] px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30">EcoFlow Delta Pro</span>
+</div>
+<div class="flex items-baseline justify-between mb-space-sm">
+<span class="font-telemetry-xl text-[44px] leading-tight font-bold text-on-surface tracking-tight" id="valSoc">66<span class="text-primary text-[28px] font-normal ml-0.5">%</span></span>
+<div class="flex items-center gap-1.5 px-2 py-1 rounded bg-primary/10 border border-primary/20">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+<span class="font-telemetry-md text-primary font-semibold">+42 W</span>
+</div>
+</div>
+<!-- Segmented Hardware Bar -->
+<div class="w-full mb-space-md">
+<div class="w-full h-2 rounded bg-surface-container-lowest overflow-hidden flex gap-0.5 p-0.5">
+<div class="h-full bg-primary rounded-sm transition-all duration-500 shadow-[0_0_8px_rgba(78,222,163,0.5)]" style="width: 66%"></div>
+<div class="h-full bg-surface-container-highest rounded-sm flex-1"></div>
+</div>
+</div>
+<div class="pt-space-sm border-t border-outline-variant/20 flex flex-col gap-1">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Capacidade:</span>
+<span class="font-telemetry-md text-on-surface">2.376 Wh / 3.600 Wh</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Temp do Módulo: 24°C</span>
+<span>Ciclos LFP: 142</span>
+</div>
+</div>
+</div>
+<!-- CARD 2: SOLAR PV -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-secondary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-secondary">solar_power</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Geração Solar PV</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-secondary/10 border border-secondary/30">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary animate-ping"></span>
+<span class="font-label-caps text-[10px] text-secondary font-bold uppercase">Geração Ativa</span>
+</div>
+</div>
+<div class="flex items-baseline justify-between mb-space-sm">
+<span class="font-telemetry-xl text-[44px] leading-tight font-bold text-secondary tracking-tight" id="valPv">174<span class="text-on-surface-variant text-[24px] font-normal ml-1">W</span></span>
+<!-- Sparkline Curve SVG -->
+<svg class="w-20 h-8 text-secondary overflow-visible" fill="none" viewbox="0 0 100 40">
+<path d="M0 35 Q 20 30, 35 22 T 65 14 T 100 8" stroke="currentColor" stroke-linecap="round" stroke-width="2.2"></path>
+<path d="M0 35 Q 20 30, 35 22 T 65 14 T 100 8 L 100 40 L 0 40 Z" fill="currentColor" fill-opacity="0.12"></path>
+</svg>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>MPPT Tensão / Amp:</span>
+<span class="font-telemetry-md text-on-surface">41.8 V • 4.16 A</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Pico solar registrado:</span>
+<span class="text-secondary font-medium">520 W @ 12:44</span>
+</div>
+</div>
+</div>
+<!-- CARD 3: ESTIMATIVA DE AUTONOMIA -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">schedule</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Estimativa Autonomia</span>
+</div>
+<span class="font-label-caps text-[10px] px-2 py-0.5 rounded bg-surface-container text-primary font-semibold border border-primary/20">Fluxo Líquido +</span>
+</div>
+<div class="flex flex-col mb-space-sm">
+<span class="font-telemetry-xl text-[36px] leading-tight font-bold text-primary tracking-tight">Carregando</span>
+<span class="font-caption text-caption text-on-surface-variant mt-1">Geração supera consumo (+42W líq.)</span>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Tempo estimado p/ 100%:</span>
+<span class="font-telemetry-md text-primary font-bold">4h 15m</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Carga Crítica Consumindo:</span>
+<span class="font-telemetry-md text-on-surface">132 W</span>
+</div>
+</div>
+</div>
+<!-- CARD 4: ECONOMIA FINANCEIRA -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">savings</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Economia Financeira</span>
+</div>
+<span class="font-label-caps text-[10px] px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30">Tarifa R$ 1,00</span>
+</div>
+<div class="flex items-baseline justify-between mb-space-sm">
+<span class="font-telemetry-xl text-[44px] leading-tight font-bold text-on-surface tracking-tight" id="valEco">R$ 1,12</span>
+<span class="font-caption text-caption text-primary flex items-center gap-0.5 bg-primary/10 px-1.5 py-0.5 rounded border border-primary/20">
+<span class="material-symbols-outlined text-[13px]">arrow_upward</span>+12.4%
+        </span>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Hoje (Autoconsumo):</span>
+<span class="font-telemetry-md text-primary font-semibold">1.12 kWh economizados</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Acumulado Mês Atual:</span>
+<span class="font-telemetry-md text-on-surface">R$ 1,18 (1.18 kWh)</span>
+</div>
+</div>
+</div>
+<!-- CARD 5: FONTE ATS (CHAVE DE TRANSFERÊNCIA) -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-tertiary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-tertiary">swap_horiz</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Fonte ATS</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container text-tertiary border border-tertiary/30">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary"></span>
+<span class="font-label-caps text-[10px] font-bold">FECHADO</span>
+</div>
+</div>
+<div class="flex items-center justify-between mb-space-sm">
+<div class="flex items-baseline gap-2">
+<span class="font-telemetry-xl text-[38px] leading-tight font-bold text-tertiary tracking-tight">REDE</span>
+<span class="font-caption text-caption text-outline uppercase tracking-wider">(Bypass)</span>
+</div>
+<div class="flex flex-col items-end gap-1">
+<span class="font-label-caps text-[10px] px-1.5 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30">99% SOH</span>
+<span class="font-caption text-[10px] text-outline">~2.5a vida útil relés</span>
+</div>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Transição de Contato:</span>
+<span class="font-telemetry-md text-on-surface font-semibold">18 ms (Zero Flicker)</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Frequência da Rede:</span>
+<span class="font-telemetry-md text-tertiary">60.02 Hz • Estável</span>
+</div>
+</div>
+</div>
+<!-- CARD 6: STATUS DA AUTOMAÇÃO -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">smart_toy</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Status da Automação</span>
+</div>
+<div class="flex items-center gap-1.5 px-2 py-0.5 rounded bg-primary/10 border border-primary/20">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-ping"></span>
+<span class="font-label-caps text-[10px] text-primary font-bold">LOOP 24/7</span>
+</div>
+</div>
+<div class="flex items-baseline justify-between mb-space-sm">
+<span class="font-telemetry-xl text-[38px] leading-tight font-bold text-primary tracking-tight">ATIVA</span>
+<span class="font-telemetry-md text-on-surface-variant flex items-center gap-1">
+<span class="material-symbols-outlined text-[16px] text-primary">sync</span>
+          3s
+        </span>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Algoritmo Operante:</span>
+<span class="font-telemetry-md text-on-surface">Otimização Econômica</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Próxima Avaliação Lógica:</span>
+<span class="font-telemetry-md text-primary">Sem disparos pendentes</span>
+</div>
+</div>
+</div>
+<!-- CARD 7: CORTE ATS (PROTEÇÃO DE DESCARGA) -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-error/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-error">power_settings_new</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Corte ATS (Retorno)</span>
+</div>
+<span class="font-label-caps text-[10px] px-2 py-0.5 rounded bg-error-container/20 text-error border border-error/30 font-semibold">Segurança</span>
+</div>
+<div class="flex items-baseline justify-between mb-space-sm">
+<span class="font-telemetry-xl text-[44px] leading-tight font-bold text-error tracking-tight">≤ 50<span class="text-[26px] font-normal">%</span></span>
+<span class="font-label-caps text-[11px] text-outline border border-outline-variant/40 px-2 py-1 rounded bg-surface-container">Histerese: 5%</span>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Piso de Segurança (EcoFlow):</span>
+<span class="font-telemetry-md text-on-surface">30% (Reserva de Emergência)</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Ação ao atingir limiar:</span>
+<span class="text-on-surface-variant">Bypass p/ Rede Pública</span>
+</div>
+</div>
+</div>
+<!-- CARD 8: ATIVAÇÃO ATS (MODO BATERIA / ILHA) -->
+<div class="flex flex-col justify-between p-space-lg rounded-xl bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+<div class="flex items-start justify-between gap-2 mb-space-md">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-primary">wb_sunny</span>
+<span class="font-label-caps text-label-caps uppercase text-outline">Ativação ATS (Bateria)</span>
+</div>
+<span class="font-label-caps text-[10px] px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/20 font-semibold">Modo Ilha</span>
+</div>
+<div class="flex items-baseline justify-between mb-space-sm">
+<span class="font-telemetry-xl text-[44px] leading-tight font-bold text-primary tracking-tight">≥ 85<span class="text-[26px] font-normal">%</span></span>
+<span class="font-label-caps text-[11px] text-primary border border-primary/30 px-2 py-1 rounded bg-primary/5">PV &gt; 80W</span>
+</div>
+<div class="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+<div class="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>Teto de Carga (EcoFlow):</span>
+<span class="font-telemetry-md text-on-surface">90% (Preservação Química)</span>
+</div>
+<div class="flex justify-between font-caption text-caption text-outline">
+<span>Condição de disparo:</span>
+<span class="text-primary font-medium">Bateria ≥ 85% + Irradiação OK</span>
+</div>
+</div>
+</div>
+</section>
+<!-- SEÇÃO INFERIOR: RETORNO SOBRE INVESTIMENTO (PAYBACK SOLAR) -->
+<section class="w-full p-space-lg lg:p-space-xl rounded-xl bg-surface-container-low border border-outline-variant/30 relative overflow-hidden">
+<!-- Subtle Background Ambient Glow -->
+<div class="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-primary/5 blur-3xl pointer-events-none"></div>
+<!-- Header Panel -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-md border-b border-outline-variant/20 mb-space-lg">
+<div class="flex items-center gap-space-sm">
+<div class="w-8 h-8 rounded bg-primary/10 flex items-center justify-center text-primary border border-primary/20">
+<span class="material-symbols-outlined text-[20px]">trending_up</span>
+</div>
+<div>
+<h2 class="font-headline-md text-headline-md font-bold text-on-surface">Retorno sobre Investimento (Payback Solar)</h2>
+<span class="font-caption text-caption text-outline">Cálculo de amortização e projeção de Break-Even baseados em geração real</span>
+</div>
+</div>
+<div class="flex items-center gap-2 self-start sm:self-center">
+<div class="flex items-center gap-2 px-3 py-1 rounded bg-surface-container text-on-surface-variant border border-outline-variant/40">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-caps text-label-caps uppercase">Status: Amortização em Andamento</span>
+</div>
+</div>
+</div>
+<!-- 3 Key Metric Blocks -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-space-md mb-space-xl">
+<!-- CAPEX -->
+<div class="p-space-md rounded-lg bg-surface-container border border-outline-variant/20 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-caps text-label-caps uppercase text-outline">CAPEX Total do Sistema</span>
+<span class="material-symbols-outlined text-[16px] text-outline">inventory_2</span>
+</div>
+<span class="font-telemetry-xl text-[28px] font-bold text-on-surface">R$ 6.000,00</span>
+<span class="font-caption text-caption text-outline mt-1">Investimento inicial: Painéis 1.2kWp + Delta Pro + ATS</span>
+</div>
+<!-- Economia Acumulada -->
+<div class="p-space-md rounded-lg bg-surface-container border border-primary/20 flex flex-col justify-between relative">
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-caps text-label-caps uppercase text-primary">Economia Acumulada</span>
+<span class="font-label-caps text-[10px] px-1.5 py-0.5 rounded bg-primary/10 text-primary font-bold border border-primary/30">13.1% PAGO</span>
+</div>
+<span class="font-telemetry-xl text-[28px] font-bold text-primary">R$ 784,50</span>
+<span class="font-caption text-caption text-on-surface-variant mt-1">Total de 784.5 kWh gerados e consumidos localmente</span>
+</div>
+<!-- Saldo Restante -->
+<div class="p-space-md rounded-lg bg-surface-container border border-outline-variant/20 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-caps text-label-caps uppercase text-outline">Saldo p/ Amortizar</span>
+<span class="material-symbols-outlined text-[16px] text-outline">account_balance_wallet</span>
+</div>
+<span class="font-telemetry-xl text-[28px] font-bold text-on-surface-variant">R$ 5.215,50</span>
+<span class="font-caption text-caption text-outline mt-1">Valor remanescente para equilíbrio contábil (Zero CAPEX)</span>
+</div>
+</div>
+<!-- Progress Rail with Milestones -->
+<div class="flex flex-col gap-2 mb-space-xl">
+<div class="flex items-center justify-between text-body-sm font-body-sm text-on-surface-variant">
+<span class="font-medium text-on-surface">Progresso da Amortização</span>
+<span class="font-telemetry-md font-bold text-primary">13.08% concluído</span>
+</div>
+<!-- Track with Segment Glow -->
+<div class="relative w-full h-3 rounded-full bg-surface-container-lowest overflow-hidden border border-outline-variant/30">
+<div class="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-primary-container via-primary to-primary-fixed rounded-full shadow-[0_0_12px_rgba(78,222,163,0.4)]" style="width: 13.08%"></div>
+</div>
+<!-- Ticks and Markers -->
+<div class="flex justify-between font-label-caps text-[10px] text-outline pt-1 px-1">
+<span class="flex flex-col items-center">
+<span class="w-px h-1.5 bg-outline-variant mb-0.5"></span>
+          0% (R$ 0)
+        </span>
+<span class="flex flex-col items-center">
+<span class="w-px h-1.5 bg-outline-variant mb-0.5"></span>
+          25% (R$ 1.500)
+        </span>
+<span class="flex flex-col items-center">
+<span class="w-px h-1.5 bg-outline-variant mb-0.5"></span>
+          50% (R$ 3.000)
+        </span>
+<span class="flex flex-col items-center">
+<span class="w-px h-1.5 bg-outline-variant mb-0.5"></span>
+          75% (R$ 4.500)
+        </span>
+<span class="flex flex-col items-center font-bold text-primary">
+<span class="w-px h-1.5 bg-primary mb-0.5"></span>
+          100% Break-Even
+        </span>
+</div>
+</div>
+<!-- Cadence and Forecast Strip -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-space-md pt-space-md border-t border-outline-variant/20">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-secondary border border-outline-variant/30 shrink-0">
+<span class="material-symbols-outlined text-[20px]">speed</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-caps text-[10px] text-outline uppercase tracking-wider">Ritmo de Economia Atual</span>
+<div class="flex items-baseline gap-2">
+<span class="font-telemetry-lg text-telemetry-lg font-bold text-on-surface">R$ 145,20</span>
+<span class="font-body-sm text-body-sm text-outline">/ mês médio</span>
+<span class="font-telemetry-md text-on-surface-variant font-medium ml-2">• R$ 4,84 / dia</span>
+</div>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-surface-container flex items-center justify-center text-primary border border-outline-variant/30 shrink-0">
+<span class="material-symbols-outlined text-[20px]">event_upcoming</span>
+</div>
+<div class="flex flex-col">
+<span class="font-label-caps text-[10px] text-outline uppercase tracking-wider">Previsão Contábil de Break-Even</span>
+<div class="flex items-baseline gap-2">
+<span class="font-telemetry-lg text-telemetry-lg font-bold text-primary">Outubro de 2026</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">(∼ 2 anos e 3 meses restantes)</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+<script>
+  (function initWattFlowDashboard() {
+    // Sincronizar Agora micro-interaction
+    const syncBtn = document.getElementById('syncNowBtn');
+    const syncIcon = document.getElementById('syncIcon');
+    let isSyncing = false;
+
+    if (syncBtn && syncIcon) {
+      syncBtn.addEventListener('click', function() {
+        if (isSyncing) return;
+        isSyncing = true;
+        syncIcon.classList.add('rotate-180', 'text-primary');
+        syncBtn.classList.add('opacity-70');
+        
+        setTimeout(() => {
+          syncIcon.classList.remove('rotate-180', 'text-primary');
+          syncBtn.classList.remove('opacity-70');
+          isSyncing = false;
+        }, 800);
+      });
+    }
+
+    // Modo Tempestade toggle
+    const stormBtn = document.getElementById('stormModeBtn');
+    let stormActive = false;
+
+    if (stormBtn) {
+      stormBtn.addEventListener('click', function() {
+        stormActive = !stormActive;
+        if (stormActive) {
+          stormBtn.classList.add('bg-secondary', 'text-on-secondary', 'border-secondary');
+          stormBtn.classList.remove('bg-secondary/10', 'text-secondary', 'border-secondary/40');
+        } else {
+          stormBtn.classList.remove('bg-secondary', 'text-on-secondary', 'border-secondary');
+          stormBtn.classList.add('bg-secondary/10', 'text-secondary', 'border-secondary/40');
+        }
+      });
+    }
+  })();
+</script></main><footer class="w-full border-t border-outline-variant/20 bg-surface-container-lowest/60 py-space-md"><div class="w-full max-w-[1600px] mx-auto px-gutter flex flex-col sm:flex-row items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm"><span class="font-label-caps text-label-caps text-on-surface-variant">SISTEMA ATS INTEGRADO • ECOFLOW POWER OCEAN</span></div><div class="font-caption text-caption text-outline">© 2024 WattFlow Inc. Telemetria e Controle Industrial de Energia.</div></div></footer></body></html>

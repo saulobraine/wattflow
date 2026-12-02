@@ -15,7 +15,9 @@ import {
   getAuthenticationTokenService,
   PERSISTENT_SESSION_MAX_AGE_SECONDS,
   setSessionCookie,
+  extractUserAgentHeader,
 } from "../../../infrastructure/auth/sessionHelper";
+import { generateSessionId, registerSession } from "../../../infrastructure/auth/sessionRegistry";
 import {
   checkRateLimit,
   extractClientIp,
@@ -155,11 +157,25 @@ export default async function handleRegister(
     return user;
   });
 
+  // Auto-login do cadastro também cria sessão real (jti) para aparecer/revogar em /api/auth/sessions.
+  const sessionJti = generateSessionId();
+  const sessionExpiresAt = new Date(
+    Date.now() + DEFAULT_SESSION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
+  );
+  const isSessionRegistered = await registerSession(prisma, {
+    userId: createdUser.id,
+    jti: sessionJti,
+    userAgent: extractUserAgentHeader(request),
+    ip: clientIp,
+    expiresAt: sessionExpiresAt,
+  });
+
   const sessionToken = tokenService.createSessionToken(
     createdUser.id,
     createdUser.email,
     DEFAULT_SESSION_VALIDITY_DAYS,
-    createdUser.tokenVersion ?? 0
+    createdUser.tokenVersion ?? 0,
+    isSessionRegistered ? sessionJti : undefined
   );
   setSessionCookie(response, sessionToken, PERSISTENT_SESSION_MAX_AGE_SECONDS);
 

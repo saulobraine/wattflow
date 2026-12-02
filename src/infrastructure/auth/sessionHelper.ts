@@ -10,11 +10,15 @@ export const SESSION_COOKIE_NAME = "wattflow_session";
 export const PERSISTENT_SESSION_MAX_AGE_SECONDS = 30 * 24 * 60 * 60;
 export const SHORT_SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
 export const SLIDING_REFRESH_THRESHOLD_MS = 29 * 24 * 60 * 60 * 1000;
+/** Intervalo mínimo entre "touches" de Session.lastSeenAt (evita escrita a cada request). */
+export const SESSION_TOUCH_INTERVAL_MS = 60 * 1000;
 
 export interface ExtractedSessionMeta {
   identity: UserIdentity;
   expiresAt: number;
   tokenVersion: number;
+  /** Claim jti da sessão, quando emitida com registro de sessão. */
+  jti: string | null;
 }
 
 const MIN_AUTH_SECRET_LENGTH = 32;
@@ -186,6 +190,15 @@ export async function extractSessionWithMetaFromRequest(
     return null;
   }
 
+  const tokenJti = inspectedToken.jti ?? null;
+  const sessionState = await validateSessionRecord(databaseClient, tokenJti);
+  if (!sessionState.valid) {
+    return null;
+  }
+  if (sessionState.shouldTouch) {
+    await touchSessionLastSeen(databaseClient, tokenJti);
+  }
+
   try {
     const currentEmail = new UserEmail(persistedUser.email);
     const currentIdentity = new UserIdentity(persistedUser.id, currentEmail, currentDbTokenVersion);
@@ -193,9 +206,83 @@ export async function extractSessionWithMetaFromRequest(
       identity: currentIdentity,
       expiresAt: inspectedToken.expiresAt,
       tokenVersion: currentDbTokenVersion,
+      jti: tokenJti,
     };
   } catch {
     return null;
+  }
+}
+
+interface SessionValidationState {
+  valid: boolean;
+  shouldTouch: boolean;
+}
+
+/**
+ * Valida o registro da sessão apenas quando o token carrega `jti`.
+ * Tokens legados (sem jti) continuam válidos — preserva o fluxo atual e o tokenVersion.
+ * Fail-closed: se o delegate existir e a sessão estiver revogada/ausente, rejeita.
+ * Sinaliza também quando `lastSeenAt` está defasado para um "touch" throttled.
+ */
+async function validateSessionRecord(
+  databaseClient: PrismaClient,
+  jti: string | null
+): Promise<SessionValidationState> {
+  if (jti === null) {
+    return { valid: true, shouldTouch: false };
+  }
+
+  const sessionDelegate = (databaseClient as PrismaClient & {
+    session?: { findUnique?: (args: unknown) => Promise<unknown> };
+  }).session;
+  if (typeof sessionDelegate?.findUnique !== "function") {
+    return { valid: true, shouldTouch: false };
+  }
+
+  const persistedSession = (await sessionDelegate.findUnique({
+    where: { jti },
+    select: { revokedAt: true, expiresAt: true, lastSeenAt: true },
+  })) as { revokedAt: Date | null; expiresAt: Date; lastSeenAt: Date } | null;
+
+  if (!persistedSession) {
+    return { valid: false, shouldTouch: false };
+  }
+  if (persistedSession.revokedAt !== null) {
+    return { valid: false, shouldTouch: false };
+  }
+
+  const isValid = persistedSession.expiresAt.getTime() > Date.now();
+  const lastSeenAt = persistedSession.lastSeenAt?.getTime?.() ?? 0;
+  const isTouchDue = Date.now() - lastSeenAt >= SESSION_TOUCH_INTERVAL_MS;
+  return { valid: isValid, shouldTouch: isValid && isTouchDue };
+}
+
+/**
+ * Atualiza `Session.lastSeenAt` de forma best-effort (nunca quebra a autenticação).
+ * O throttle (~1x/60s) é decidido em `validateSessionRecord`.
+ */
+async function touchSessionLastSeen(
+  databaseClient: PrismaClient,
+  jti: string | null
+): Promise<void> {
+  if (jti === null) {
+    return;
+  }
+
+  const sessionDelegate = (databaseClient as PrismaClient & {
+    session?: { update?: (args: unknown) => Promise<unknown> };
+  }).session;
+  if (typeof sessionDelegate?.update !== "function") {
+    return;
+  }
+
+  try {
+    await sessionDelegate.update({
+      where: { jti },
+      data: { lastSeenAt: new Date() },
+    });
+  } catch (touchError) {
+    console.warn("[SessionRegistry] Falha ao atualizar lastSeenAt:", touchError);
   }
 }
 
@@ -263,4 +350,17 @@ export function parseCookiesFromHeader(cookieHeader: string): Record<string, str
   }
 
   return cookiesMap;
+}
+
+/**
+ * Extrai o User-Agent normalizado (max 255 chars) para o registro da sessão.
+ */
+export function extractUserAgentHeader(request: NextApiRequest): string | null {
+  const rawHeader = request.headers?.["user-agent"];
+  const headerValue = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+  if (typeof headerValue !== "string") {
+    return null;
+  }
+  const trimmed = headerValue.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, 255) : null;
 }

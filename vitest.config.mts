@@ -21,5 +21,29 @@ export default defineConfig({
     clearMocks: true,
     restoreMocks: true,
     testTimeout: 10000,
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "lcov", "json-summary", "html"],
+      reportsDirectory: "coverage",
+      include: ["src/**/*.{ts,tsx}"],
+      exclude: [
+        "**/*.test.{ts,tsx}",
+        "**/*.spec.{ts,tsx}",
+        "**/__tests__/**",
+        "**/__mocks__/**",
+        "**/*.d.ts",
+        "prisma/**",
+        ".next/**",
+      ],
+      // Ratchet de cobertura: valores ~1 ponto abaixo da baseline medida
+      // (docs/qa/coverage-baseline.md). CI falha se a cobertura CAIR abaixo disto.
+      // Suba gradualmente conforme novos testes entram; nao exigir 100%.
+      thresholds: {
+        statements: 55,
+        branches: 44,
+        functions: 48,
+        lines: 56,
+      },
+    },
   },
 });

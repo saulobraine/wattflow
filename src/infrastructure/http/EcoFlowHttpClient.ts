@@ -4,6 +4,7 @@ import { EcoFlowCredentials } from "../../domain/models/EcoFlowCredentials";
 import { SolarGenerationWatts } from "../../domain/values/SolarGenerationWatts";
 import { EcoFlowSignatureCalculator } from "../../domain/services/EcoFlowSignatureCalculator";
 import { validateEcoFlowMqttBroker } from "../security/ecoflowAllowlist";
+import { ecoFlowStatusTracker } from "../services/EcoFlowStatusTracker";
 
 interface EcoFlowQuotaResponseJson {
   code: string;
@@ -438,6 +439,7 @@ export class EcoFlowHttpClient {
 
     const safeBaseUrl = this.sanitizeBaseUrl(targetBaseUrl);
     const requestUrl = `${safeBaseUrl}/iot-open/sign/device/quota/all?sn=${encodeURIComponent(serialNumber)}`;
+    const startedAt = Date.now();
 
     let httpResponse: Response;
     try {
@@ -453,10 +455,15 @@ export class EcoFlowHttpClient {
       });
     } catch (networkError) {
       const detail = networkError instanceof Error ? networkError.message : "falha de conexão";
+      ecoFlowStatusTracker.recordFailure(`Erro de rede (${targetBaseUrl}): ${detail}`, Date.now() - startedAt);
       return { isSuccessful: false, errorMessage: `Erro de rede (${targetBaseUrl}): ${detail}` };
     }
 
     if (!httpResponse.ok) {
+      ecoFlowStatusTracker.recordFailure(
+        `HTTP ${httpResponse.status} (${httpResponse.statusText}) em ${targetBaseUrl}`,
+        Date.now() - startedAt
+      );
       return {
         isSuccessful: false,
         errorMessage: `HTTP ${httpResponse.status} (${httpResponse.statusText}) em ${targetBaseUrl}`,
@@ -465,6 +472,10 @@ export class EcoFlowHttpClient {
 
     const responseJson = (await httpResponse.json()) as EcoFlowQuotaResponseJson;
     if (responseJson.code !== "0") {
+      ecoFlowStatusTracker.recordFailure(
+        responseJson.message ?? `código ${responseJson.code}`,
+        Date.now() - startedAt
+      );
       return {
         isSuccessful: false,
         errorCode: responseJson.code,
@@ -472,10 +483,33 @@ export class EcoFlowHttpClient {
       };
     }
 
+    ecoFlowStatusTracker.recordSuccess(
+      Date.now() - startedAt,
+      this.extractQuotaRemaining(httpResponse.headers)
+    );
+
     return {
       isSuccessful: true,
       quotaData: responseJson.data ?? {},
     };
+  }
+
+  private extractQuotaRemaining(headers: Headers): number | null {
+    const candidateHeaders = [
+      "x-ratelimit-remaining",
+      "x-rate-limit-remaining",
+      "ratelimit-remaining",
+    ];
+    for (const headerName of candidateHeaders) {
+      const rawValue = headers?.get?.(headerName);
+      if (typeof rawValue === "string" && rawValue.trim().length > 0) {
+        const parsed = Number(rawValue.trim());
+        if (!Number.isNaN(parsed) && parsed >= 0) {
+          return Math.floor(parsed);
+        }
+      }
+    }
+    return null;
   }
 
   private assembleTelemetryResult(quotaData: Record<string, unknown>): EcoFlowTelemetryResult {

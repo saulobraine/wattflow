@@ -1,9 +1,35 @@
 import React, { useEffect, useState } from "react";
-import { Zap, Clock, ShieldCheck, AlertTriangle, ArrowRight } from "lucide-react";
+import { Zap, Clock, CircleDollarSign } from "lucide-react";
 import { Tooltip, TooltipTrigger, TooltipContent } from "./ui/tooltip";
-import { TransitionLink } from "./TransitionLink";
 import { formatCurrency } from "../utils/currencyFormatter";
 import type { TariffStatusDetail } from "../domain/services/TariffScheduleService";
+
+// Pill de tarifa do cabeçalho (mock Stitch 02): rótulo + valor em telemetria mono.
+function TariffPill({
+  rate,
+  tone = "neutral",
+  className = "",
+}: {
+  rate: string;
+  tone?: "neutral" | "peak" | "intermediate";
+  className?: string;
+}) {
+  const valueTone =
+    tone === "peak" ? "text-error" : tone === "intermediate" ? "text-secondary" : "text-on-surface";
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className={`flex items-center gap-2 px-3 py-1.5 rounded-[2px] bg-surface-container-low border border-outline-variant/30 select-none ${className}`}
+    >
+      <CircleDollarSign className="w-[15px] h-[15px] text-outline shrink-0" aria-hidden="true" />
+      <span className="font-label-caps text-label-caps text-on-surface-variant uppercase tracking-wider">
+        Tarifa:
+      </span>
+      <span className={`font-telemetry-md text-telemetry-md font-semibold ${valueTone}`}>{rate}</span>
+    </div>
+  );
+}
 
 export interface TariffStatusBadgeProps {
   compact?: boolean;
@@ -58,14 +84,10 @@ export function TariffStatusBadge({
     return (
       <Tooltip enabled={true}>
         <TooltipTrigger asChild>
-          <div
-            role="status"
-            aria-live="polite"
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border border-slate-800 bg-slate-900/60 text-slate-400 text-xs font-mono select-none ${className}`}
-          >
-            <span className="w-2 h-2 rounded-full bg-slate-500" />
-            <span>Tarifa Convencional: R$ {data?.currentRate?.toFixed(2) ?? "--"}/kWh</span>
-          </div>
+          <TariffPill
+            rate={`${data ? formatCurrency(data.currentRate, data.currencySymbol) : "--"}/kWh`}
+            className={className}
+          />
         </TooltipTrigger>
         <TooltipContent side="bottom">
           <div className="text-xs space-y-1 max-w-[220px]">
@@ -85,7 +107,6 @@ export function TariffStatusBadge({
     currencySymbol,
     minutesToNextTransition,
     nextTransitionTime,
-    isPeakActive,
     isChargingBlocked,
     isWeekend,
     dischargeReserveLimit,
@@ -167,117 +188,40 @@ export function TariffStatusBadge({
     );
   }
 
-  // Modo Expandido (Dashboard Principal)
-  if (currentPeriod === "PEAK") {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className={`animate-card flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-rose-950/80 via-red-950/70 to-slate-900 border border-rose-500/80 shadow-lg shadow-rose-950/40 text-xs sm:text-sm ${className}`}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/40">
-            <Zap className="w-4 h-4 animate-pulse" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-extrabold text-rose-300 tracking-wide font-mono uppercase">
-                ⚡ HORÁRIO DE PONTA ATIVO
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-rose-500/30 text-rose-200 border border-rose-500/50 animate-pulse">
-                {formatCurrency(currentRate, currencySymbol)}/kWh
-              </span>
-            </div>
-            <p className="text-rose-200/90 text-xs mt-0.5">
-              Bateria prioritária para blindar contra a tarifa cara. {minutesToNextTransition > 0 ? `Restam ${minutesToNextTransition} min (até ${nextTransitionTime}).` : ""}
-              {isChargingBlocked ? " Recarga pela tomada bloqueada." : ""} Reserva: {dischargeReserveLimit}%.
-            </p>
-          </div>
-        </div>
+  // Modo Expandido (Dashboard Principal): pill de tarifa do mock Stitch 02.
+  // Detalhes do período (ponta/intermediário/econômico) permanecem no tooltip.
+  const periodTone: "neutral" | "peak" | "intermediate" =
+    currentPeriod === "PEAK" ? "peak" : currentPeriod === "INTERMEDIATE" ? "intermediate" : "neutral";
+  const periodLabel =
+    currentPeriod === "PEAK"
+      ? "Horário de Ponta Ativo"
+      : currentPeriod === "INTERMEDIATE"
+      ? "Horário Intermediário"
+      : "Fora de Ponta (Econômico)";
+  const periodNote =
+    currentPeriod === "PEAK"
+      ? `Bateria prioritária para blindar contra a tarifa cara.${minutesToNextTransition > 0 ? ` Restam ${minutesToNextTransition} min (até ${nextTransitionTime}).` : ""}${isChargingBlocked ? " Recarga pela tomada bloqueada." : ""} Reserva: ${dischargeReserveLimit}%.`
+      : currentPeriod === "INTERMEDIATE"
+      ? `Faixa tarifária moderada. Próxima transição em ${minutesToNextTransition} minutos (às ${nextTransitionTime}).`
+      : isWeekend
+      ? "Regime de Fim de Semana (100% Fora de Ponta conforme ANEEL)."
+      : `Tarifa mais baixa. Próximo horário de ponta às ${nextTransitionTime}.`;
 
-        <TransitionLink
-          href="/automations"
-          className="self-end sm:self-auto inline-flex items-center gap-1 text-[11px] font-semibold text-rose-300 hover:text-white underline transition-colors"
-        >
-          <span>Regras</span>
-          <ArrowRight className="w-3 h-3" />
-        </TransitionLink>
-      </div>
-    );
-  }
-
-  if (currentPeriod === "INTERMEDIATE") {
-    return (
-      <div
-        role="status"
-        aria-live="polite"
-        className={`animate-card flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 rounded-2xl bg-slate-900/90 border border-amber-500/60 shadow-md shadow-amber-950/20 text-xs sm:text-sm ${className}`}
-      >
-        <div className="flex items-center gap-2.5">
-          <div className="p-1.5 rounded-xl bg-amber-500/10 text-amber-400 border border-amber-500/30">
-            <Clock className="w-4 h-4 animate-float" aria-hidden="true" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-amber-300 font-mono uppercase">
-                ⏳ Horário Intermediário
-              </span>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-300 border border-amber-500/30">
-                {formatCurrency(currentRate, currencySymbol)}/kWh
-              </span>
-            </div>
-            <p className="text-slate-400 text-xs mt-0.5">
-              Faixa tarifária moderada. Próxima transição em {minutesToNextTransition} minutos (às {nextTransitionTime}).
-            </p>
-          </div>
-        </div>
-
-        <TransitionLink
-          href="/automations"
-          className="self-end sm:self-auto inline-flex items-center gap-1 text-[11px] font-semibold text-amber-400 hover:text-amber-300 underline transition-colors"
-        >
-          <span>Regras</span>
-          <ArrowRight className="w-3 h-3" />
-        </TransitionLink>
-      </div>
-    );
-  }
-
-  // Fora de Ponta
   return (
-    <div
-      role="status"
-      aria-live="polite"
-      className={`animate-card flex flex-wrap items-center justify-between gap-3 px-4 py-2 rounded-2xl bg-slate-900/70 border border-emerald-500/40 text-xs text-slate-300 ${className}`}
-    >
-      <div className="flex items-center gap-2.5">
-        <div className="p-1.5 rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-          <ShieldCheck className="w-4 h-4" aria-hidden="true" />
+    <Tooltip enabled={true}>
+      <TooltipTrigger asChild>
+        <TariffPill
+          rate={`${formatCurrency(currentRate, currencySymbol)}/kWh`}
+          tone={periodTone}
+          className={className}
+        />
+      </TooltipTrigger>
+      <TooltipContent side="bottom">
+        <div className="text-xs space-y-1 max-w-[220px]">
+          <p className="font-semibold text-slate-100">{periodLabel}</p>
+          <p className="text-slate-300">{periodNote}</p>
         </div>
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="font-semibold text-emerald-300 font-mono uppercase">
-              🟢 Fora de Ponta (Econômico)
-            </span>
-            <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-              {formatCurrency(currentRate, currencySymbol)}/kWh
-            </span>
-          </div>
-          <p className="text-slate-400 text-[11px] mt-0.5">
-            {isWeekend
-              ? "Regime de Fim de Semana (100% Fora de Ponta conforme ANEEL)."
-              : `Tarifa mais baixa. Próximo horário de ponta às ${nextTransitionTime}.`}
-          </p>
-        </div>
-      </div>
-
-      <TransitionLink
-        href="/automations"
-        className="self-end sm:self-auto inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-400 hover:text-emerald-300 underline transition-colors"
-      >
-        <span>Tarifa Branca</span>
-        <ArrowRight className="w-3 h-3" />
-      </TransitionLink>
-    </div>
+      </TooltipContent>
+    </Tooltip>
   );
 }

@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"surface-tint":"#4edea3","inverse-primary":"#006c49","primary-fixed":"#6ffbbe","on-surface-variant":"#bbcabf","on-tertiary-fixed-variant":"#004e5c","tertiary-fixed":"#acedff","tertiary-container":"#00b2d0","background":"#0e1419","surface-container-high":"#252b30","primary-container":"#10b981","on-secondary-container":"#5b3800","surface-container":"#1a2025","on-secondary-fixed-variant":"#653e00","outline":"#86948a","on-error":"#690005","surface-bright":"#343a3f","surface-container-lowest":"#090f14","on-primary-fixed":"#002113","on-secondary-fixed":"#2a1700","surface-container-highest":"#2f353b","surface":"#0e1419","inverse-on-surface":"#2b3137","on-tertiary-container":"#003f4b","on-tertiary-fixed":"#001f26","on-secondary":"#472a00","tertiary":"#4cd7f6","surface-container-low":"#161c21","secondary":"#ffb95f","secondary-container":"#ee9800","on-background":"#dde3ea","on-error-container":"#ffdad6","tertiary-fixed-dim":"#4cd7f6","surface-variant":"#2f353b","secondary-fixed":"#ffddb8","secondary-fixed-dim":"#ffb95f","on-primary-fixed-variant":"#005236","on-primary":"#003824","error":"#ffb4ab","on-tertiary":"#003640","surface-dim":"#0e1419","outline-variant":"#3c4a42","on-surface":"#dde3ea","inverse-surface":"#dde3ea","primary-fixed-dim":"#4edea3","error-container":"#93000a","on-primary-container":"#00422b","primary":"#4edea3"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-lg":"1.25rem","margin-desktop":"2rem","space-xs":"0.25rem","margin-tablet":"1.5rem","space-xl":"1.75rem","space-md":"0.75rem","space-sm":"0.5rem","gutter":"1rem","margin":"1rem","gutter-desktop":"1.25rem"},fontFamily:{"telemetry-xl":["JetBrains Mono"],"headline-lg":["Inter"],"headline-xl-mobile":["Inter"],"headline-md":["Inter"],"telemetry-lg":["JetBrains Mono"],"caption":["Inter"],"body-md":["Inter"],"body-lg":["Inter"],"body-sm":["Inter"],"headline-xl":["Inter"],"telemetry-md":["JetBrains Mono"],"label-caps":["JetBrains Mono"]},fontSize:{"telemetry-xl":["30px",{lineHeight:"36px",letterSpacing:"-0.03em",fontWeight:"700"}],"headline-lg":["22px",{lineHeight:"28px",letterSpacing:"-0.015em",fontWeight:"600"}],"headline-xl-mobile":["26px",{lineHeight:"32px",letterSpacing:"-0.015em",fontWeight:"600"}],"headline-md":["18px",{lineHeight:"24px",letterSpacing:"-0.01em",fontWeight:"600"}],"telemetry-lg":["20px",{lineHeight:"26px",letterSpacing:"-0.02em",fontWeight:"600"}],"caption":["11px",{lineHeight:"14px",fontWeight:"400"}],"body-md":["13px",{lineHeight:"18px",fontWeight:"400"}],"body-lg":["15px",{lineHeight:"22px",fontWeight:"400"}],"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"headline-xl":["32px",{lineHeight:"40px",letterSpacing:"-0.02em",fontWeight:"600"}],"telemetry-md":["14px",{lineHeight:"20px",letterSpacing:"0",fontWeight:"500"}],"label-caps":["11px",{lineHeight:"14px",letterSpacing:"0.08em",fontWeight:"600"}]}}}};</script></head><body class="bg-background font-body-md text-on-surface antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/30"><div class="h-16 w-full max-w-[1600px] mx-auto px-gutter flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md shrink-0"><img alt="WattFlow Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrBNDKXNhHr5lvmdcO8d0c2K3C4Wpzg6KDG3Q1mLj2wE3l2KgJLF2SzX_S8tAoaqz1M4lwXJw9d5Of_5CP6JTHHEu0QFRHQFgZvk0shD_yYsqJg1Ky_VmqvvityexPhmPSFI3wXCGCv4CRmu9ezC9P5PFSrebEl5TR-y78Hg3SG5g79ox273UpBCjZ4XMg_5WK4q6MT-4xyOlUZ-YaZJwP92W41D6I6GD9CLq24E8Kc"/><div class="flex items-center gap-space-sm"><span class="font-headline-md text-headline-md font-bold tracking-tight text-on-surface">WattFlow</span><span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-surface-container-high text-primary border border-outline-variant/40 uppercase">v2.4 Pro</span></div></div><nav class="hidden lg:flex items-center gap-1.5 p-1 rounded-lg bg-surface-container-low border border-outline-variant/30" data-active-classes="bg-primary-container text-on-primary-container font-semibold"><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="painel" href="#">Painel</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="estatisticas" href="#">Estatísticas</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="automacoes" href="#">Automações</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm bg-primary-container text-on-primary-container font-semibold transition-colors" data-path="dispositivos" href="#">Dispositivos</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="configuracoes" href="#">Configurações</a></nav><div class="flex items-center gap-space-md shrink-0"><div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span><span class="font-label-caps text-label-caps text-primary uppercase">Ao Vivo</span></div><button class="h-8 w-8 flex items-center justify-center rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface border border-outline-variant/30 transition-colors" title="Modo Kiosk" type="button"><span class="material-symbols-outlined text-[18px]">fullscreen</span></button><div class="flex items-center gap-space-sm pl-2 border-l border-outline-variant/40"><div class="flex items-center gap-2 px-2 py-1 rounded bg-surface-container-low border border-outline-variant/20"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><span class="font-body-sm text-body-sm text-on-surface font-medium hidden sm:inline-block">Saulo Braine</span></div><button class="h-8 w-8 flex items-center justify-center rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-error border border-outline-variant/30 transition-colors" title="Sair" type="button"><span class="material-symbols-outlined text-[18px]">logout</span></button></div></div></div></header><main class="w-full max-w-[1600px] mx-auto px-gutter pt-16 flex-1 bg-background"><div class="flex flex-col w-full pb-16 space-y-6">
+<!-- CABEÇALHO DA PÁGINA (INDUSTRIAL TELEMETRY HEADER) -->
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-2 border-b border-surface-container-high/40">
+<div class="flex flex-col gap-1.5">
+<div class="flex items-center flex-wrap gap-2.5">
+<h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">
+          Central de Hardware &amp; Dispositivos Físicos
+        </h1>
+<div class="flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-primary-container/20 border border-primary-container/40">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+<span class="font-label-caps text-label-caps text-primary tracking-wider uppercase font-semibold">
+            EcoFlow + ATS Tomzn + Cargas
+          </span>
+</div>
+</div>
+<p class="font-body-md text-body-md text-on-surface-variant max-w-4xl">
+        Telemetria de barramento, proteção de bancada LiFePO4, monitor de fadiga de contatores e dimensionamento dinâmico de carga.
+      </p>
+</div>
+<!-- Ações de Hardware -->
+<div class="flex items-center gap-3 shrink-0">
+<button class="group flex items-center gap-2 px-3.5 py-2 rounded-lg bg-surface-container border border-surface-container-high hover:border-primary/40 hover:bg-surface-container-high text-on-surface transition-all" type="button">
+<span class="material-symbols-outlined text-[18px] text-tertiary group-hover:rotate-180 transition-transform duration-500">radar</span>
+<span class="font-body-sm text-body-sm font-medium">Escanear Barramento Modbus / Wi-Fi</span>
+</button>
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary transition-all font-semibold shadow-sm hover:shadow-[0_0_16px_-3px_rgba(16,185,129,0.35)]" type="button">
+<span class="material-symbols-outlined text-[18px]">download_for_offline</span>
+<span class="font-body-sm text-body-sm">Exportar Diagnóstico Hardware</span>
+</button>
+</div>
+</div>
+<!-- CARD PRINCIPAL: SAÚDE DA BATERIA & BMS (LiFePO4) -->
+<div class="w-full rounded-xl bg-surface-container-low border border-surface-container-high p-5 lg:p-6 space-y-6 relative overflow-hidden">
+<!-- Efeito Luminous Glow de Fundo -->
+<div class="absolute -top-24 -right-24 w-80 h-80 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<!-- Header do Bloco Principal -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-surface-container-high/60 relative z-10">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-primary/10 border border-primary/25 flex items-center justify-center text-primary">
+<span class="material-symbols-outlined text-[22px]">battery_charging_full</span>
+</div>
+<div>
+<div class="flex items-center gap-2">
+<span class="font-label-caps text-label-caps text-primary uppercase font-bold tracking-widest">Química LiFePO4</span>
+<span class="text-surface-container-highest text-xs">•</span>
+<span class="font-caption text-caption text-on-surface-variant font-mono">BMS v3.11-PRO</span>
+</div>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold tracking-tight">
+            Saúde da Bateria &amp; BMS (LiFePO4)
+          </h2>
+</div>
+</div>
+<div class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-surface-container-lowest border border-surface-container-high/80">
+<span class="relative flex h-2 w-2">
+<span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-60"></span>
+<span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span>
+</span>
+<span class="font-label-caps text-label-caps text-primary uppercase font-semibold">
+          BMS Online • Balanceamento Passivo Ativo
+        </span>
+</div>
+</div>
+<!-- Grid 4 KPIs Principais -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 relative z-10">
+<!-- KPI 1: SOH -->
+<div class="p-4 rounded-lg bg-surface-container-lowest/80 border border-surface-container-high flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Saúde do Banco (SoH)</span>
+<span class="material-symbols-outlined text-primary text-[18px]">verified</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-1.5">
+<span class="font-telemetry-xl text-telemetry-xl text-primary font-bold">100</span>
+<span class="font-telemetry-md text-telemetry-md text-on-surface-variant">%</span>
+</div>
+<p class="font-caption text-caption text-on-surface-variant mt-0.5">Estimado pelo BMS via coulomb count</p>
+</div>
+<div class="w-full">
+<div class="h-1.5 w-full bg-surface-container-high rounded-full overflow-hidden flex gap-0.5">
+<div class="h-full bg-primary rounded-full transition-all duration-700" style="width: 100%;"></div>
+</div>
+<div class="flex justify-between font-label-caps text-[10px] text-outline mt-1.5">
+<span>0%</span>
+<span class="text-primary font-semibold">100% NOMINAL</span>
+</div>
+</div>
+</div>
+<!-- KPI 2: Ciclos de Vida -->
+<div class="p-4 rounded-lg bg-surface-container-lowest/80 border border-surface-container-high flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Ciclos de Descarga</span>
+<span class="material-symbols-outlined text-tertiary text-[18px]">sync</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-1.5">
+<span class="font-telemetry-xl text-telemetry-xl text-on-surface font-bold">3.000+</span>
+<span class="font-label-caps text-[11px] text-tertiary uppercase">Projetados</span>
+</div>
+<p class="font-caption text-caption text-on-surface-variant mt-0.5">Ciclos completos acumulados: 124</p>
+</div>
+<div class="px-2 py-1 rounded bg-tertiary/10 border border-tertiary/20">
+<span class="font-label-caps text-[10px] text-tertiary uppercase block text-center">
+            &gt;80% após 3.500 ciclos (LFP Gen-3)
+          </span>
+</div>
+</div>
+<!-- KPI 3: Temperatura Térmica -->
+<div class="p-4 rounded-lg bg-surface-container-lowest/80 border border-surface-container-high flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Temperatura Células</span>
+<span class="material-symbols-outlined text-secondary text-[18px]">thermostat</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-1.5">
+<span class="font-telemetry-xl text-telemetry-xl text-on-surface font-bold">26.5</span>
+<span class="font-telemetry-md text-telemetry-md text-secondary">°C</span>
+</div>
+<p class="font-caption text-caption text-primary mt-0.5 flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary inline-block"></span>
+            Faixa Ótima de Carga (15°C - 35°C)
+          </p>
+</div>
+<div class="flex items-center gap-1">
+<!-- Sparkline Térmica Simples SVG -->
+<svg class="w-full h-5 text-secondary" preserveaspectratio="none" viewbox="0 0 100 20">
+<path d="M0,15 Q25,12 40,14 T70,11 T100,10" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.75"></path>
+</svg>
+<span class="font-label-caps text-[10px] text-outline font-mono">ESTÁVEL</span>
+</div>
+</div>
+<!-- KPI 4: Capacidade Nominal e Útil -->
+<div class="p-4 rounded-lg bg-surface-container-lowest/80 border border-surface-container-high flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">Capacidade Total</span>
+<span class="material-symbols-outlined text-outline text-[18px]">bolt</span>
+</div>
+<div class="my-3">
+<div class="flex items-baseline gap-1.5">
+<span class="font-telemetry-xl text-telemetry-xl text-on-surface font-bold">768</span>
+<span class="font-telemetry-md text-telemetry-md text-on-surface-variant">Wh</span>
+</div>
+<p class="font-caption text-caption text-outline mt-0.5">EcoFlow RIVER 2 Pro (Nativo)</p>
+</div>
+<div class="flex items-center justify-between px-2.5 py-1 rounded bg-surface-container-high/60 border border-surface-container-highest">
+<span class="font-caption text-caption text-on-surface-variant">Disponível Útil:</span>
+<span class="font-telemetry-md text-[12px] font-bold text-primary font-mono">~691 Wh (90%)</span>
+</div>
+</div>
+</div>
+<!-- SUB-BLOCO: LIMITES NATIVOS DA ESTAÇÃO ECOFLOW -->
+<div class="p-4 sm:p-5 rounded-lg bg-surface-container-lowest border border-surface-container-high/80 space-y-4 relative z-10">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[18px]">tune</span>
+<h3 class="font-label-caps text-label-caps text-on-surface uppercase tracking-wider font-semibold">
+            Limites Nativos da Estação EcoFlow (Sincronizado via App EcoFlow)
+          </h3>
+</div>
+<span class="font-caption text-caption text-outline font-mono flex items-center gap-1.5">
+<span class="w-1.5 h-1.5 rounded-full bg-primary/70"></span>
+          Último handshake BMS: 14s atrás
+        </span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+<!-- Teto de Carga (90%) -->
+<div class="p-3.5 rounded bg-surface-container-low border border-surface-container-high/60 space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Teto de Carga (Max SoC)</span>
+<span class="font-telemetry-md text-telemetry-md font-bold text-primary font-mono">90%</span>
+</div>
+<div class="w-full h-2.5 bg-surface-container-lowest rounded-sm overflow-hidden p-0.5 border border-surface-container-high">
+<div class="h-full bg-primary rounded-[1px] relative" style="width: 90%;">
+<div class="absolute right-0 top-0 bottom-0 w-1 bg-white"></div>
+</div>
+</div>
+<p class="font-caption text-caption text-on-surface-variant leading-relaxed">
+<strong class="text-primary font-medium">Preservação Química Ativa:</strong> Bloqueia injeção contínua de float na tensão crítica de 3.65V/célula, triplicando os ciclos diários.
+          </p>
+</div>
+<!-- Piso de Descarga (30%) -->
+<div class="p-3.5 rounded bg-surface-container-low border border-surface-container-high/60 space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Piso de Descarga (Cutoff SoC)</span>
+<span class="font-telemetry-md text-telemetry-md font-bold text-secondary font-mono">30%</span>
+</div>
+<div class="w-full h-2.5 bg-surface-container-lowest rounded-sm overflow-hidden p-0.5 border border-surface-container-high">
+<div class="h-full bg-secondary rounded-[1px] relative" style="width: 30%;">
+<div class="absolute right-0 top-0 bottom-0 w-1 bg-white"></div>
+</div>
+</div>
+<p class="font-caption text-caption text-on-surface-variant leading-relaxed">
+<strong class="text-secondary font-medium">Reserva de Emergência &amp; No-Break:</strong> Mantém lastro de 230 Wh para comutação sem interrupção de computadores e roteadores.
+          </p>
+</div>
+</div>
+</div>
+<!-- SEÇÃO DE CONFIGURAÇÃO TÉCNICA E PRESETS -->
+<div class="p-4 sm:p-5 rounded-lg bg-surface-container-lowest/60 border border-surface-container-high/60 space-y-5 relative z-10">
+<div class="flex items-center justify-between">
+<div>
+<h3 class="font-body-md text-body-md font-semibold text-on-surface">
+            Parâmetros de Proteção Térmica &amp; Capacidade do Sistema
+          </h3>
+<p class="font-caption text-caption text-outline">
+            Defina o dimensionamento físico do gerador portátil e as regras de disparo de alarmes na bancada.
+          </p>
+</div>
+<span class="font-label-caps text-[10px] text-tertiary px-2 py-0.5 rounded bg-tertiary/10 border border-tertiary/20 font-mono">
+          MODBUS REG: 0x4A02
+        </span>
+</div>
+<!-- Seletor de Presets da Estação -->
+<div class="space-y-2">
+<label class="font-label-caps text-label-caps text-outline uppercase tracking-wider block">
+          Selecionar Preset de Hardware EcoFlow
+        </label>
+<div class="flex flex-wrap gap-2" id="preset-selector">
+<button class="preset-pill px-3 py-1.5 rounded bg-primary/15 border border-primary text-primary font-mono text-body-sm font-medium transition-all shadow-sm" data-wh="768" type="button">
+            RIVER 2 Pro (768 Wh) • Ativo
+          </button>
+<button class="preset-pill px-3 py-1.5 rounded bg-surface-container-low border border-surface-container-high hover:border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-body-sm font-medium transition-all" data-wh="1024" type="button">
+            DELTA 2 (1.024 Wh)
+          </button>
+<button class="preset-pill px-3 py-1.5 rounded bg-surface-container-low border border-surface-container-high hover:border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-body-sm font-medium transition-all" data-wh="2048" type="button">
+            DELTA 2 Max (2.048 Wh)
+          </button>
+<button class="preset-pill px-3 py-1.5 rounded bg-surface-container-low border border-surface-container-high hover:border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-body-sm font-medium transition-all" data-wh="3600" type="button">
+            DELTA Pro (3.600 Wh)
+          </button>
+<button class="preset-pill px-3 py-1.5 rounded bg-surface-container-low border border-surface-container-high hover:border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-body-sm font-medium transition-all" data-wh="4096" type="button">
+            DELTA Pro 3 (4.096 Wh)
+          </button>
+</div>
+</div>
+<!-- Inputs Industriais -->
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<!-- Campo 1 -->
+<div class="space-y-1.5">
+<label class="font-body-sm text-body-sm font-medium text-on-surface flex items-center justify-between">
+<span>Capacidade Nominal</span>
+<span class="font-caption text-caption text-outline font-mono">BANCADA</span>
+</label>
+<div class="relative flex items-center">
+<input class="w-full bg-surface-container-lowest border border-surface-container-high rounded-md px-3 py-2 text-on-surface font-mono text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-all" id="input-capacity" type="number" value="768"/>
+<span class="absolute right-3 font-mono text-body-sm text-outline font-bold">Wh</span>
+</div>
+</div>
+<!-- Campo 2 -->
+<div class="space-y-1.5">
+<label class="font-body-sm text-body-sm font-medium text-on-surface flex items-center justify-between">
+<span>Alerta Térmico Preventivo</span>
+<span class="font-caption text-caption text-secondary font-mono">AVISO TÉRMICO</span>
+</label>
+<div class="relative flex items-center">
+<input class="w-full bg-surface-container-lowest border border-surface-container-high rounded-md px-3 py-2 text-secondary font-mono text-body-md focus:outline-none focus:border-secondary focus:ring-1 focus:ring-secondary transition-all" type="number" value="45"/>
+<span class="absolute right-3 font-mono text-body-sm text-secondary font-bold">°C</span>
+</div>
+</div>
+<!-- Campo 3 -->
+<div class="space-y-1.5">
+<label class="font-body-sm text-body-sm font-medium text-on-surface flex items-center justify-between">
+<span>Corte de Emergência AC</span>
+<span class="font-caption text-caption text-error font-mono">TRIGGER DISJUNTOR</span>
+</label>
+<div class="relative flex items-center">
+<input class="w-full bg-surface-container-lowest border border-surface-container-high rounded-md px-3 py-2 text-error font-mono text-body-md focus:outline-none focus:border-error focus:ring-1 focus:ring-error transition-all" type="number" value="50"/>
+<span class="absolute right-3 font-mono text-body-sm text-error font-bold">°C</span>
+</div>
+</div>
+</div>
+<!-- Botão Salvar -->
+<div class="flex items-center justify-end pt-2">
+<button class="flex items-center gap-2 px-5 py-2.5 rounded-lg bg-primary-container text-on-primary-container hover:bg-primary font-semibold text-body-sm transition-all shadow-sm" id="save-params-btn" type="button">
+<span class="material-symbols-outlined text-[18px]">check_circle</span>
+<span>Salvar Parâmetros da Bateria</span>
+</button>
+</div>
+</div>
+</div>
+<!-- GRADE INFERIOR: 2 COLUNAS DE DETALHE FÍSICO -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+<!-- COLUNA ESQUERDA: CHAVE DE TRANSFERÊNCIA AUTOMÁTICA (ATS TOMZN) -->
+<div class="rounded-xl bg-surface-container-low border border-surface-container-high p-5 lg:p-6 space-y-6 flex flex-col justify-between">
+<div class="space-y-5">
+<!-- Header do Card ATS -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-container-high/60">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-tertiary/10 border border-tertiary/25 flex items-center justify-center text-tertiary">
+<span class="material-symbols-outlined text-[22px]">swap_horiz</span>
+</div>
+<div>
+<span class="font-label-caps text-label-caps text-tertiary uppercase font-bold tracking-widest">
+                ATS 2P 63A Dual Power • Modbus/ESP32
+              </span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold tracking-tight">
+                Chave de Transferência (ATS Tomzn)
+              </h2>
+</div>
+</div>
+<span class="font-caption text-caption text-outline font-mono">REV: W2R-63 II</span>
+</div>
+<!-- Status em Tempo Real da Chave -->
+<div class="p-3.5 rounded-lg bg-surface-container-lowest border border-surface-container-high flex items-center justify-between">
+<div class="flex items-center gap-3">
+<div class="w-3 h-3 rounded-full bg-tertiary animate-pulse"></div>
+<div>
+<span class="font-caption text-caption text-outline block">ESTADO ATUAL DO COMUTADOR</span>
+<span class="font-body-md text-body-md font-bold text-on-surface font-mono tracking-wide">
+                LINHA A: REDE PÚBLICA (MODO BYPASS)
+              </span>
+</div>
+</div>
+<span class="font-label-caps text-[10px] text-tertiary bg-tertiary/15 border border-tertiary/30 px-2.5 py-1 rounded uppercase font-bold">
+            Bobina Energizada
+          </span>
+</div>
+<!-- Medidor de Fadiga e Ciclos Mecânicos -->
+<div class="p-4 rounded-lg bg-surface-container-lowest/70 border border-surface-container-high/80 space-y-3">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">
+              Monitor de Fadiga dos Relés
+            </span>
+<span class="font-caption text-caption text-primary font-semibold flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">shield</span>
+              Excelente Integridade Mecânica
+            </span>
+</div>
+<div class="flex items-baseline justify-between pt-1">
+<div class="flex items-baseline gap-2">
+<span class="font-telemetry-xl text-[34px] leading-none text-on-surface font-bold font-mono">149</span>
+<span class="font-telemetry-md text-telemetry-md text-outline">/ 10.000 comutações</span>
+</div>
+<span class="font-telemetry-md text-telemetry-md font-mono text-primary font-bold">1,49% Usado</span>
+</div>
+<!-- Barra de Desgaste -->
+<div class="w-full h-2.5 bg-surface-container-high rounded-full overflow-hidden p-0.5">
+<div class="h-full bg-primary rounded-full" style="width: 1.49%;"></div>
+</div>
+<p class="font-caption text-caption text-on-surface-variant flex items-center gap-1.5 pt-1">
+<span class="material-symbols-outlined text-[16px] text-primary">schedule</span>
+<span><strong>~9,2 anos restantes</strong> no ritmo atual de comutação (média de 3,2 comutações/dia).</span>
+</p>
+</div>
+<!-- Métricas Rápidas do Switch -->
+<div class="grid grid-cols-3 gap-3">
+<div class="p-3 rounded bg-surface-container-lowest border border-surface-container-high/60">
+<span class="font-label-caps text-[10px] text-outline uppercase block">Tempo Transferência</span>
+<span class="font-telemetry-md text-telemetry-md font-bold text-primary font-mono block mt-1">18 ms</span>
+<span class="font-caption text-[10px] text-on-surface-variant mt-0.5 block truncate">Zero Flicker</span>
+</div>
+<div class="p-3 rounded bg-surface-container-lowest border border-surface-container-high/60">
+<span class="font-label-caps text-[10px] text-outline uppercase block">Tensão Linhas A/B</span>
+<span class="font-telemetry-md text-telemetry-md font-bold text-tertiary font-mono block mt-1">221V / 220V</span>
+<span class="font-caption text-[10px] text-on-surface-variant mt-0.5 block truncate">Sincronizado</span>
+</div>
+<div class="p-3 rounded bg-surface-container-lowest border border-surface-container-high/60">
+<span class="font-label-caps text-[10px] text-outline uppercase block">Temp. Barramento</span>
+<span class="font-telemetry-md text-telemetry-md font-bold text-on-surface font-mono block mt-1">28.1°C</span>
+<span class="font-caption text-[10px] text-primary mt-0.5 block truncate">Passiva Normal</span>
+</div>
+</div>
+</div>
+<!-- Rodapé do Card ATS -->
+<div class="pt-2 flex items-center justify-between border-t border-surface-container-high/40">
+<span class="font-caption text-caption text-outline font-mono">Comutador TOMZN ATS W2R</span>
+<button class="text-tertiary hover:text-white font-body-sm text-body-sm font-medium flex items-center gap-1 transition-colors" type="button">
+<span>Abrir Diagnóstico de Bornes</span>
+<span class="material-symbols-outlined text-[16px]">arrow_forward</span>
+</button>
+</div>
+</div>
+<!-- COLUNA DIREITA: SIMULADOR DE AUTONOMIA RESIDENCIAL -->
+<div class="rounded-xl bg-surface-container-low border border-surface-container-high p-5 lg:p-6 space-y-6 flex flex-col justify-between">
+<div class="space-y-5">
+<!-- Header do Simulador -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-surface-container-high/60">
+<div class="flex items-center gap-3">
+<div class="w-10 h-10 rounded-lg bg-secondary/10 border border-secondary/25 flex items-center justify-center text-secondary">
+<span class="material-symbols-outlined text-[22px]">timelapse</span>
+</div>
+<div>
+<span class="font-label-caps text-label-caps text-secondary uppercase font-bold tracking-widest">
+                Cálculo Determinístico de Descarga
+              </span>
+<h2 class="font-headline-md text-headline-md text-on-surface font-semibold tracking-tight">
+                Simulador de Autonomia Residencial
+              </h2>
+</div>
+</div>
+<span class="font-caption text-caption text-primary font-mono flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-primary"></span>
+            SOLAR ATIVO +174W
+          </span>
+</div>
+<!-- Seletor de Perfis de Carga Crítica -->
+<div class="space-y-2">
+<label class="font-label-caps text-label-caps text-outline uppercase tracking-wider block">
+            Selecione o Cenário de Consumo da Bancada
+          </label>
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-2" id="profile-container">
+<button class="profile-btn px-3 py-2.5 rounded-lg bg-primary/15 border border-primary text-primary text-left transition-all flex flex-col justify-between" data-power="45" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="font-body-sm text-body-sm font-bold">Cargas Básicas</span>
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+</div>
+<span class="font-caption text-[11px] text-on-surface-variant mt-1">Roteador + Servidor (~45W)</span>
+</button>
+<button class="profile-btn px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-surface-container-high hover:border-outline-variant text-on-surface text-left transition-all flex flex-col justify-between" data-power="180" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="font-body-sm text-body-sm font-semibold">Home Office</span>
+<span class="w-2 h-2 rounded-full bg-surface-container-highest"></span>
+</div>
+<span class="font-caption text-[11px] text-on-surface-variant mt-1">Monitores + PCs (~180W)</span>
+</button>
+<button class="profile-btn px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-surface-container-high hover:border-outline-variant text-on-surface text-left transition-all flex flex-col justify-between" data-power="320" type="button">
+<div class="flex items-center justify-between w-full">
+<span class="font-body-sm text-body-sm font-semibold">Carga Mista</span>
+<span class="w-2 h-2 rounded-full bg-surface-container-highest"></span>
+</div>
+<span class="font-caption text-[11px] text-on-surface-variant mt-1">Geladeira + Luzes (~320W)</span>
+</button>
+</div>
+</div>
+<!-- Painel de Resultados do Simulador -->
+<div class="p-4 rounded-lg bg-surface-container-lowest border border-surface-container-high/80 space-y-3">
+<div class="flex items-baseline justify-between">
+<span class="font-label-caps text-label-caps text-outline uppercase tracking-wider">
+              Autonomia Contínua Estimada
+            </span>
+<span class="font-caption text-caption text-outline font-mono">DoD: 30% a 90% (460,8 Wh úteis)</span>
+</div>
+<div class="flex items-baseline gap-2">
+<span class="font-telemetry-xl text-[38px] leading-none text-primary font-bold font-mono" id="runtime-display">15h 20min</span>
+<span class="font-body-sm text-body-sm text-on-surface-variant">de sustentação</span>
+</div>
+<div class="p-2.5 rounded bg-surface-container-low border border-surface-container-high/40 text-on-surface-variant font-mono text-caption flex flex-wrap gap-x-4 gap-y-1">
+<span>Potência: <strong class="text-on-surface" id="metric-power">45W</strong></span>
+<span>Eficiência AC: <strong class="text-on-surface">92.5%</strong></span>
+<span>Reserva Útil: <strong class="text-on-surface" id="metric-wh">460.8 Wh</strong></span>
+</div>
+</div>
+<!-- Slider de Simulação Manual Interativa -->
+<div class="p-3.5 rounded-lg bg-surface-container-lowest/50 border border-surface-container-high/60 space-y-2">
+<div class="flex items-center justify-between">
+<label class="font-body-sm text-body-sm font-medium text-on-surface" for="power-slider">
+              Simulação de Carga Customizada
+            </label>
+<span class="font-mono text-body-sm font-bold text-primary">
+<span id="slider-val">45</span> W
+            </span>
+</div>
+<input class="w-full accent-primary bg-surface-container-high h-1.5 rounded-lg appearance-none cursor-pointer" id="power-slider" max="800" min="15" step="5" type="range" value="45"/>
+<div class="flex justify-between font-caption text-[10px] text-outline font-mono">
+<span>15W (Modem IoT)</span>
+<span>400W (Média)</span>
+<span>800W (Pico Máx)</span>
+</div>
+</div>
+<!-- Callout de Inteligência Preditiva Solar -->
+<div class="p-3 rounded-lg bg-primary/10 border border-primary/25 flex items-start gap-2.5">
+<span class="material-symbols-outlined text-primary text-[20px] shrink-0 mt-0.5">wb_sunny</span>
+<p class="font-caption text-caption text-on-surface-variant leading-relaxed">
+<strong class="text-primary font-medium">Balanço Solar em Tempo Real:</strong> Com o teto fotovoltaico gerando <span class="font-mono text-on-surface font-bold">174W</span> agora, a carga de <span class="font-mono text-on-surface font-bold" id="solar-diff-load">45W</span> gera um superávit líquido de <span class="font-mono text-primary font-bold" id="solar-surplus">+129W</span>, mantendo a autonomia indefinida até o crepúsculo.
+          </p>
+</div>
+</div>
+<!-- Rodapé do Card Simulador -->
+<div class="pt-2 flex items-center justify-between border-t border-surface-container-high/40">
+<span class="font-caption text-caption text-outline font-mono">Modelo Peukert LiFePO4 k=1.03</span>
+<button class="text-secondary hover:text-white font-body-sm text-body-sm font-medium flex items-center gap-1 transition-colors" type="button">
+<span>Configurar Coeficientes</span>
+<span class="material-symbols-outlined text-[16px]">tune</span>
+</button>
+</div>
+</div>
+</div>
+</div>
+<!-- SCRIPT DE INTERAÇÃO DOS HARDWARES & SIMULADOR -->
+<script>
+  (function initHardwareDashboard() {
+    let currentCapacity = 768; // Wh
+    let currentDodRatio = 0.60; // 90% - 30% = 60% DoD útil
+    const inverterEfficiency = 0.925;
+    const currentSolarW = 174;
+
+    const inputCapacity = document.getElementById('input-capacity');
+    const powerSlider = document.getElementById('power-slider');
+    const sliderVal = document.getElementById('slider-val');
+    const runtimeDisplay = document.getElementById('runtime-display');
+    const metricPower = document.getElementById('metric-power');
+    const metricWh = document.getElementById('metric-wh');
+    const solarDiffLoad = document.getElementById('solar-diff-load');
+    const solarSurplus = document.getElementById('solar-surplus');
+    const presetButtons = document.querySelectorAll('.preset-pill');
+    const profileButtons = document.querySelectorAll('.profile-btn');
+    const saveParamsBtn = document.getElementById('save-params-btn');
+
+    function calculateRuntime(loadWatts) {
+      const usefulWh = currentCapacity * currentDodRatio;
+      const actualConsumption = loadWatts / inverterEfficiency;
+      const totalHours = usefulWh / actualConsumption;
+
+      const hours = Math.floor(totalHours);
+      const minutes = Math.round((totalHours - hours) * 60);
+
+      if (hours > 72) {
+        runtimeDisplay.innerText = "> 72 horas";
+      } else {
+        runtimeDisplay.innerText = `${hours}h ${minutes < 10 ? '0' : ''}${minutes}min`;
+      }
+
+      metricPower.innerText = `${loadWatts}W`;
+      metricWh.innerText = `${usefulWh.toFixed(1)} Wh`;
+      sliderVal.innerText = loadWatts;
+      solarDiffLoad.innerText = `${loadWatts}W`;
+
+      const surplus = currentSolarW - loadWatts;
+      if (surplus > 0) {
+        solarSurplus.innerText = `+${surplus}W`;
+        solarSurplus.className = "font-mono text-primary font-bold";
+      } else {
+        solarSurplus.innerText = `${surplus}W (Déficit)`;
+        solarSurplus.className = "font-mono text-secondary font-bold";
+      }
+    }
+
+    // Listener do Slider
+    if (powerSlider) {
+      powerSlider.addEventListener('input', (e) => {
+        const val = parseInt(e.target.value, 10);
+        calculateRuntime(val);
+
+        // Desmarca botões de perfil
+        profileButtons.forEach(b => {
+          b.className = "profile-btn px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-surface-container-high hover:border-outline-variant text-on-surface text-left transition-all flex flex-col justify-between";
+          const indicator = b.querySelector('span.rounded-full');
+          if (indicator) indicator.className = "w-2 h-2 rounded-full bg-surface-container-highest";
+        });
+      });
+    }
+
+    // Botões de Perfil de Carga
+    profileButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const pwr = parseInt(btn.dataset.power, 10);
+        powerSlider.value = pwr;
+        calculateRuntime(pwr);
+
+        profileButtons.forEach(b => {
+          b.className = "profile-btn px-3 py-2.5 rounded-lg bg-surface-container-lowest border border-surface-container-high hover:border-outline-variant text-on-surface text-left transition-all flex flex-col justify-between";
+          const dot = b.querySelector('span.rounded-full');
+          if (dot) dot.className = "w-2 h-2 rounded-full bg-surface-container-highest";
+        });
+
+        btn.className = "profile-btn px-3 py-2.5 rounded-lg bg-primary/15 border border-primary text-primary text-left transition-all flex flex-col justify-between";
+        const activeDot = btn.querySelector('span.rounded-full');
+        if (activeDot) activeDot.className = "w-2 h-2 rounded-full bg-primary";
+      });
+    });
+
+    // Seletor de Presets EcoFlow
+    presetButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        presetButtons.forEach(b => {
+          b.className = "preset-pill px-3 py-1.5 rounded bg-surface-container-low border border-surface-container-high hover:border-outline-variant text-on-surface-variant hover:text-on-surface font-mono text-body-sm font-medium transition-all";
+          b.innerText = b.innerText.replace(' • Ativo', '');
+        });
+
+        btn.className = "preset-pill px-3 py-1.5 rounded bg-primary/15 border border-primary text-primary font-mono text-body-sm font-medium transition-all shadow-sm";
+        btn.innerText = `${btn.innerText} • Ativo`;
+
+        const newWh = parseInt(btn.dataset.wh, 10);
+        currentCapacity = newWh;
+        if (inputCapacity) inputCapacity.value = newWh;
+        calculateRuntime(parseInt(powerSlider.value, 10));
+      });
+    });
+
+    // Salvar Parâmetros
+    if (saveParamsBtn) {
+      saveParamsBtn.addEventListener('click', () => {
+        const customWh = parseInt(inputCapacity.value, 10);
+        if (!isNaN(customWh) && customWh > 100) {
+          currentCapacity = customWh;
+          calculateRuntime(parseInt(powerSlider.value, 10));
+        }
+
+        saveParamsBtn.classList.add('bg-primary', 'text-on-primary');
+        saveParamsBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">done_all</span><span>Gravado no Barramento</span>';
+        setTimeout(() => {
+          saveParamsBtn.classList.remove('bg-primary', 'text-on-primary');
+          saveParamsBtn.innerHTML = '<span class="material-symbols-outlined text-[18px]">check_circle</span><span>Salvar Parâmetros da Bateria</span>';
+        }, 2200);
+      });
+    }
+
+    // Inicializa simulação com 45W
+    calculateRuntime(45);
+  })();
+</script></main><footer class="w-full border-t border-outline-variant/20 bg-surface-container-lowest/60 py-space-md"><div class="w-full max-w-[1600px] mx-auto px-gutter flex flex-col sm:flex-row items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm"><span class="font-label-caps text-label-caps text-on-surface-variant">SISTEMA ATS INTEGRADO • ECOFLOW POWER OCEAN</span></div><div class="font-caption text-caption text-outline">© 2024 WattFlow Inc. Telemetria e Controle Industrial de Energia.</div></div></footer></body></html>

@@ -83,6 +83,9 @@ describe("AggregationEngine (Motor de Downsampling & Exportação Multitemporal)
       expect(result.summary.netEnergyKwh).toBe(0);
       expect(result.summary.peakSolarWatts).toBe(0);
       expect(result.summary.gridAvoidancePercentage).toBe(0);
+      // Contrato de honestidade: sem leituras reais nao ha SOC fabricado (nunca 50).
+      expect(result.summary.averageBatteryPercentage).toBeNull();
+      expect(result.points.every((p) => p.batteryPercentage === null)).toBe(true);
     });
 
     it("alinha a janela 24h estritamente ao DIA ATUAL (00h00 às 23h59 BRT) a partir da meia-noite", () => {
@@ -286,6 +289,19 @@ describe("AggregationEngine (Motor de Downsampling & Exportação Multitemporal)
       // Como Hoje gerou 1200W no mesmo slot vs 1000W ontem, a divergência deve ser positiva
       expect(comparison.todayTotalKwh).toBeGreaterThan(comparison.yesterdayTotalKwh);
       expect(comparison.divergencePercentage).toBeGreaterThan(0);
+    });
+
+    it("sem leituras reais, SOC nao e fabricado (averageBatteryPercentage e batteryPercentage nulos)", () => {
+      const result = AggregationEngine.aggregate({
+        logs: [],
+        range: "today-vs-yesterday",
+        referenceDate: fixedRefDate,
+      });
+
+      expect(result.summary.averageBatteryPercentage).toBeNull();
+      const comparison = result.comparison!;
+      expect(comparison.yesterdayPoints.every((p) => p.batteryPercentage === null)).toBe(true);
+      expect(comparison.todayPoints.every((p) => p.batteryPercentage === null)).toBe(true);
     });
 
     it("divergência percentual reporta 100% se ontem não teve geração e hoje teve", () => {

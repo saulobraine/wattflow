@@ -24,6 +24,10 @@ import {
 } from "../../infrastructure/security/encryptionHelper";
 import { decryptAndMigrateConfigurationSecrets } from "../../infrastructure/security/secretMigrationHelper";
 import { EcoFlowMqttStreamService } from "../../infrastructure/services/EcoFlowMqttStreamService";
+import {
+  ecoFlowStatusTracker,
+  type EcoFlowHandshakeStatus,
+} from "../../infrastructure/services/EcoFlowStatusTracker";
 import { settingsPostBodySchema } from "../../infrastructure/security/apiSchemas";
 
 export interface SettingsResponseData {
@@ -126,6 +130,14 @@ export interface SettingsResponseData {
   annualEnergyInflationRate: number;
   targetPaybackYears: number;
   capexNotes: string | null;
+  // Fase "estático -> dinâmico"
+  hysteresisWindowMinutes: number;
+  dailyReportMetricGeneration: boolean;
+  dailyReportMetricSavings: boolean;
+  dailyReportMetricAtsCycles: boolean;
+  dailyReportMetricSoc: boolean;
+  criticalAlertChannel: string;
+  ecoFlowStatus: EcoFlowHandshakeStatus | null;
 }
 
 interface SettingsResponseBody {
@@ -301,6 +313,14 @@ export default async function handleSettings(
           annualEnergyInflationRate: existing.annualEnergyInflationRate ?? 6.5,
           targetPaybackYears: existing.targetPaybackYears ?? 3.0,
           capexNotes: existing.capexNotes ?? null,
+          hysteresisWindowMinutes: existing.hysteresisWindowMinutes ?? 12,
+          dailyReportMetricGeneration: existing.dailyReportMetricGeneration ?? true,
+          dailyReportMetricSavings: existing.dailyReportMetricSavings ?? true,
+          dailyReportMetricAtsCycles: existing.dailyReportMetricAtsCycles ?? true,
+          dailyReportMetricSoc: existing.dailyReportMetricSoc ?? true,
+          criticalAlertChannel:
+            existing.criticalAlertChannel || "#wattflow-alertas-criticos",
+          ecoFlowStatus: ecoFlowStatusTracker.getStatus(),
         },
       });
       return;
@@ -402,6 +422,12 @@ export default async function handleSettings(
       annualEnergyInflationRate,
       targetPaybackYears,
       capexNotes,
+      hysteresisWindowMinutes,
+      dailyReportMetricGeneration,
+      dailyReportMetricSavings,
+      dailyReportMetricAtsCycles,
+      dailyReportMetricSoc,
+      criticalAlertChannel,
     } = parsedBody.data;
 
     if (
@@ -741,6 +767,30 @@ export default async function handleSettings(
           : existingConfig?.targetPaybackYears ?? 3.0;
       const resolvedCapexNotes =
         typeof capexNotes === "string" ? capexNotes.trim() : existingConfig?.capexNotes ?? null;
+      const resolvedHysteresisWindow =
+        typeof hysteresisWindowMinutes === "number"
+          ? hysteresisWindowMinutes
+          : existingConfig?.hysteresisWindowMinutes ?? 12;
+      const resolvedReportMetricGeneration =
+        typeof dailyReportMetricGeneration === "boolean"
+          ? dailyReportMetricGeneration
+          : existingConfig?.dailyReportMetricGeneration ?? true;
+      const resolvedReportMetricSavings =
+        typeof dailyReportMetricSavings === "boolean"
+          ? dailyReportMetricSavings
+          : existingConfig?.dailyReportMetricSavings ?? true;
+      const resolvedReportMetricAtsCycles =
+        typeof dailyReportMetricAtsCycles === "boolean"
+          ? dailyReportMetricAtsCycles
+          : existingConfig?.dailyReportMetricAtsCycles ?? true;
+      const resolvedReportMetricSoc =
+        typeof dailyReportMetricSoc === "boolean"
+          ? dailyReportMetricSoc
+          : existingConfig?.dailyReportMetricSoc ?? true;
+      const resolvedCriticalAlertChannel =
+        typeof criticalAlertChannel === "string" && criticalAlertChannel.trim().length > 0
+          ? criticalAlertChannel.trim()
+          : existingConfig?.criticalAlertChannel || "#wattflow-alertas-criticos";
 
       await prisma.userConfiguration.upsert({
         where: { userId: extractedUserId },
@@ -818,6 +868,12 @@ export default async function handleSettings(
           annualEnergyInflationRate: resolvedInflationRate,
           targetPaybackYears: resolvedTargetPaybackYears,
           capexNotes: resolvedCapexNotes,
+          hysteresisWindowMinutes: resolvedHysteresisWindow,
+          dailyReportMetricGeneration: resolvedReportMetricGeneration,
+          dailyReportMetricSavings: resolvedReportMetricSavings,
+          dailyReportMetricAtsCycles: resolvedReportMetricAtsCycles,
+          dailyReportMetricSoc: resolvedReportMetricSoc,
+          criticalAlertChannel: resolvedCriticalAlertChannel,
         },
         create: {
           userId: extractedUserId,
@@ -894,6 +950,12 @@ export default async function handleSettings(
           annualEnergyInflationRate: resolvedInflationRate,
           targetPaybackYears: resolvedTargetPaybackYears,
           capexNotes: resolvedCapexNotes,
+          hysteresisWindowMinutes: resolvedHysteresisWindow,
+          dailyReportMetricGeneration: resolvedReportMetricGeneration,
+          dailyReportMetricSavings: resolvedReportMetricSavings,
+          dailyReportMetricAtsCycles: resolvedReportMetricAtsCycles,
+          dailyReportMetricSoc: resolvedReportMetricSoc,
+          criticalAlertChannel: resolvedCriticalAlertChannel,
         },
       });
 

@@ -17,6 +17,7 @@ import {
   SHORT_SESSION_MAX_AGE_SECONDS,
   SLIDING_REFRESH_THRESHOLD_MS,
 } from "../../../infrastructure/auth/sessionHelper";
+import { extendSessionExpiresAt } from "../../../infrastructure/auth/sessionRegistry";
 
 interface MeResponseBody {
   isAuthenticated: boolean;
@@ -82,9 +83,14 @@ export default async function handleMe(
       user.id,
       user.email,
       DEFAULT_SESSION_VALIDITY_DAYS,
-      sessionMeta.tokenVersion
+      sessionMeta.tokenVersion,
+      sessionMeta.jti ?? undefined
     );
     setSessionCookie(response, refreshedToken, PERSISTENT_SESSION_MAX_AGE_SECONDS);
+    const refreshedExpiresAt = new Date(
+      Date.now() + DEFAULT_SESSION_VALIDITY_DAYS * 24 * 60 * 60 * 1000
+    );
+    await extendSessionExpiresAt(prisma, sessionMeta.jti ?? null, refreshedExpiresAt);
   }
 
   response.status(200).json({

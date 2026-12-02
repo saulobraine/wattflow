@@ -2,9 +2,41 @@
 @tailwind components;
 @tailwind utilities;
 
+:root {
+  --bg-canvas: #0B0F12;
+  --bg-card: #11171C;
+  --bg-card-hover: #182026;
+  --bg-recessed: #070A0D;
+  --border-grid: #222F3E;
+  --accent-emerald: #10B981;
+  --accent-amber: #F59E0B;
+  --accent-cyan: #06B6D4;
+  --accent-rose: #F43F5E;
+  --text-primary: #DDE3EA;
+  --text-muted: #86948A;
+}
+
 body {
-  font-family: 'Google Sans', sans-serif;
-  @apply bg-slate-950 text-slate-100 antialiased min-h-screen selection:bg-emerald-500/30 selection:text-emerald-200;
+  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: #0B0F12;
+  color: #DDE3EA;
+  @apply antialiased min-h-screen selection:bg-[#10B981]/30 selection:text-emerald-200;
+}
+
+.font-mono {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Obsidian Precision Grid Background */
+.bg-grid-pattern {
+  background-size: 32px 32px;
+  background-image:
+    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+}
+
+.radial-glow {
+  background: radial-gradient(circle at 50% 35%, rgba(16, 185, 129, 0.08) 0%, rgba(11, 15, 18, 0) 70%);
 }
 
 /* ==========================================================================
@@ -379,7 +411,8 @@ body {
   }
 
   .app-shell {
-    --app-gutter: 0.75rem;
+    /* Spec §2.1/§2.4 (telas 02-07): gutter = 1rem em todos os breakpoints (mock `px-gutter`). */
+    --app-gutter: 1rem;
     --app-control-scroll-margin: 0.25rem;
   }
 

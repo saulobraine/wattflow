@@ -3,6 +3,7 @@ import { prisma } from "../../infrastructure/database/prismaClient";
 import { extractUserFromRequest } from "../../infrastructure/auth/sessionHelper";
 import { LiveTelemetryService } from "../../infrastructure/services/LiveTelemetryService";
 import { EcoFlowMqttStreamService } from "../../infrastructure/services/EcoFlowMqttStreamService";
+import { buildKioskTelemetryExtras } from "../../lib/kioskTelemetry";
 
 interface DashboardStatusResponse {
   success: boolean;
@@ -27,6 +28,15 @@ interface DashboardStatusResponse {
     chargeOnlyOffPeak?: boolean;
     cloudyPrechargeActive?: boolean;
     lastSmartChargeAdjustAt?: string | null;
+    // Fase 1: contrato de Kiosk (null quando não há fonte confiável)
+    mpptVoltageVolts?: number | null;
+    mpptCurrentAmps?: number | null;
+    solarTodayKwh?: number | null;
+    mpptEfficiencyPct?: number | null;
+    mpptPowerPerSquareMeter?: number | null;
+    dailyConsumptionKwh?: number | null;
+    autonomyHours?: number | null;
+    autonomyMinutes?: number | null;
     lastAction: string | null;
     lastSyncTime: string | null;
     logs: Array<{
@@ -182,6 +192,20 @@ export default async function handleDashboardStatus(
       }
     }
 
+    const kioskExtras = await buildKioskTelemetryExtras(
+      prisma,
+      extractedUserId,
+      isSnapshotRecent && memoryTelemetry
+        ? memoryTelemetry
+        : {
+            batteryPercentage: resolvedBattery,
+            solarInputWatts: resolvedSolarWatts ?? 0,
+            outputWatts: resolvedOutputWatts ?? 0,
+            mpptVoltageVolts: memoryTelemetry?.mpptVoltageVolts ?? null,
+            mpptCurrentAmps: memoryTelemetry?.mpptCurrentAmps ?? null,
+          }
+    );
+
     response.status(200).json({
       success: true,
       isAuthenticated: true,
@@ -204,6 +228,14 @@ export default async function handleDashboardStatus(
         chargeOnlyOffPeak: configuration.chargeOnlyOffPeak ?? true,
         cloudyPrechargeActive: configuration.cloudyPrechargeActive ?? true,
         lastSmartChargeAdjustAt: configuration.lastSmartChargeAdjustAt?.toISOString() ?? null,
+        mpptVoltageVolts: kioskExtras.mpptVoltageVolts,
+        mpptCurrentAmps: kioskExtras.mpptCurrentAmps,
+        solarTodayKwh: kioskExtras.solarTodayKwh,
+        mpptEfficiencyPct: kioskExtras.mpptEfficiencyPct,
+        mpptPowerPerSquareMeter: kioskExtras.mpptPowerPerSquareMeter,
+        dailyConsumptionKwh: kioskExtras.dailyConsumptionKwh,
+        autonomyHours: kioskExtras.autonomyHours,
+        autonomyMinutes: kioskExtras.autonomyMinutes,
         lastAction: resolvedAction,
         lastSyncTime: resolvedSyncTime,
         logs: configuration.syncExecutionLogs.map((log) => ({

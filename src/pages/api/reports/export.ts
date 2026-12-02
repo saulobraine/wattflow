@@ -7,6 +7,7 @@ import {
   type ReportPeriod,
   type ReportFormat,
 } from "../../../domain/services/AnalyticalReportService";
+import { loadTelemetryLogsForWindow } from "../../../infrastructure/services/TelemetryRetentionService";
 
 export default async function handleReportsExport(
   request: NextApiRequest,
@@ -88,27 +89,10 @@ export default async function handleReportsExport(
       queryEnd
     );
 
-    const logs = await prisma.syncExecutionLog.findMany({
-      where: {
-        userConfigurationId: configuration.id,
-        executedAt: {
-          gte: startDate,
-          lte: endDate,
-        },
-      },
-      select: {
-        executedAt: true,
-        solarInputWatts: true,
-        outputWatts: true,
-        batteryPercentage: true,
-        actionTriggered: true,
-        executionDetails: true,
-        batteryTempCelsius: true,
-        batterySoh: true,
-        batteryCycles: true,
-      },
-      orderBy: { executedAt: "asc" },
-      take: 50000,
+    const logs = await loadTelemetryLogsForWindow(prisma, {
+      userConfigurationId: configuration.id,
+      windowStart: startDate,
+      windowEnd: endDate,
     });
 
     const report = reportService.consolidateReport({

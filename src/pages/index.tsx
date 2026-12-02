@@ -312,15 +312,13 @@ export default function DashboardPage() {
     }
   };
 
-  const battery = liveTelemetry?.batteryPercentage ?? data?.lastBatteryPercentage ?? 0;
-  const solarWatts = liveTelemetry?.solarInputWatts ?? data?.lastSolarWatts ?? 0;
-  const outputWatts = liveTelemetry?.outputWatts ?? data?.lastOutputWatts ?? 0;
+  const battery = liveTelemetry?.batteryPercentage ?? data?.lastBatteryPercentage ?? null;
+  const solarWatts = liveTelemetry?.solarInputWatts ?? data?.lastSolarWatts ?? null;
+  const outputWatts = liveTelemetry?.outputWatts ?? data?.lastOutputWatts ?? null;
+  const netWatts = solarWatts !== null && outputWatts !== null ? solarWatts - outputWatts : null;
   const hasBatteryReading =
     liveTelemetry?.batteryPercentage !== undefined ||
     (data?.lastBatteryPercentage !== null && data?.lastBatteryPercentage !== undefined);
-  const hasSolarReading =
-    liveTelemetry?.solarInputWatts !== undefined ||
-    (data?.lastSolarWatts !== null && data?.lastSolarWatts !== undefined);
 
   const isSolarBatteryMode =
     liveTelemetry?.isAcOutputEnabled !== undefined
@@ -401,9 +399,11 @@ export default function DashboardPage() {
 
   return (
     <Layout>
-      <div className="space-y-4 md:space-y-8">
+      {/* -mt-* neutraliza o py do shell: no mock 02-07 o conteúdo encosta no header (main pt-16, sem py) e o ritmo vertical vem das seções. */}
+      <div className="flex flex-col w-full -mt-4 sm:-mt-6 md:pb-space-sm">
         {/* Banner de Alerta Crítico: Modo No-Break Preventivo Preditivo (Auto-Storm) */}
         <StormAlertBanner
+          className="mb-4"
           isStormAlertActive={autoStormInfo.isStormAlertActive}
           alertDescription={autoStormInfo.lastStormAlertDescription}
           triggeredAt={autoStormInfo.lastStormAlertTriggeredAt}
@@ -416,22 +416,22 @@ export default function DashboardPage() {
           <section
             role="alert"
             aria-label="Alerta de Modo Tempestade Ativo"
-            className="animate-card stagger-1 p-4 sm:p-5 rounded-2xl bg-amber-950/60 border-2 border-amber-500/80 shadow-2xl shadow-amber-950/50 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all"
+            className="animate-card stagger-1 mb-4 p-4 sm:p-5 rounded-[8px] bg-[#F59E0B]/10 border border-[#F59E0B]/60 flex flex-col md:flex-row md:items-center justify-between gap-4 transition-all"
           >
             <div className="flex items-start gap-3.5">
-              <div className="p-2.5 rounded-xl bg-amber-500/20 text-amber-400 shrink-0 mt-0.5 border border-amber-500/40">
-                <CloudLightning className="w-6 h-6 animate-pulse" aria-hidden="true" />
+              <div className="p-2.5 rounded-[4px] bg-[#F59E0B]/20 text-[#F59E0B] shrink-0 mt-0.5 border border-[#F59E0B]/40">
+                <CloudLightning className="w-5 h-5 animate-pulse" aria-hidden="true" />
               </div>
               <div>
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base sm:text-lg font-bold text-amber-200">
                     ⚠️ Modo Tempestade Ativo — Proteção contra Blackout
                   </h2>
-                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 font-mono">
+                  <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-[4px] bg-[#F59E0B]/20 text-[#F59E0B] border border-[#F59E0B]/40 font-mono">
                     ATS Retida na Rede
                   </span>
                 </div>
-                <p className="text-xs sm:text-sm text-amber-300/90 mt-1 leading-relaxed">
+                <p className="text-xs sm:text-sm text-amber-200/80 mt-1 leading-relaxed">
                   O inversor EcoFlow foi desarmado para a rede da concessionária para preservar 100% da carga da bateria para caso de interrupção no fornecimento.
                 </p>
               </div>
@@ -442,10 +442,10 @@ export default function DashboardPage() {
               onClick={handleToggleStormMode}
               disabled={isTogglingStormMode}
               aria-label="Desativar Modo Tempestade"
-              className="px-4 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs sm:text-sm transition-all duration-150 shadow-md shadow-amber-950/50 flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50 active:scale-95"
+              className="px-4 py-2.5 rounded-[4px] bg-[#F59E0B] hover:bg-amber-400 text-[#0B0F12] font-bold text-xs sm:text-sm transition-all duration-150 flex items-center justify-center gap-2 shrink-0 cursor-pointer disabled:opacity-50 active:scale-95"
             >
               {isTogglingStormMode ? (
-                <Loader2 className="w-4 h-4 animate-spin text-slate-950" aria-hidden="true" />
+                <Loader2 className="w-4 h-4 animate-spin text-[#0B0F12]" aria-hidden="true" />
               ) : (
                 <Power className="w-4 h-4" aria-hidden="true" />
               )}
@@ -454,56 +454,102 @@ export default function DashboardPage() {
           </section>
         )}
 
-        {/* Banner de Boas-vindas e Status do Sistema */}
+        {/* TOP OPERATIONAL BAR & COMMAND STRIP */}
         <section
           aria-label="Status Geral do Sistema"
-          className="animate-card stagger-1 interactive-card flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/90 border border-slate-800 p-4 sm:p-6 rounded-2xl shadow-xl"
+          className="animate-card stagger-1 w-full flex flex-col xl:flex-row xl:items-center justify-between gap-space-md py-space-lg mb-space-md border-b border-outline-variant/30"
         >
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-100 flex items-center gap-2">
-              <Zap className="w-6 h-6 text-emerald-400 animate-float" aria-hidden="true" />
-              Painel de Energia EcoFlow &amp; ATS
-            </h1>
-            <p className="text-slate-400 text-sm mt-1">
-              Gerenciamento automatizado do inversor EcoFlow integrado à Chave de Transferência Automática.
-            </p>
-
-            {/* Badge Dinâmico de Tarifa em Tempo Real (Tarifa Branca ANEEL) */}
-            <div className="mt-2.5">
-              <TariffStatusBadge />
+          <div className="flex flex-col gap-1.5">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="w-7 h-7 rounded-[2px] bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shrink-0">
+                <Zap className="w-4 h-4" aria-hidden="true" />
+              </div>
+              <h1 className="font-headline-lg text-headline-lg font-bold tracking-tight text-on-surface">
+                Painel de Energia EcoFlow &amp; ATS
+              </h1>
+              <div className="flex items-center gap-1.5 px-2.5 py-0.5 rounded-[2px] bg-surface-container-high border border-outline-variant/40">
+                <span className={`w-1.5 h-1.5 rounded-full ${isLive ? "bg-primary animate-pulse" : "bg-secondary"}`} />
+                <span className="font-label-caps text-label-caps text-on-surface-variant">
+                  {isLive ? "CICLO TELEMETRIA: SSE" : "CICLO TELEMETRIA: 8s"}
+                </span>
+              </div>
             </div>
+            <p className="font-body-sm text-body-sm text-outline">
+              Monitoramento e controle bidirecional em tempo real &bull; Micro-rede de alta fidelidade
+            </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
-            {/* Botão de 1 Clique: Modo Tempestade */}
-            <button
-              type="button"
-              onClick={handleToggleStormMode}
-              disabled={isTogglingStormMode}
-              aria-label={isStormModeActive ? "Desativar Modo Tempestade" : "Ativar Modo Tempestade"}
-              className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl font-semibold text-xs sm:text-sm transition-all duration-150 border cursor-pointer disabled:cursor-not-allowed active:scale-95 ${
-                isStormModeActive
-                  ? "bg-amber-500 text-slate-950 border-amber-400 hover:bg-amber-400 shadow-md shadow-amber-950/40"
-                  : "bg-slate-800/80 hover:bg-slate-700 text-amber-400 border-amber-500/30 hover:border-amber-500/60"
+          {/* Telemetry Badges & Action Triggers */}
+          <div className="flex flex-wrap items-center gap-space-sm sm:gap-space-md">
+            <TariffStatusBadge />
+
+            {/* Fonte Atual Node */}
+            <div
+              className={`flex items-center gap-2 px-3 py-1.5 rounded-[2px] border ${
+                isSolarBatteryMode
+                  ? "bg-primary/10 border-primary/30 text-primary"
+                  : isGridMode
+                  ? "bg-tertiary-container/10 border-tertiary/30 text-tertiary"
+                  : "bg-surface-container-low border-outline-variant/30 text-on-surface-variant"
               }`}
             >
-              {isTogglingStormMode ? (
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <CloudLightning className="w-4 h-4" aria-hidden="true" />
-              )}
-              <span>{isStormModeActive ? "Tempestade Ativa" : "Modo Tempestade"}</span>
-            </button>
+              <span className="relative flex h-2 w-2">
+                <span
+                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                    isSolarBatteryMode ? "bg-primary" : isGridMode ? "bg-tertiary" : "bg-outline"
+                  }`}
+                />
+                <span
+                  className={`relative inline-flex rounded-full h-2 w-2 ${
+                    isSolarBatteryMode ? "bg-primary" : isGridMode ? "bg-tertiary" : "bg-outline"
+                  }`}
+                />
+              </span>
+              <span className="font-label-caps text-label-caps font-bold tracking-wide">
+                {isSolarBatteryMode
+                  ? "FONTE: SOLAR / BATERIA"
+                  : isGridMode
+                  ? "FONTE: REDE (ATS BYPASS)"
+                  : "FONTE: STANDBY"}
+              </span>
+            </div>
 
-            <button
-              onClick={triggerManualSync}
-              disabled={isSyncing || !data?.isConfigured}
-              aria-label="Sincronizar telemetria e estado agora"
-              className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:scale-95 disabled:opacity-50 text-white font-semibold text-xs sm:text-sm transition-all duration-150 shadow-lg shadow-emerald-950 cursor-pointer disabled:cursor-not-allowed"
-            >
-              <RefreshCw className={`w-4 h-4 ${isSyncing ? "animate-spin" : "transition-transform group-hover:rotate-45"}`} aria-hidden="true" />
-              {isSyncing ? "Sincronizando..." : "Sincronizar Agora"}
-            </button>
+            {/* Control Triggers */}
+            <div className="flex items-center gap-2 ml-auto xl:ml-0">
+              <button
+                type="button"
+                onClick={handleToggleStormMode}
+                disabled={isTogglingStormMode}
+                aria-label={isStormModeActive ? "Desativar Modo Tempestade" : "Ativar Modo Tempestade"}
+                className={`group flex items-center gap-2 px-3.5 py-1.5 rounded-[2px] transition-all border cursor-pointer disabled:cursor-not-allowed active:scale-[0.98] ${
+                  isStormModeActive
+                    ? "bg-secondary text-on-secondary border-secondary"
+                    : "bg-secondary/10 hover:bg-secondary/20 border-secondary/40 text-secondary"
+                }`}
+              >
+                {isTogglingStormMode ? (
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <CloudLightning className="w-4 h-4 group-hover:rotate-12 transition-transform" aria-hidden="true" />
+                )}
+                <span className="font-label-caps text-label-caps font-semibold uppercase tracking-wider">
+                  {isStormModeActive ? "Tempestade Ativa" : "Modo Tempestade"}
+                </span>
+              </button>
+
+              <button
+                onClick={triggerManualSync}
+                disabled={isSyncing || !data?.isConfigured}
+                aria-label="Sincronizar telemetria e estado agora"
+                className="flex items-center gap-2 px-4 py-1.5 rounded-[2px] bg-primary text-on-primary font-body-sm text-body-sm font-semibold hover:bg-primary-fixed transition-all shadow-sm shadow-primary/25 active:scale-[0.98] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <RefreshCw
+                  className={`w-4 h-4 ${isSyncing ? "animate-spin" : ""}`}
+                  aria-hidden="true"
+                />
+                <span>{isSyncing ? "Sincronizando..." : "Sincronizar"}</span>
+              </button>
+            </div>
           </div>
         </section>
 
@@ -512,14 +558,14 @@ export default function DashboardPage() {
           <div
             role="alert"
             aria-live="polite"
-            className={`animate-alert p-4 rounded-xl border flex items-center gap-3 text-sm transition-all duration-200 shadow-md ${
+            className={`animate-alert mb-4 p-4 rounded-[8px] border flex items-center gap-3 text-sm transition-all duration-200 ${
               syncFeedback.type === "success"
-                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300 shadow-emerald-950/30"
-                : "bg-rose-500/10 border-rose-500/40 text-rose-300 shadow-rose-950/30"
+                ? "bg-[#10B981]/10 border-[#10B981]/40 text-emerald-300"
+                : "bg-rose-500/10 border-rose-500/40 text-rose-300"
             }`}
           >
             {syncFeedback.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" aria-hidden="true" />
+              <CheckCircle2 className="w-5 h-5 shrink-0 text-[#10B981]" aria-hidden="true" />
             ) : (
               <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" aria-hidden="true" />
             )}
@@ -531,9 +577,9 @@ export default function DashboardPage() {
         {data && !data.isConfigured && (
           <div
             role="status"
-            className="animate-alert p-4 rounded-xl bg-amber-500/10 border border-amber-500/40 text-amber-300 flex items-start gap-3 shadow-md shadow-amber-950/20"
+            className="animate-alert mb-4 p-4 rounded-[8px] bg-[#F59E0B]/10 border border-[#F59E0B]/40 text-amber-300 flex items-start gap-3"
           >
-            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 text-amber-400" aria-hidden="true" />
+            <AlertCircle className="w-5 h-5 mt-0.5 shrink-0 text-[#F59E0B]" aria-hidden="true" />
             <div className="text-sm">
               <span className="font-bold block">Configuração da EcoFlow Pendente</span>
               Preencha sua Access Key, Secret Key e Número de Série da estação nas{" "}
@@ -545,295 +591,445 @@ export default function DashboardPage() {
           </div>
         )}
 
-        {/* Grade de Indicadores Principais (8 métricas em 4 colunas perfeitamente distribuídas) */}
-        <section aria-label="Indicadores Operacionais" className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 sm:gap-4 lg:gap-5">
-          {/* Card 1: Bateria (SOC %) */}
-          <div className="animate-card stagger-2 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <BatteryCharging className="w-4 h-4" aria-hidden="true" />
+        {/* BENTO GRID 4x2 INDUSTRIAL COCKPIT (8 TELEMETRY BLOCKS) */}
+        <section aria-label="Indicadores Operacionais" className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md mb-space-lg">
+          {/* CARD 1: SOC BATERIA */}
+          <div className="animate-card stagger-2 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <BatteryCharging className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  SOC Bateria
+                </span>
               </div>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                Bateria
+              <span className="font-label-caps text-[10px] px-2 py-0.5 rounded-[2px] bg-surface-container text-on-surface-variant border border-outline-variant/30">
+                EcoFlow Delta Pro
               </span>
             </div>
 
-            <div className="text-xl sm:text-2xl font-bold font-mono text-slate-100 truncate my-1">
-              {hasBatteryReading ? `${battery}%` : "--"}
+            <div className="flex items-baseline justify-between mb-space-sm">
+              <span className="font-telemetry-xl text-[44px] leading-tight font-bold text-on-surface tracking-tight">
+                {hasBatteryReading ? battery : "—"}
+                <span className="text-primary text-[28px] font-normal ml-0.5">%</span>
+              </span>
+              <div className="flex items-center gap-1.5 px-2 py-1 rounded-[2px] bg-primary/10 border border-primary/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                <span className="font-telemetry-md text-primary font-semibold">
+                  {netWatts !== null ? (netWatts >= 0 ? `+${netWatts} W` : `${netWatts} W`) : "—"}
+                </span>
+              </div>
             </div>
 
-            <div className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 w-fit max-w-full truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
-              <span className="truncate">SOC Bateria</span>
+            {/* Segmented Hardware Bar */}
+            <div className="w-full mb-space-md">
+              <div className="w-full h-2 rounded-[2px] bg-surface-container-lowest overflow-hidden flex gap-0.5 p-0.5">
+                <div
+                  className="h-full bg-primary rounded-sm transition-all duration-500 shadow-[0_0_8px_rgba(78,222,163,0.5)]"
+                  style={{ width: `${Math.min(100, Math.max(0, battery ?? 0))}%` }}
+                />
+                <div className="h-full bg-surface-container-highest rounded-sm flex-1" />
+              </div>
+            </div>
+
+            <div className="pt-space-sm border-t border-outline-variant/20 flex flex-col gap-1">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Capacidade:</span>
+                <span className="font-telemetry-md text-on-surface">
+                  {battery !== null
+                    ? `${Math.round((batteryCapacityWh * battery) / 100).toLocaleString("pt-BR")} Wh / ${batteryCapacityWh.toLocaleString("pt-BR")} Wh`
+                    : `— / ${batteryCapacityWh.toLocaleString("pt-BR")} Wh`}
+                </span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>
+                  Temp do Módulo: {bmsAnalytics?.temperatureCelsius !== null && bmsAnalytics?.temperatureCelsius !== undefined ? `${bmsAnalytics.temperatureCelsius.toFixed(1)}°C` : "—"}
+                </span>
+                <span>
+                  Ciclos LFP: {bmsAnalytics?.bmsCycles ?? "—"}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Card 2: Geração Solar (PV Input) */}
-          <div className="animate-card stagger-2 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <Sun className="w-4 h-4" aria-hidden="true" />
+          {/* CARD 2: SOLAR PV */}
+          <div className="animate-card stagger-2 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-secondary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <Sun className="w-[18px] h-[18px] text-secondary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  Geração Solar PV
+                </span>
               </div>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                Solar PV
+              <div
+                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] border ${
+                  solarWatts !== null && solarWatts > 0
+                    ? "bg-secondary/10 border-secondary/30 text-secondary"
+                    : "bg-surface-container border-outline-variant/30 text-on-surface-variant"
+                }`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full ${solarWatts !== null && solarWatts > 0 ? "bg-secondary animate-ping" : "bg-outline"}`} />
+                <span className="font-label-caps text-[10px] font-bold uppercase">
+                  {solarWatts !== null && solarWatts > 0 ? "Geração Ativa" : "Standby"}
+                </span>
+              </div>
+            </div>
+
+            <div className="flex items-baseline justify-between mb-space-sm">
+              <span className="font-telemetry-xl text-[44px] leading-tight font-bold text-secondary tracking-tight">
+                {solarWatts !== null ? solarWatts : "—"}
+                <span className="text-on-surface-variant text-[24px] font-normal ml-1">W</span>
               </span>
+              <svg className="w-20 h-8 text-secondary overflow-visible" fill="none" viewBox="0 0 100 40" aria-hidden="true">
+                <path d="M0 35 Q 20 30, 35 22 T 65 14 T 100 8" stroke="currentColor" strokeLinecap="round" strokeWidth="2.2" />
+                <path d="M0 35 Q 20 30, 35 22 T 65 14 T 100 8 L 100 40 L 0 40 Z" fill="currentColor" fillOpacity="0.12" />
+              </svg>
             </div>
 
-            <div className="text-xl sm:text-2xl font-bold font-mono text-amber-400 truncate my-1">
-              {hasSolarReading ? `${solarWatts} W` : "-- W"}
-            </div>
-
-            <div className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-md border w-fit max-w-full truncate ${
-              solarWatts > 0
-                ? "text-amber-400 bg-amber-500/10 border-amber-500/20"
-                : "text-slate-400 bg-slate-800/80 border-slate-700/60"
-            }`}>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                solarWatts > 0 ? "bg-amber-400 animate-pulse" : "bg-slate-500"
-              }`} aria-hidden="true" />
-              <span className="truncate">{solarWatts > 0 ? "Geração Ativa" : "Standby"}</span>
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Consumo AC Atual:</span>
+                <span className="font-telemetry-md text-on-surface">{outputWatts !== null ? `${outputWatts} W` : "—"}</span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Irradiância Prevista:</span>
+                <span className="font-telemetry-md text-secondary">
+                  {solarForecast?.radiationMj !== null && solarForecast?.radiationMj !== undefined
+                    ? `${solarForecast.radiationMj.toFixed(1)} MJ/m²`
+                    : "— MJ/m²"}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Card 3: Autonomia Preditiva */}
-          <div className="animate-card stagger-2 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-sky-500/10 border border-sky-500/20 text-sky-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <Timer className="w-4 h-4" aria-hidden="true" />
+          {/* CARD 3: ESTIMATIVA DE AUTONOMIA */}
+          <div className="animate-card stagger-2 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <Timer className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  Estimativa Autonomia
+                </span>
               </div>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                Autonomia
+              <span
+                className={`font-label-caps text-[10px] px-2 py-0.5 rounded-[2px] font-semibold border ${
+                  autonomyData?.isRecharging
+                    ? "bg-surface-container text-primary border-primary/20"
+                    : "bg-surface-container text-tertiary border-tertiary/30"
+                }`}
+              >
+                {autonomyData?.isRecharging ? "Fluxo Líquido +" : "Autonomia Preditiva"}
               </span>
             </div>
 
-            <div className="truncate my-1">
+            <div className="flex flex-col mb-space-sm">
               {isStatsLoading && !autonomyData ? (
-                <div className="space-y-1 my-0.5" aria-busy="true">
-                  <div className="h-6 w-20 bg-slate-800 rounded animate-pulse" />
-                  <div className="h-3 w-28 bg-slate-800/60 rounded animate-pulse" />
+                <div className="space-y-1.5 my-1" aria-busy="true">
+                  <div className="h-8 w-28 bg-surface-container rounded-[2px] animate-pulse" />
+                  <div className="h-3 w-36 bg-surface-container/70 rounded-[2px] animate-pulse" />
                 </div>
               ) : autonomyData?.isRecharging ? (
-                <span className="text-sm sm:text-base font-bold text-emerald-400 leading-tight block truncate">
-                  Carregando
-                </span>
+                <>
+                  <span className="font-telemetry-xl text-[36px] leading-tight font-bold text-primary tracking-tight">
+                    Carregando
+                  </span>
+                  <span className="font-caption text-caption text-on-surface-variant mt-1">
+                    {netWatts !== null ? `Geração supera consumo (${netWatts >= 0 ? `+${netWatts}W` : `${netWatts}W`} líq.)` : "Geração supera consumo (—)"}
+                  </span>
+                </>
               ) : autonomyData?.formattedRuntime ? (
-                <span className="text-lg sm:text-2xl font-bold font-mono text-sky-300 truncate block">
-                  ~{autonomyData.formattedRuntime}
-                </span>
+                <>
+                  <span className="font-telemetry-xl text-[36px] leading-tight font-bold text-tertiary tracking-tight">
+                    ~{autonomyData.formattedRuntime}
+                  </span>
+                  <span className="font-caption text-caption text-on-surface-variant mt-1">
+                    Autonomia estimada na carga atual
+                  </span>
+                </>
               ) : (
-                <span className="text-lg sm:text-2xl font-bold font-mono text-slate-500 truncate block">
-                  --
-                </span>
+                <>
+                  <span className="font-telemetry-xl text-[36px] leading-tight font-bold text-outline tracking-tight">
+                    —
+                  </span>
+                  <span className="font-caption text-caption text-outline mt-1">Aguardando telemetria</span>
+                </>
               )}
             </div>
 
-            <div className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-md border w-fit max-w-full truncate ${
-              autonomyData?.isRecharging
-                ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-                : (autonomyData?.netDrainWatts ?? 0) > 0
-                ? "text-sky-400 bg-sky-500/10 border-sky-500/20"
-                : "text-slate-400 bg-slate-800/80 border-slate-700/60"
-            }`}>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                autonomyData?.isRecharging
-                  ? "bg-emerald-400 animate-pulse"
-                  : (autonomyData?.netDrainWatts ?? 0) > 0
-                  ? "bg-sky-400"
-                  : "bg-slate-500"
-              }`} aria-hidden="true" />
-              <span className="truncate">
-                {autonomyData?.isRecharging
-                  ? "Geração supera consumo — Bateria carregando"
-                  : autonomyData?.formattedRuntime
-                  ? `~${autonomyData.formattedRuntime} restantes`
-                  : "Autonomia Preditiva"}
-              </span>
-            </div>
-          </div>
-
-          {/* Card 4: Economia Financeira */}
-          <div className="animate-card stagger-2 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <DollarSign className="w-4 h-4" aria-hidden="true" />
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Status Operacional:</span>
+                <span className="font-telemetry-md text-primary font-bold">
+                  {autonomyData?.isRecharging ? "Recarga Ativa" : autonomyData?.formattedRuntime ? "Descarga" : "Standby"}
+                </span>
               </div>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                Economia
-              </span>
-            </div>
-
-            <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-400 truncate my-1">
-              {isStatsLoading && !savingsData ? (
-                <div className="space-y-1 my-0.5" aria-busy="true">
-                  <div className="h-6 w-24 bg-slate-800 rounded animate-pulse" />
-                  <div className="h-3 w-32 bg-slate-800/60 rounded animate-pulse" />
-                </div>
-              ) : savingsData ? (
-                formatCurrency(savingsData.todaySavings, savingsData.currencySymbol)
-              ) : (
-                "--"
-              )}
-            </div>
-
-            <div className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 w-fit max-w-full truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {savingsData
-                  ? `Hoje: ${savingsData.todayKwh.toFixed(1)} kWh | Mês: ${formatCurrency(savingsData.monthSavings, savingsData.currencySymbol)}`
-                  : "Economia Real"}
-              </span>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Carga Crítica Consumindo:</span>
+                <span className="font-telemetry-md text-on-surface">{outputWatts !== null ? `${outputWatts} W` : "—"}</span>
+              </div>
             </div>
           </div>
 
-          {/* Card 5: Fonte Ativa (ATS) & Vida Útil */}
-          <div className="animate-card stagger-3 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center justify-between">
+          {/* CARD 4: ECONOMIA FINANCEIRA */}
+          <div className="animate-card stagger-2 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
               <div className="flex items-center gap-2">
-                <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                  <ArrowLeftRight className="w-4 h-4" aria-hidden="true" />
+                <DollarSign className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  Economia Financeira
+                </span>
+              </div>
+              <span className="font-label-caps text-[10px] px-2 py-0.5 rounded-[2px] bg-surface-container text-on-surface-variant border border-outline-variant/30">
+                Autoconsumo
+              </span>
+            </div>
+
+            <div className="flex items-baseline justify-between mb-space-sm">
+              {isStatsLoading && !savingsData ? (
+                <div className="space-y-1.5 my-1" aria-busy="true">
+                  <div className="h-9 w-28 bg-surface-container rounded-[2px] animate-pulse" />
                 </div>
-                <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
+              ) : (
+                <span className="font-telemetry-xl text-[44px] leading-tight font-bold text-on-surface tracking-tight">
+                  {savingsData ? formatCurrency(savingsData.todaySavings, savingsData.currencySymbol) : "—"}
+                </span>
+              )}
+              <span className="font-caption text-caption text-primary flex items-center gap-0.5 bg-primary/10 px-1.5 py-0.5 rounded-[2px] border border-primary/20">
+                <ArrowUpRight className="w-3 h-3" aria-hidden="true" />
+                Hoje
+              </span>
+            </div>
+
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Hoje (Autoconsumo):</span>
+                <span className="font-telemetry-md text-primary font-semibold">
+                  {savingsData ? `${savingsData.todayKwh.toFixed(2)} kWh` : "— kWh"}
+                </span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Acumulado Mês:</span>
+                <span className="font-telemetry-md text-on-surface">
+                  {savingsData ? formatCurrency(savingsData.monthSavings, savingsData.currencySymbol) : "—"}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* CARD 5: FONTE ATS (CHAVE DE TRANSFERÊNCIA) */}
+          <div className="animate-card stagger-3 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-tertiary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <ArrowLeftRight className="w-[18px] h-[18px] text-tertiary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
                   Fonte ATS
                 </span>
               </div>
-              {atsHealth && (
-                <span className="text-[10px] font-mono font-bold text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20" title={`Saúde mecânica ATS: ${atsHealth.healthPercentage.toFixed(1)}%`}>
-                  {atsHealth.healthPercentage.toFixed(0)}%
+              <div
+                className={`flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-surface-container border ${
+                  isSolarBatteryMode
+                    ? "text-primary border-primary/30"
+                    : isGridMode
+                    ? "text-tertiary border-tertiary/30"
+                    : "text-on-surface-variant border-outline-variant/30"
+                }`}
+              >
+                <span
+                  className={`w-1.5 h-1.5 rounded-full ${
+                    isSolarBatteryMode ? "bg-primary" : isGridMode ? "bg-tertiary" : "bg-outline"
+                  }`}
+                />
+                <span className="font-label-caps text-[10px] font-bold uppercase">
+                  {isSolarBatteryMode ? "INVERSOR" : isGridMode ? "FECHADO" : "STANDBY"}
                 </span>
-              )}
+              </div>
             </div>
 
-            <div className={`text-xl sm:text-2xl font-bold font-mono truncate my-1 ${
-              isSolarBatteryMode
-                ? "text-emerald-400"
-                : isGridMode
-                ? "text-rose-400"
-                : "text-slate-200"
-            }`}>
-              {isSolarBatteryMode ? "SOLAR" : isGridMode ? "REDE" : "--"}
-            </div>
-
-            <div className="flex items-center justify-between gap-1 w-full">
-              <div className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-md border truncate ${
-                isSolarBatteryMode
-                  ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/20"
-                  : isGridMode
-                  ? "text-rose-400 bg-rose-500/10 border-rose-500/20"
-                  : "text-slate-400 bg-slate-800/80 border-slate-700/60"
-              }`}>
-                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                  isSolarBatteryMode ? "bg-emerald-400" : isGridMode ? "bg-rose-400" : "bg-slate-500"
-                }`} aria-hidden="true" />
-                <span className="truncate">{isSolarBatteryMode ? "Inversor ATS" : isGridMode ? "Rede ATS" : "Standby"}</span>
+            <div className="flex items-center justify-between mb-space-sm">
+              <div className="flex items-baseline gap-2">
+                <span
+                  className={`font-telemetry-xl text-[38px] leading-tight font-bold tracking-tight ${
+                    isSolarBatteryMode ? "text-primary" : isGridMode ? "text-tertiary" : "text-on-surface-variant"
+                  }`}
+                >
+                  {isSolarBatteryMode ? "SOLAR" : isGridMode ? "REDE" : "—"}
+                </span>
+                <span className="font-caption text-caption text-outline uppercase tracking-wider">
+                  {isSolarBatteryMode ? "(Ilha)" : isGridMode ? "(Bypass)" : ""}
+                </span>
               </div>
               {atsHealth && (
-                <span className="text-[10px] text-slate-400 font-mono hidden sm:inline" title="Estimativa de vida útil restante da ATS">
-                  ~{atsHealth.estimatedYearsRemaining}a vida
-                </span>
+                <div className="flex flex-col items-end gap-1">
+                  <span
+                    className="font-label-caps text-[10px] px-1.5 py-0.5 rounded-[2px] bg-surface-container text-on-surface-variant border border-outline-variant/30"
+                    title={`Saúde mecânica ATS: ${atsHealth.healthPercentage.toFixed(1)}%`}
+                  >
+                    {atsHealth.healthPercentage.toFixed(0)}% SOH
+                  </span>
+                  <span className="font-caption text-[10px] text-outline">
+                    ~{atsHealth.estimatedYearsRemaining}a vida útil relés
+                  </span>
+                </div>
               )}
+            </div>
+
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Modo de Operação:</span>
+                <span className="font-telemetry-md text-on-surface font-semibold">
+                  {isSolarBatteryMode ? "Inversor ATS" : isGridMode ? "Rede ATS" : "Standby"}
+                </span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Ciclos Relés:</span>
+                <span className="font-telemetry-md text-tertiary">
+                  {atsHealth ? `${atsHealth.currentCycles} / ${atsHealth.lifespanCycles}` : "—"}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Card 6: Automação */}
-          <div className="animate-card stagger-3 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <Sliders className="w-4 h-4" aria-hidden="true" />
+          {/* CARD 6: STATUS DA AUTOMAÇÃO */}
+          <div className="animate-card stagger-3 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <Sliders className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  Status da Automação
+                </span>
               </div>
-              <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                Automação
+              <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-[2px] bg-primary/10 border border-primary/20">
+                <span className={`w-1.5 h-1.5 rounded-full ${data?.isAutomationActive ? "bg-primary animate-ping" : "bg-secondary"}`} />
+                <span className="font-label-caps text-[10px] text-primary font-bold">LOOP 24/7</span>
+              </div>
+            </div>
+
+            <div className="flex items-baseline justify-between mb-space-sm">
+              <span
+                className={`font-telemetry-xl text-[38px] leading-tight font-bold tracking-tight ${
+                  data?.isAutomationActive ? "text-primary" : "text-secondary"
+                }`}
+              >
+                {data?.isAutomationActive ? "ATIVA" : "PAUSA"}
+              </span>
+              <span className="font-telemetry-md text-on-surface-variant flex items-center gap-1">
+                <RefreshCw className="w-3.5 h-3.5 text-primary" aria-hidden="true" />
+                {isLive ? "SSE" : "8s"}
               </span>
             </div>
 
-            <div className={`text-xl sm:text-2xl font-bold font-mono truncate my-1 ${
-              data?.isAutomationActive ? "text-indigo-300" : "text-amber-400"
-            }`}>
-              {data?.isAutomationActive ? "ATIVA" : "PAUSA"}
-            </div>
-
-            <div className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-indigo-400 bg-indigo-500/10 px-2 py-0.5 rounded-md border border-indigo-500/20 w-fit max-w-full truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-indigo-400 shrink-0" aria-hidden="true" />
-              <span className="truncate">Loop 24/7</span>
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Algoritmo Operante:</span>
+                <span className="font-telemetry-md text-on-surface">Otimização Econômica</span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Estado:</span>
+                <span className="font-telemetry-md text-primary">
+                  {data?.isAutomationActive ? "Orquestração Contínua" : "Aguardando Ativação"}
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Card 7: Limiar Corte */}
-          <div className="animate-card stagger-4 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-rose-500/10 border border-rose-500/20 text-rose-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <Power className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                  Corte ATS
+          {/* CARD 7: CORTE ATS (PROTEÇÃO DE DESCARGA) */}
+          <div className="animate-card stagger-4 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-error/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <Power className="w-[18px] h-[18px] text-error" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  Corte ATS (Retorno)
                 </span>
-                {(liveTelemetry?.deviceMinDsgSoc !== null && liveTelemetry?.deviceMinDsgSoc !== undefined) ||
-                (data?.deviceMinDsgSoc !== null && data?.deviceMinDsgSoc !== undefined) ? (
-                  <span className="text-[9px] font-mono text-sky-400 truncate font-semibold" title="Piso de descarga detectado do aplicativo oficial EcoFlow">
-                    Piso: {liveTelemetry?.deviceMinDsgSoc ?? data?.deviceMinDsgSoc}% (App EcoFlow)
-                  </span>
-                ) : null}
               </div>
+              <span
+                className={`font-label-caps text-[10px] px-2 py-0.5 rounded-[2px] border font-semibold ${
+                  solarForecast?.isAdaptiveActive
+                    ? "bg-secondary/10 text-secondary border-secondary/30"
+                    : "bg-error-container/20 text-error border-error/30"
+                }`}
+              >
+                {solarForecast?.isAdaptiveActive ? "Corte Adaptado" : "Segurança"}
+              </span>
             </div>
 
-            <div className="text-xl sm:text-2xl font-bold font-mono text-rose-400 truncate my-1">
-              &le; {solarForecast?.isAdaptiveActive
-                ? solarForecast.effectiveTurnOffThreshold
-                : (liveTelemetry?.deviceMinDsgSoc || data?.deviceMinDsgSoc)
-                ? Math.max(data?.turnOffThreshold ?? 30, (liveTelemetry?.deviceMinDsgSoc ?? data?.deviceMinDsgSoc)!)
-                : (data?.turnOffThreshold ?? 30)}%
-            </div>
-
-            <div className={`inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-md border w-fit max-w-full truncate ${
-              solarForecast?.isAdaptiveActive
-                ? "text-amber-300 bg-amber-500/10 border-amber-500/30"
-                : "text-rose-400 bg-rose-500/10 border-rose-500/20"
-            }`}>
-              <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${
-                solarForecast?.isAdaptiveActive ? "bg-amber-400 animate-pulse" : "bg-rose-400"
-              }`} aria-hidden="true" />
-              <span className="truncate">
+            <div className="flex items-baseline justify-between mb-space-sm">
+              <span className="font-telemetry-xl text-[44px] leading-tight font-bold text-error tracking-tight">
+                &le;{" "}
                 {solarForecast?.isAdaptiveActive
-                  ? "Corte Adaptado"
-                  : (liveTelemetry?.deviceMinDsgSoc || data?.deviceMinDsgSoc) && (data?.turnOffThreshold ?? 30) < (liveTelemetry?.deviceMinDsgSoc ?? data?.deviceMinDsgSoc)!
-                  ? "Sincronizado EcoFlow"
-                  : "Corte Rede"}
+                  ? solarForecast.effectiveTurnOffThreshold
+                  : (liveTelemetry?.deviceMinDsgSoc || data?.deviceMinDsgSoc)
+                  ? Math.max(data?.turnOffThreshold ?? 30, (liveTelemetry?.deviceMinDsgSoc ?? data?.deviceMinDsgSoc)!)
+                  : (data?.turnOffThreshold ?? 30)}
+                <span className="text-[26px] font-normal">%</span>
               </span>
+              <span className="font-label-caps text-[11px] text-outline border border-outline-variant/40 px-2 py-1 rounded-[2px] bg-surface-container">
+                {(liveTelemetry?.deviceMinDsgSoc || data?.deviceMinDsgSoc) &&
+                (data?.turnOffThreshold ?? 30) < (liveTelemetry?.deviceMinDsgSoc ?? data?.deviceMinDsgSoc)!
+                  ? "Histerese: Sync"
+                  : "Histerese: —"}
+              </span>
+            </div>
+
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Piso de Segurança:</span>
+                <span className="font-telemetry-md text-on-surface">
+                  {(liveTelemetry?.deviceMinDsgSoc !== null && liveTelemetry?.deviceMinDsgSoc !== undefined) ||
+                  (data?.deviceMinDsgSoc !== null && data?.deviceMinDsgSoc !== undefined)
+                    ? `${liveTelemetry?.deviceMinDsgSoc ?? data?.deviceMinDsgSoc}% (App EcoFlow)`
+                    : `${data?.turnOffThreshold ?? 30}% (Configurado)`}
+                </span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Ação ao atingir limiar:</span>
+                <span className="text-on-surface-variant">Bypass p/ Rede Pública</span>
+              </div>
             </div>
           </div>
 
-          {/* Card 8: Limiar Ativação */}
-          <div className="animate-card stagger-4 interactive-card min-h-[105px] sm:min-h-[125px] flex flex-col justify-between p-3 sm:p-4 rounded-xl border border-slate-800/80 bg-slate-900/90 hover:border-slate-700 transition-all shadow-md group">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 transition-transform group-hover:scale-105">
-                <Zap className="w-4 h-4" aria-hidden="true" />
-              </div>
-              <div className="flex flex-col min-w-0">
-                <span className="text-[11px] sm:text-xs text-slate-400 font-medium truncate">
-                  Ativação ATS
+          {/* CARD 8: ATIVAÇÃO ATS (MODO BATERIA / ILHA) */}
+          <div className="animate-card stagger-4 flex flex-col justify-between p-space-lg rounded-[8px] bg-surface-container-low border border-outline-variant/30 hover:border-primary/40 transition-colors">
+            <div className="flex items-start justify-between gap-2 mb-space-md">
+              <div className="flex items-center gap-2">
+                <Zap className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+                <span className="font-label-caps text-label-caps uppercase text-outline">
+                  Ativação ATS (Bateria)
                 </span>
-                {(liveTelemetry?.deviceMaxChargeSoc !== null && liveTelemetry?.deviceMaxChargeSoc !== undefined) ||
-                (data?.deviceMaxChargeSoc !== null && data?.deviceMaxChargeSoc !== undefined) ? (
-                  <span className="text-[9px] font-mono text-emerald-400 truncate font-semibold" title="Teto de carga detectado do aplicativo oficial EcoFlow">
-                    Teto detectado: {liveTelemetry?.deviceMaxChargeSoc ?? data?.deviceMaxChargeSoc}% (App EcoFlow)
-                  </span>
-                ) : null}
               </div>
-            </div>
-
-            <div className="text-xl sm:text-2xl font-bold font-mono text-emerald-400 truncate my-1">
-              &ge; {(liveTelemetry?.deviceMaxChargeSoc || data?.deviceMaxChargeSoc)
-                ? Math.min(data?.turnOnThreshold ?? 90, (liveTelemetry?.deviceMaxChargeSoc ?? data?.deviceMaxChargeSoc)!)
-                : (data?.turnOnThreshold ?? 90)}%
-            </div>
-
-            <div className="inline-flex items-center gap-1 text-[10px] sm:text-[11px] font-medium text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-md border border-emerald-500/20 w-fit max-w-full truncate">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 shrink-0" aria-hidden="true" />
-              <span className="truncate">
-                {(liveTelemetry?.deviceMaxChargeSoc || data?.deviceMaxChargeSoc) && (data?.turnOnThreshold ?? 90) > (liveTelemetry?.deviceMaxChargeSoc ?? data?.deviceMaxChargeSoc)!
-                  ? "Sincronizado EcoFlow"
-                  : "Chaveia Solar"}
+              <span className="font-label-caps text-[10px] px-2 py-0.5 rounded-[2px] bg-primary/10 text-primary border border-primary/20 font-semibold">
+                Modo Ilha
               </span>
+            </div>
+
+            <div className="flex items-baseline justify-between mb-space-sm">
+              <span className="font-telemetry-xl text-[44px] leading-tight font-bold text-primary tracking-tight">
+                &ge;{" "}
+                {(liveTelemetry?.deviceMaxChargeSoc || data?.deviceMaxChargeSoc)
+                  ? Math.min(data?.turnOnThreshold ?? 90, (liveTelemetry?.deviceMaxChargeSoc ?? data?.deviceMaxChargeSoc)!)
+                  : (data?.turnOnThreshold ?? 90)}
+                <span className="text-[26px] font-normal">%</span>
+              </span>
+              <span className="font-label-caps text-[11px] text-primary border border-primary/30 px-2 py-1 rounded-[2px] bg-primary/5">
+                {(liveTelemetry?.deviceMaxChargeSoc || data?.deviceMaxChargeSoc) &&
+                (data?.turnOnThreshold ?? 90) > (liveTelemetry?.deviceMaxChargeSoc ?? data?.deviceMaxChargeSoc)!
+                  ? "SOC ≥ Limiar (Sync)"
+                  : "SOC ≥ Limiar"}
+              </span>
+            </div>
+
+            <div className="pt-space-md border-t border-outline-variant/20 flex flex-col gap-1 mt-auto">
+              <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
+                <span>Teto de Carga:</span>
+                <span className="font-telemetry-md text-on-surface">
+                  {(liveTelemetry?.deviceMaxChargeSoc !== null && liveTelemetry?.deviceMaxChargeSoc !== undefined) ||
+                  (data?.deviceMaxChargeSoc !== null && data?.deviceMaxChargeSoc !== undefined)
+                    ? `${liveTelemetry?.deviceMaxChargeSoc ?? data?.deviceMaxChargeSoc}% (App EcoFlow)`
+                    : `${data?.turnOnThreshold ?? 90}% (Preservação)`}
+                </span>
+              </div>
+              <div className="flex justify-between font-caption text-caption text-outline">
+                <span>Condição de disparo:</span>
+                <span className="text-primary font-medium">Bateria &ge; Limiar</span>
+              </div>
             </div>
           </div>
         </section>
@@ -841,15 +1037,17 @@ export default function DashboardPage() {
         {/* Módulo de Retorno sobre Investimento (Payback Solar & Amortização do CAPEX) */}
         <PaybackSummaryWidget />
 
+        {/* Seções funcionais preservadas (além do mock Stitch 02) */}
+        <div className="flex flex-col gap-4 sm:gap-6 mt-space-lg">
         {/* Seção Executiva de Inteligência Avançada (Previsão Solar, Clima, Inversor & BMS EcoFlow) */}
         <section
           aria-label="Inteligência Solar, Clima, Inversor & Diagnóstico BMS"
           className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6"
         >
           {/* Card 1: Previsão Solar Preditiva (Open-Meteo) */}
-          <div className="animate-card stagger-4 interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between">
+          <div className="animate-card stagger-4 interactive-card p-5 sm:p-6 rounded-[8px] bg-[#11171C] border border-[#222F3E] space-y-5 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222F3E] pb-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 shrink-0 border border-amber-500/20">
                     <CloudSun className="w-5 h-5 animate-float" aria-hidden="true" />
@@ -962,7 +1160,7 @@ export default function DashboardPage() {
                     ) : solarForecast?.radiationMj !== null && solarForecast?.radiationMj !== undefined ? (
                       `${solarForecast.radiationMj.toFixed(1)} MJ/m²`
                     ) : (
-                      "-- MJ/m²"
+                      "— MJ/m²"
                     )}
                   </span>
                 </div>
@@ -975,7 +1173,7 @@ export default function DashboardPage() {
                     ) : solarForecast?.sunshineDurationSeconds ? (
                       `${(solarForecast.sunshineDurationSeconds / 3600).toFixed(1)}h`
                     ) : (
-                      "-- h"
+                      "— h"
                     )}
                   </span>
                 </div>
@@ -1040,12 +1238,12 @@ export default function DashboardPage() {
           <WeatherWidget />
 
           {/* Card 3: Monitoramento do Inversor & Sobrecarga AC */}
-          <div className="animate-card stagger-5 interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between">
+          <div className="animate-card stagger-5 interactive-card p-5 sm:p-6 rounded-[8px] bg-[#11171C] border border-[#222F3E] space-y-5 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222F3E] pb-4">
                 <div className="flex items-center gap-3">
                   <div className={`p-2.5 rounded-xl shrink-0 border ${
-                    (data?.inverterMaxWatts ?? 2400) > 0 && (outputWatts / (data?.inverterMaxWatts ?? 2400)) >= 0.9
+                    (data?.inverterMaxWatts ?? 2400) > 0 && outputWatts !== null && (outputWatts / (data?.inverterMaxWatts ?? 2400)) >= 0.9
                       ? "bg-rose-500/10 text-rose-400 border-rose-500/30"
                       : "bg-sky-500/10 text-sky-400 border-sky-500/20"
                   }`}>
@@ -1064,7 +1262,7 @@ export default function DashboardPage() {
                 <div className="flex items-center gap-2 self-start sm:self-auto">
                   {(() => {
                     const maxWatts = data?.inverterMaxWatts ?? 2400;
-                    const loadPct = maxWatts > 0 ? (outputWatts / maxWatts) * 100 : 0;
+                    const loadPct = maxWatts > 0 && outputWatts !== null ? (outputWatts / maxWatts) * 100 : 0;
                     if (loadPct >= 90) {
                       return (
                         <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold px-3 py-1 rounded-full border shadow-sm bg-rose-500/20 text-rose-300 border-rose-500/40 animate-pulse">
@@ -1095,7 +1293,7 @@ export default function DashboardPage() {
               <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800/80 space-y-3">
                 {(() => {
                   const maxWatts = data?.inverterMaxWatts ?? 2400;
-                  const loadPct = maxWatts > 0 ? (outputWatts / maxWatts) * 100 : 0;
+                  const loadPct = maxWatts > 0 && outputWatts !== null ? (outputWatts / maxWatts) * 100 : 0;
                   const isOverload = loadPct >= 90;
                   return (
                     <>
@@ -1117,7 +1315,7 @@ export default function DashboardPage() {
                             ? "text-amber-300"
                             : "text-sky-300"
                         }`}>
-                          {outputWatts.toLocaleString("pt-BR")} W
+                          {outputWatts !== null ? `${outputWatts.toLocaleString("pt-BR")} W` : "—"}
                         </span>
                         <span className="text-xs text-slate-400 font-mono">
                           ({loadPct.toFixed(1)}% do limite)
@@ -1129,7 +1327,7 @@ export default function DashboardPage() {
                         <div
                           className="w-full bg-slate-900 rounded-full h-3 p-0.5 border border-slate-800 overflow-hidden"
                           role="progressbar"
-                          aria-valuenow={outputWatts}
+                          aria-valuenow={outputWatts ?? 0}
                           aria-valuemin={0}
                           aria-valuemax={maxWatts}
                           aria-label="Carga de saída do inversor EcoFlow"
@@ -1170,16 +1368,16 @@ export default function DashboardPage() {
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800/80">
                   <span className="text-slate-400 block text-[11px]">Folga Disponível</span>
                   <span className="text-base sm:text-lg font-bold font-mono text-emerald-400 mt-0.5 block">
-                    {Math.max(0, (data?.inverterMaxWatts ?? 2400) - outputWatts).toLocaleString("pt-BR")} W
+                    {outputWatts !== null ? `${Math.max(0, (data?.inverterMaxWatts ?? 2400) - outputWatts).toLocaleString("pt-BR")} W` : "—"}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-950 border border-slate-800/80 col-span-2 sm:col-span-1">
                   <span className="text-slate-400 block text-[11px]">Status da Saída AC</span>
                   <span className={`text-xs font-bold font-mono mt-1.5 block ${
-                    outputWatts > 0 ? "text-emerald-400" : "text-slate-400"
+                    outputWatts !== null && outputWatts > 0 ? "text-emerald-400" : "text-slate-400"
                   }`}>
-                    {outputWatts > 0 ? "Fornecendo AC" : "Standby / Rede"}
+                    {outputWatts === null ? "—" : outputWatts > 0 ? "Fornecendo AC" : "Standby / Rede"}
                   </span>
                 </div>
               </div>
@@ -1206,9 +1404,9 @@ export default function DashboardPage() {
           className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6"
         >
           {/* Card 1: Simulador de Autonomia por Carga (lg:col-span-2) */}
-          <div className="lg:col-span-2 animate-card stagger-5 interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between">
+          <div className="lg:col-span-2 animate-card stagger-5 interactive-card p-5 sm:p-6 rounded-[8px] bg-[#11171C] border border-[#222F3E] space-y-5 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222F3E] pb-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-emerald-500/10 text-emerald-400 shrink-0 border border-emerald-500/20">
                     <Layers className="w-5 h-5 animate-float" aria-hidden="true" />
@@ -1315,8 +1513,8 @@ export default function DashboardPage() {
               {/* Comparativo de Autonomia: Consumo Real vs Simulação */}
               {(() => {
                 const batteryWh = batteryCapacityWh || 2048;
-                const batteryPct = liveTelemetry?.batteryPercentage ?? data?.lastBatteryPercentage ?? 80;
-                const remainingWh = batteryWh * (batteryPct / 100);
+                const batteryPct = liveTelemetry?.batteryPercentage ?? data?.lastBatteryPercentage ?? null;
+                const remainingWh = batteryPct !== null ? batteryWh * (batteryPct / 100) : 0;
 
                 const activeSimulatedWatts = appliances
                   .filter((a) => a.isActiveInSimulation)
@@ -1327,10 +1525,10 @@ export default function DashboardPage() {
                     ? Math.round((remainingWh / Math.max(10, activeSimulatedWatts)) * 60)
                     : 0;
 
-                const realOutputWatts = liveTelemetry?.outputWatts ?? data?.lastOutputWatts ?? 0;
-                const realSolarWatts = liveTelemetry?.solarInputWatts ?? data?.lastSolarWatts ?? 0;
-                const netDrainWatts = Math.max(10, realOutputWatts - realSolarWatts);
-                const realBaselineMinutes = Math.round((remainingWh / netDrainWatts) * 60);
+                const realOutputWatts = liveTelemetry?.outputWatts ?? data?.lastOutputWatts ?? null;
+                const realSolarWatts = liveTelemetry?.solarInputWatts ?? data?.lastSolarWatts ?? null;
+                const netDrainWatts = Math.max(10, (realOutputWatts ?? 0) - (realSolarWatts ?? 0));
+                const realBaselineMinutes = batteryPct !== null ? Math.round((remainingWh / netDrainWatts) * 60) : 0;
 
                 const deltaMinutes = activeSimulatedWatts > 0 ? simulatedMinutes - realBaselineMinutes : 0;
 
@@ -1346,7 +1544,7 @@ export default function DashboardPage() {
                     <div className="flex flex-col sm:flex-row sm:items-baseline justify-between gap-1 border-b border-slate-800/80 pb-2">
                       <span className="text-xs uppercase font-semibold tracking-wider text-slate-300 flex items-center gap-1.5">
                         <Activity className="w-3.5 h-3.5 text-emerald-400" />
-                        Projeção Comparativa de Autonomia (SOC: {batteryPct}%)
+                        Projeção Comparativa de Autonomia (SOC: {batteryPct !== null ? `${batteryPct}%` : "—"})
                       </span>
                       <span className="text-xs font-mono text-slate-400">
                         Carga Total Simulada: <strong className="text-emerald-300">{activeSimulatedWatts} W</strong>
@@ -1358,10 +1556,10 @@ export default function DashboardPage() {
                       <div className="p-3 rounded-lg bg-slate-900 border border-slate-800">
                         <span className="text-[11px] text-slate-400 block">Consumo Real Medido</span>
                         <div className="text-xl sm:text-2xl font-bold font-mono text-slate-100 my-0.5">
-                          {realOutputWatts} W
+                          {realOutputWatts !== null ? `${realOutputWatts} W` : "—"}
                         </div>
                         <span className="text-xs font-mono text-sky-400 block">
-                          ~{formatTime(realBaselineMinutes)} restantes
+                          {batteryPct !== null ? `~${formatTime(realBaselineMinutes)} restantes` : "—"}
                         </span>
                       </div>
 
@@ -1372,7 +1570,7 @@ export default function DashboardPage() {
                           {activeSimulatedWatts} W
                         </div>
                         <span className="text-xs font-mono text-emerald-400 block">
-                          {activeSimulatedWatts > 0 ? `~${formatTime(simulatedMinutes)} projetadas` : "Selecione cargas"}
+                          {activeSimulatedWatts > 0 ? (batteryPct !== null ? `~${formatTime(simulatedMinutes)} projetadas` : "—") : "Selecione cargas"}
                         </span>
                       </div>
 
@@ -1386,13 +1584,15 @@ export default function DashboardPage() {
                             ? "text-emerald-400"
                             : "text-amber-400"
                         }`}>
-                          {activeSimulatedWatts === 0
-                            ? "--"
+                          {activeSimulatedWatts === 0 || batteryPct === null
+                            ? "—"
                             : `${deltaMinutes >= 0 ? "+" : ""}${formatTime(deltaMinutes)}`}
                         </div>
                         <span className="text-[10px] text-slate-400 block">
                           {activeSimulatedWatts === 0
                             ? "Nenhum aparelho ativo"
+                            : batteryPct === null
+                            ? "SOC indisponível"
                             : deltaMinutes >= 0
                             ? "Economia de carga vs real"
                             : "Estresse de carga vs real"}
@@ -1413,9 +1613,9 @@ export default function DashboardPage() {
           </div>
 
           {/* Card 2: Solar Smart Charging & Recarga AC (lg:col-span-1) */}
-          <div className="animate-card stagger-5 interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between">
+          <div className="animate-card stagger-5 interactive-card p-5 sm:p-6 rounded-[8px] bg-[#11171C] border border-[#222F3E] space-y-5 flex flex-col justify-between">
             <div className="space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222F3E] pb-4">
                 <div className="flex items-center gap-3">
                   <div className="p-2.5 rounded-xl bg-amber-500/10 text-amber-400 shrink-0 border border-amber-500/20">
                     <SunMedium className="w-5 h-5 animate-float" aria-hidden="true" />
@@ -1505,12 +1705,12 @@ export default function DashboardPage() {
                 ) : savingsData?.currentTariffPeriod === "PEAK" && (data?.chargeOnlyOffPeak ?? true) ? (
                   <div className="p-3 rounded-xl bg-rose-500/20 border border-rose-500/40 text-rose-200 flex items-center gap-2 font-mono font-bold">
                     <AlertTriangle className="w-4 h-4 text-rose-400 shrink-0" />
-                    <span>BLOQUEIO DE PONTA ATIVO: Economizando R$ 1,85+/kWh</span>
+                    <span>BLOQUEIO DE PONTA ATIVO: Economizando {typeof savingsData?.currentTariffRate === "number" ? `${formatCurrency(savingsData?.currentTariffRate, savingsData?.currencySymbol)}+/kWh` : "—"}</span>
                   </div>
                 ) : solarForecast?.expectation === "SOLAR_POOR" && (data?.cloudyPrechargeActive ?? true) ? (
                   <div className="p-3 rounded-xl bg-sky-500/20 border border-sky-500/40 text-sky-200 flex items-center gap-2 font-mono font-bold">
                     <CloudRain className="w-4 h-4 text-sky-400 shrink-0" />
-                    <span>PRÉ-RECARGA DE CHUVA: Preparando reserva até 85%</span>
+                    <span>PRÉ-RECARGA DE CHUVA: Preparando reserva até {autoStormInfo.autoStormReserveThreshold}%</span>
                   </div>
                 ) : (
                   <div className="p-3 rounded-xl bg-slate-950 border border-slate-800 text-slate-300 flex items-center gap-2 font-mono">
@@ -1547,9 +1747,9 @@ export default function DashboardPage() {
         {/* Tabela de Execuções e Logs Recentes */}
         <section
           aria-label="Histórico de Logs Recentes"
-          className="animate-card stagger-5 interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-4"
+          className="animate-card stagger-5 interactive-card p-5 sm:p-6 rounded-[8px] bg-[#11171C] border border-[#222F3E] space-y-4"
         >
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-[#222F3E] pb-4">
             <div>
               <h2 className="text-lg font-bold text-slate-100">Logs Recentes de Comutação</h2>
               <p className="text-xs text-slate-400">
@@ -1652,7 +1852,7 @@ export default function DashboardPage() {
                       </td>
                       <td className="px-4 py-3">{renderActionBadge(log.actionTriggered)}</td>
                       <td className="px-4 py-3 text-slate-400 max-w-xs truncate font-sans" title={log.executionDetails || ""}>
-                        {log.executionDetails || "--"}
+                        {log.executionDetails || "—"}
                       </td>
                     </tr>
                   ))
@@ -1673,6 +1873,7 @@ export default function DashboardPage() {
             </table>
           </div>
         </section>
+        </div>
       </div>
     </Layout>
   );

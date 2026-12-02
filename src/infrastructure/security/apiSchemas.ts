@@ -358,6 +358,23 @@ export const settingsPostBodySchema = z.object({
     .max(500, "Anotações do CAPEX não podem exceder 500 caracteres.")
     .nullable()
     .optional(),
+  // Fase "estático -> dinâmico": estados avançados persistidos
+  hysteresisWindowMinutes: z
+    .number({ message: "Janela de histerese deve ser um número." })
+    .int("Janela de histerese deve ser um número inteiro em minutos.")
+    .min(2, "Janela de histerese deve ser de no mínimo 2 minutos.")
+    .max(30, "Janela de histerese não pode exceder 30 minutos.")
+    .optional(),
+  dailyReportMetricGeneration: z.boolean().optional(),
+  dailyReportMetricSavings: z.boolean().optional(),
+  dailyReportMetricAtsCycles: z.boolean().optional(),
+  dailyReportMetricSoc: z.boolean().optional(),
+  criticalAlertChannel: z
+    .string()
+    .trim()
+    .min(1, "Canal de alertas não pode ser vazio.")
+    .max(64, "Canal de alertas excede 64 caracteres.")
+    .optional(),
 });
 
 export const paybackPostBodySchema = z.object({
@@ -421,6 +438,12 @@ export const automationsPostBodySchema = z.object({
   turnOnThreshold: strictPercentageThresholdSchema("Limite de ativação inválido."),
   turnOffThreshold: strictPercentageThresholdSchema("Limite de desligamento inválido."),
   isAutomationActive: z.boolean({ message: "Flag isAutomationActive deve ser booleana." }),
+  hysteresisWindowMinutes: z
+    .number({ message: "Janela de histerese deve ser um número." })
+    .int("Janela de histerese deve ser um número inteiro em minutos.")
+    .min(2, "Janela de histerese deve ser de no mínimo 2 minutos.")
+    .max(30, "Janela de histerese não pode exceder 30 minutos.")
+    .optional(),
 });
 
 export const testControlPostBodySchema = z.object({
@@ -529,6 +552,22 @@ export const statisticsExportQuerySchema = z.object({
       message: "Formato inválido. Apenas 'csv' é suportado.",
     })
     .default("csv"),
+});
+
+// Série longa de telemetria agregada (pesquisa/exportação)
+export const statisticsAggregatesQuerySchema = z.object({
+  granularity: z
+    .enum(["hour", "day"], {
+      message: "Granularidade inválida. Opções: hour, day.",
+    })
+    .default("hour"),
+  from: z.string().trim().optional(),
+  to: z.string().trim().optional(),
+  format: z
+    .enum(["json", "csv"], {
+      message: "Formato inválido. Opções: json, csv.",
+    })
+    .default("json"),
 });
 
 // Módulo de Relatórios Analíticos & Exportação de Dados em CSV e PDF

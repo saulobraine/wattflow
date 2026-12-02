@@ -3,12 +3,11 @@ import {
   TrendingUp,
   Wallet,
   CheckCircle2,
-  Clock,
   ArrowRight,
-  ShieldCheck,
-  Zap,
   Sparkles,
-  HelpCircle,
+  Gauge,
+  CalendarClock,
+  Package,
 } from "lucide-react";
 import { TransitionLink } from "./TransitionLink";
 import { formatCurrency } from "../utils/currencyFormatter";
@@ -60,57 +59,57 @@ export function PaybackSummaryWidget({
   if (isLoading) {
     return (
       <div
-        className={`animate-pulse rounded-2xl bg-slate-900 border border-slate-800 p-4 sm:p-6 h-64 w-full shadow-xl ${className}`}
+        className={`animate-pulse rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-space-lg lg:p-space-xl h-64 w-full ${className}`}
         role="status"
         aria-label="Carregando análise de payback e amortização solar"
       >
-        <div className="flex items-center justify-between pb-4 border-b border-slate-800">
+        <div className="flex items-center justify-between pb-space-md border-b border-outline-variant/20">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-slate-800" />
+            <div className="w-8 h-8 rounded-[2px] bg-surface-container" />
             <div className="space-y-2">
-              <div className="h-4 bg-slate-800 rounded w-48" />
-              <div className="h-3 bg-slate-800 rounded w-32" />
+              <div className="h-4 bg-surface-container rounded-[2px] w-48" />
+              <div className="h-3 bg-surface-container rounded-[2px] w-32" />
             </div>
           </div>
-          <div className="h-6 bg-slate-800 rounded-full w-28" />
+          <div className="h-6 bg-surface-container rounded-[2px] w-36" />
         </div>
-        <div className="mt-5 space-y-3">
-          <div className="h-3 bg-slate-800 rounded-full w-full" />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-4">
-            <div className="h-20 bg-slate-800 rounded-xl" />
-            <div className="h-20 bg-slate-800 rounded-xl" />
-            <div className="h-20 bg-slate-800 rounded-xl" />
+        <div className="mt-space-lg space-y-3">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md">
+            <div className="h-24 bg-surface-container rounded-[4px]" />
+            <div className="h-24 bg-surface-container rounded-[4px]" />
+            <div className="h-24 bg-surface-container rounded-[4px]" />
           </div>
+          <div className="h-3 bg-surface-container rounded-full w-full mt-space-md" />
         </div>
       </div>
     );
   }
 
   // ==============================================================
-  // ESTADO NÃO CONFIGURADO (Call-to-Action elegante)
+  // ESTADO NÃO CONFIGURADO (Call-to-Action)
   // ==============================================================
   if (!data || !data.isConfigured || data.totalCapexBrl <= 0) {
     return (
       <section
         role="region"
         aria-label="Módulo de Retorno sobre Investimento Solar (Não configurado)"
-        className={`animate-card interactive-card p-4 sm:p-6 rounded-2xl bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950/20 border border-slate-800 hover:border-emerald-500/30 shadow-xl transition-all ${className}`}
+        className={`animate-card p-space-lg lg:p-space-xl rounded-[8px] bg-surface-container-low border border-outline-variant/30 ${className}`}
       >
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 mt-0.5 shadow-md shadow-emerald-950/30">
+            <div className="w-10 h-10 rounded-[2px] bg-primary/10 border border-primary/20 text-primary flex items-center justify-center shrink-0 mt-0.5">
               <Wallet className="w-5 h-5" aria-hidden="true" />
             </div>
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <h2 className="text-base sm:text-lg font-bold text-slate-100">
+                <h2 className="font-headline-md text-headline-md font-bold text-on-surface">
                   Retorno sobre Investimento (Payback Solar)
                 </h2>
-                <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-slate-800 text-slate-400 border border-slate-700 uppercase">
+                <span className="font-label-caps text-[10px] px-2 py-0.5 rounded-[2px] bg-surface-container text-primary border border-outline-variant/30 uppercase">
                   Novo
                 </span>
               </div>
-              <p className="text-xs sm:text-sm text-slate-400 max-w-xl leading-relaxed">
+              <p className="font-body-sm text-body-sm text-on-surface-variant max-w-xl leading-relaxed">
                 Cadastre o valor do investimento da sua estação EcoFlow e painéis solares para acompanhar o progresso diário de amortização, a data prevista de Break-Even e o lucro projetado ao longo de 10 anos.
               </p>
             </div>
@@ -118,7 +117,7 @@ export function PaybackSummaryWidget({
 
           <TransitionLink
             href="/settings"
-            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white active:scale-95 transition-all shadow-lg shadow-emerald-950 cursor-pointer shrink-0"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-[2px] bg-primary-container text-on-primary-container font-body-sm text-body-sm font-semibold hover:bg-primary-fixed active:scale-95 transition-all shadow-sm shadow-primary/20 cursor-pointer shrink-0"
           >
             <span>Configurar Investimento (CAPEX)</span>
             <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -133,78 +132,142 @@ export function PaybackSummaryWidget({
   // ==============================================================
   const pct = Math.min(100, Math.max(0, data.amortizationPercentage));
   const isBreakEven = data.isBreakEvenAchieved;
+  // Rótulos de tick sem centavos (mock: "R$ 1.500"): cabe em 360px sem sobrepor.
+  const tickLabel = (value: number) => formatCurrency(value).replace(/,\d{2}$/, "");
 
-  // Formatação de data estimada
   let breakEvenDateFormatted = "Calculando...";
   if (data.actualBreakEvenDateIso) {
     const d = new Date(data.actualBreakEvenDateIso);
-    breakEvenDateFormatted = d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+    breakEvenDateFormatted = d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   } else if (data.discountedPayback?.estimatedBreakEvenDateIso) {
     const d = new Date(data.discountedPayback.estimatedBreakEvenDateIso);
-    breakEvenDateFormatted = d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+    breakEvenDateFormatted = d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   } else if (data.simplePayback?.estimatedBreakEvenDateIso) {
     const d = new Date(data.simplePayback.estimatedBreakEvenDateIso);
-    breakEvenDateFormatted = d.toLocaleDateString("pt-BR", { month: "short", year: "numeric" });
+    breakEvenDateFormatted = d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
   }
+
+  const remainingYears =
+    data.discountedPayback?.remainingYearsEstimate ?? data.simplePayback.remainingYearsEstimate;
 
   return (
     <section
       role="region"
       aria-label="Resumo do Retorno sobre Investimento Solar e Amortização do CAPEX"
-      className={`animate-card interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between ${className}`}
+      className={`animate-card w-full p-space-lg lg:p-space-xl rounded-[8px] bg-surface-container-low border border-outline-variant/30 relative overflow-hidden ${className}`}
     >
-      {/* 1. Cabeçalho com Título e Badge de Break-Even */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0 shadow-md shadow-emerald-950/30">
-            <TrendingUp className="w-5 h-5" aria-hidden="true" />
+      {/* Subtle Background Ambient Glow */}
+      <div className="absolute -right-20 -bottom-20 w-80 h-80 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
+
+      {/* Header Panel */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-sm pb-space-md border-b border-outline-variant/20 mb-space-lg">
+        <div className="flex items-center gap-space-sm">
+          <div className="w-8 h-8 rounded-[2px] bg-primary/10 flex items-center justify-center text-primary border border-primary/20 shrink-0">
+            <TrendingUp className="w-4 h-4" aria-hidden="true" />
           </div>
           <div>
-            <h2 className="text-base sm:text-lg font-bold text-slate-100 flex items-center gap-2">
+            <h2 className="font-headline-md text-headline-md font-bold text-on-surface">
               Retorno sobre Investimento (Payback Solar)
             </h2>
-            <p className="text-xs text-slate-400">
-              Amortização do CAPEX por Microgeração Fotovoltaica EcoFlow
-            </p>
+            <span className="font-caption text-caption text-outline">
+              Cálculo de amortização e projeção de Break-Even baseados em geração real
+            </span>
           </div>
         </div>
 
-        {/* Badge de Break-Even */}
-        <div className="flex items-center gap-2">
-          {isBreakEven ? (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shadow-sm animate-pulse">
-              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
-              <span>🎉 Break-Even Atingido (Quitado)</span>
+        <div className="flex items-center gap-2 self-start sm:self-center">
+          <div
+            className={`flex items-center gap-2 px-3 py-1 rounded-[2px] bg-surface-container border ${
+              isBreakEven ? "text-primary border-primary/30" : "text-on-surface-variant border-outline-variant/40"
+            }`}
+          >
+            {isBreakEven ? (
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+            ) : (
+              <span className="w-2 h-2 rounded-full bg-secondary" />
+            )}
+            <span className="font-label-caps text-label-caps uppercase">
+              {isBreakEven ? "Status: Break-Even Atingido" : "Status: Amortização em Andamento"}
             </span>
-          ) : (
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-mono font-semibold bg-slate-950 text-slate-300 border border-slate-800 shadow-sm">
-              <Clock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-              <span>
-                Break-Even em ~{data.discountedPayback?.remainingYearsEstimate ?? data.simplePayback.remainingYearsEstimate} anos ({breakEvenDateFormatted})
-              </span>
-            </span>
-          )}
+          </div>
         </div>
       </div>
 
-      {/* 2. Barra Volumétrica de Amortização */}
-      <div className="space-y-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <div className="flex items-baseline gap-2">
-            <span className="text-2xl sm:text-3xl font-extrabold font-mono text-emerald-400 tracking-tight">
-              {pct.toFixed(1)}%
+      {/* 3 Key Metric Blocks */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-space-md mb-space-xl">
+        {/* CAPEX */}
+        <div className="p-space-md rounded-[4px] bg-surface-container border border-outline-variant/20 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-label-caps text-label-caps uppercase text-outline">
+              CAPEX Total do Sistema
             </span>
-            <span className="text-xs text-slate-400 font-medium">Amortizado</span>
+            <Package className="w-4 h-4 text-outline" aria-hidden="true" />
           </div>
-
-          <span className="text-xs font-mono text-slate-400">
-            <strong className="text-emerald-300">{formatCurrency(data.amortizedAmountBrl)}</strong> de{" "}
+          <span className="font-telemetry-xl text-[28px] font-bold text-on-surface">
             {formatCurrency(data.totalCapexBrl)}
+          </span>
+          <span className="font-caption text-caption text-outline mt-1">
+            {data.daysInOperation} dias em operação
+            {data.activeDaysInOperation && data.activeDaysInOperation < data.daysInOperation
+              ? ` (${data.activeDaysInOperation} ativos)`
+              : ""}
+            {" • "}ROI: {data.accumulatedRoiPercentage.toFixed(1)}%
           </span>
         </div>
 
+        {/* Economia Acumulada */}
+        <div className="p-space-md rounded-[4px] bg-surface-container border border-primary/20 flex flex-col justify-between relative">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-label-caps text-label-caps uppercase text-primary">
+              Economia Acumulada
+            </span>
+            <span className="font-label-caps text-[10px] px-1.5 py-0.5 rounded-[2px] bg-primary/10 text-primary font-bold border border-primary/30">
+              {pct.toFixed(1)}% PAGO
+            </span>
+          </div>
+          <span className="font-telemetry-xl text-[28px] font-bold text-primary">
+            {formatCurrency(data.amortizedAmountBrl)}
+          </span>
+          <span className="font-caption text-caption text-on-surface-variant mt-1">
+            {isBreakEven ? "CAPEX 100% quitado" : "Amortização acumulada por geração solar"}
+          </span>
+        </div>
+
+        {/* Saldo Restante */}
+        <div className="p-space-md rounded-[4px] bg-surface-container border border-outline-variant/20 flex flex-col justify-between">
+          <div className="flex items-center justify-between mb-2">
+            <span className="font-label-caps text-label-caps uppercase text-outline">
+              Saldo p/ Amortizar
+            </span>
+            <Wallet className="w-4 h-4 text-outline" aria-hidden="true" />
+          </div>
+          <span
+            className={`font-telemetry-xl text-[28px] font-bold ${
+              isBreakEven ? "text-primary" : "text-on-surface-variant"
+            }`}
+          >
+            {formatCurrency(data.remainingBalanceBrl)}
+          </span>
+          <span className="font-caption text-caption text-outline mt-1">
+            {isBreakEven
+              ? "Lucro líquido puro ativo (Zero CAPEX)"
+              : `Faltam ${(100 - pct).toFixed(1)}% para equilíbrio contábil`}
+          </span>
+        </div>
+      </div>
+
+      {/* Progress Rail with Milestones */}
+      <div className="flex flex-col gap-2 mb-space-xl">
+        <div className="flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+          <span className="font-medium text-on-surface">Progresso da Amortização</span>
+          <span className="font-telemetry-md font-bold text-primary">
+            {pct.toFixed(2)}% concluído
+          </span>
+        </div>
+
+        {/* Track with Segment Glow */}
         <div
-          className="w-full bg-slate-950 rounded-full h-3.5 p-0.5 border border-slate-800 overflow-hidden relative"
+          className="relative w-full h-3 rounded-full bg-surface-container-lowest overflow-hidden border border-outline-variant/30"
           role="progressbar"
           aria-valuenow={pct}
           aria-valuemin={0}
@@ -212,103 +275,110 @@ export function PaybackSummaryWidget({
           aria-label={`Progresso de amortização do CAPEX: ${pct.toFixed(1)}%`}
         >
           <div
-            className={`h-full rounded-full transition-all duration-1000 ease-out ${
-              isBreakEven
-                ? "bg-gradient-to-r from-emerald-500 via-teal-400 to-cyan-300 animate-pulse"
-                : "bg-gradient-to-r from-emerald-500 to-teal-400"
-            }`}
-            style={{ width: `${Math.max(3, pct)}%` }}
+            className="absolute top-0 bottom-0 left-0 bg-gradient-to-r from-primary-container via-primary to-primary-fixed rounded-full shadow-[0_0_12px_rgba(78,222,163,0.4)] transition-all duration-1000 ease-out"
+            style={{ width: `${Math.max(2, pct)}%` }}
           />
         </div>
-      </div>
 
-      {/* 3. Grade com 3 Pilares Principais (Investimento, Saldo Restante e Ritmo Mensal) */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 sm:gap-3">
-        {/* Pilar 1: Investimento Total */}
-        <div className="p-3 sm:p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            Investimento (CAPEX)
+        {/* Ticks and Markers */}
+        <div className="flex justify-between font-label-caps text-[10px] text-outline pt-1 px-1">
+          <span className="flex flex-col items-center">
+            <span className="w-px h-1.5 bg-outline-variant mb-0.5" />
+            0% ({tickLabel(0)})
           </span>
-          <div className="my-1.5">
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-slate-100">
-              {formatCurrency(data.totalCapexBrl)}
-            </div>
-            <span className="text-[11px] text-slate-500 font-mono">
-              {data.daysInOperation} dias em operação
-              {data.activeDaysInOperation && data.activeDaysInOperation < data.daysInOperation
-                ? ` (${data.activeDaysInOperation} ativos)`
-                : ""}
-            </span>
-          </div>
-          <span className="text-[10px] text-slate-500 font-mono">
-            ROI Atual: {data.accumulatedRoiPercentage.toFixed(1)}%
+          <span className="flex flex-col items-center">
+            <span className="w-px h-1.5 bg-outline-variant mb-0.5" />
+            25% ({tickLabel(data.totalCapexBrl * 0.25)})
           </span>
-        </div>
-
-        {/* Pilar 2: Saldo Restante */}
-        <div className="p-3 sm:p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            Saldo Restante
+          <span className="flex flex-col items-center">
+            <span className="w-px h-1.5 bg-outline-variant mb-0.5" />
+            50% ({tickLabel(data.totalCapexBrl * 0.5)})
           </span>
-          <div className="my-1.5">
-            <div
-              className={`text-lg sm:text-xl font-extrabold font-mono ${
-                isBreakEven ? "text-emerald-400" : "text-amber-300"
-              }`}
-            >
-              {formatCurrency(data.remainingBalanceBrl)}
-            </div>
-            <span className="text-[11px] text-slate-400 font-mono">
-              {isBreakEven
-                ? "100% Amortizado"
-                : `Faltam ${(100 - pct).toFixed(1)}%`}
-            </span>
-          </div>
-          <span className="text-[10px] text-slate-500 font-mono">
-            {isBreakEven ? "Lucro líquido puro ativo" : "Em recuperação de capital"}
+          <span className="flex flex-col items-center">
+            <span className="w-px h-1.5 bg-outline-variant mb-0.5" />
+            75% ({tickLabel(data.totalCapexBrl * 0.75)})
           </span>
-        </div>
-
-        {/* Pilar 3: Ritmo Mensal de Economia */}
-        <div className="p-3 sm:p-4 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col justify-between">
-          <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
-            Ritmo de Economia
-          </span>
-          <div className="my-1.5">
-            <div className="text-lg sm:text-xl font-extrabold font-mono text-emerald-400">
-              {formatCurrency(data.monthlyProjectedSavingsBrl)}
-              <span className="text-xs font-normal text-slate-400">/mês</span>
-            </div>
-            <span className="text-[11px] text-slate-400 font-mono">
-              ~{formatCurrency(data.dailyAverageSavingsBrl)}/dia
-            </span>
-          </div>
-          <span className="text-[10px] text-slate-500 font-mono">
-            ~{formatCurrency(data.annualProjectedSavingsBrl)}/ano
+          <span className="flex flex-col items-center font-bold text-primary">
+            <span className="w-px h-1.5 bg-primary mb-0.5" />
+            100% Break-Even
           </span>
         </div>
       </div>
 
-      {/* 4. Rodapé Executivo: Projeção LiFePO4 em 10 Anos & Link de Estatísticas */}
-      <div className="p-3.5 rounded-xl bg-slate-950/70 border border-slate-800/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-        <div className="flex items-center gap-2.5">
-          <Sparkles className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-          <div className="text-slate-300">
-            <span>Projeção de Lucro Líquido (10 anos LiFePO4): </span>
-            <strong className="text-emerald-300 font-mono font-bold">
+      {/* Cadence and Forecast Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-space-md pt-space-md border-t border-outline-variant/20">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-[4px] bg-surface-container flex items-center justify-center text-secondary border border-outline-variant/30 shrink-0">
+            <Gauge className="w-5 h-5" aria-hidden="true" />
+          </div>
+          <div className="flex flex-col min-w-0">
+            <span className="font-label-caps text-[10px] text-outline uppercase tracking-wider">
+              Ritmo de Economia Atual
+            </span>
+            <div className="flex flex-wrap items-baseline gap-x-2">
+              <span className="font-telemetry-lg text-telemetry-lg font-bold text-on-surface">
+                {formatCurrency(data.monthlyProjectedSavingsBrl)}
+              </span>
+              <span className="font-body-sm text-body-sm text-outline">/ mês médio</span>
+              <span className="font-telemetry-md text-on-surface-variant font-medium ml-2">
+                • {formatCurrency(data.dailyAverageSavingsBrl)} / dia
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-[4px] bg-surface-container flex items-center justify-center text-primary border border-outline-variant/30 shrink-0">
+              <CalendarClock className="w-5 h-5" aria-hidden="true" />
+            </div>
+            <div className="flex flex-col min-w-0">
+              <span className="font-label-caps text-[10px] text-outline uppercase tracking-wider">
+                Previsão Contábil de Break-Even
+              </span>
+              <div className="flex flex-wrap items-baseline gap-x-2">
+                <span className="font-telemetry-lg text-telemetry-lg font-bold text-primary capitalize">
+                  {isBreakEven ? "Quitado" : breakEvenDateFormatted}
+                </span>
+                {!isBreakEven && (
+                  <span className="font-body-sm text-body-sm text-on-surface-variant">
+                    (~{remainingYears} anos restantes)
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+
+          <TransitionLink
+            href="/statistics#curva-payback"
+            className="hidden sm:inline-flex items-center gap-1 font-body-sm text-body-sm font-semibold text-primary hover:text-primary-fixed transition-colors shrink-0"
+          >
+            <span>Ver Curva</span>
+            <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+          </TransitionLink>
+        </div>
+      </div>
+
+      {/* 10-Year Projection Strip */}
+      <div className="mt-space-md pt-space-md border-t border-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2 font-body-sm text-body-sm">
+        <div className="flex items-center gap-2 text-on-surface-variant">
+          <Sparkles className="w-3.5 h-3.5 text-primary shrink-0" aria-hidden="true" />
+          <span>
+            Projeção de Lucro Líquido (10 anos LiFePO4):{" "}
+            <strong className="font-telemetry-md text-primary">
               {data.tenYearProjection.lifetimeNetProfitBrl >= 0
                 ? `+${formatCurrency(data.tenYearProjection.lifetimeNetProfitBrl)}`
                 : formatCurrency(data.tenYearProjection.lifetimeNetProfitBrl)}
             </strong>{" "}
-            <span className="text-[11px] text-slate-400 font-mono">
+            <span className="font-mono text-caption text-outline">
               ({data.tenYearProjection.lifetimeRoiPercentage.toFixed(0)}% ROI)
             </span>
-          </div>
+          </span>
         </div>
 
         <TransitionLink
           href="/statistics#curva-payback"
-          className="text-emerald-400 hover:text-emerald-300 font-semibold flex items-center gap-1 transition-colors self-end sm:self-auto min-h-[36px]"
+          className="sm:hidden inline-flex items-center gap-1 font-body-sm text-body-sm font-semibold text-primary hover:text-primary-fixed"
         >
           <span>Ver Curva de Amortização</span>
           <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

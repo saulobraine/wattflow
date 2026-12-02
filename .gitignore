@@ -38,3 +38,10 @@ scratch_*
 # Playwright
 /playwright-report/
 /test-results/
+
+# Coverage
+/coverage/
+
+# Temp files
+qa03r-tmp.cjs
+qa03shot-tmp.cjs

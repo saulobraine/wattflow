@@ -25,6 +25,20 @@ docker compose up -d --build
 
 O container da aplicação executa automaticamente o `prisma db push` na inicialização para criar todas as tabelas necessárias no banco de dados.
 
+> **Nota de migração (schema):** o deploy deste projeto usa `prisma db push` (`prisma/schema.prisma` é a fonte de verdade; ver `docker-entrypoint.sh`). O diretório `prisma/migrations/` é **complementar** e não é o caminho de deploy — `prisma migrate deploy` exigiria um baseline gerado a partir do banco atual. Ao adicionar/alterar colunas, rode `npx prisma db push` no ambiente alvo.
+
+### Retenção de telemetria (agregados)
+
+O `SyncExecutionLog` cresce sem limite. Para manter histórico de longo prazo sem perder a série, o cron `POST /api/cron/telemetry-rollup` (mesma auth do daily-report: `Authorization: Bearer <CRON_SECRET_TOKEN>`) agrega e poda em **ordem obrigatória: agregar → podar**:
+
+1. **Hora anterior → `telemetry_hourly_aggregates`** (média/min/max/SOC/temp, energia por trapézio, `sampleCount`, `acOnMinutes`). `UPSERT` só para buckets ainda inexistentes — nunca sobrescreve bucket cujo bruto já foi podado.
+2. **Horário → `telemetry_daily_aggregates`** (dias fechados, `upsert` idempotente). O diário tem retenção indefinida.
+3. **Poda do bruto** mais antigo que `TELEMETRY_RAW_RETENTION_DAYS`, limitada até onde existe agregado horário (nunca remove bruto de bucket sem agregado).
+
+Backfill do histórico existente (sem podar): `POST /api/cron/telemetry-rollup?backfill=true` (aceita `&from=`/`&to=`). Idempotente: rodar 2x não duplica nem zera.
+
+Leitura: `/api/statistics`, `/api/statistics/history` e `/api/reports/export` usam o bruto para janelas curtas e reconstroem a parcela antiga a partir do agregado diário quando a janela ultrapassa a retenção. A pesquisa da série agregada fica em `GET /api/statistics/aggregates?granularity=hour|day&from=&to=&format=json|csv`.
+
 ### 2. Acessar a Aplicação
 
 Abra o navegador em:
@@ -92,3 +106,48 @@ npx prisma db push
 # 4. Iniciar servidor de desenvolvimento
 npm run dev
 ```
+
+---
+
+## ✅ Pré-commit / TDD gate
+
+Antes de cada `git commit`, o hook `.githooks/pre-commit` roda **localmente**:
+
+1. **Gate de diff**: se o commit altera código em `src/**/*.{ts,tsx}` (excluindo `*.test.*`, `*.spec.*`, `__tests__/`, `__mocks__/`, `*.d.ts`), exige ao menos um arquivo de teste no diff (`*.test.ts(x)`, `*.spec.ts(x)` ou sob qualquer `__tests__/`). Sem teste → bloqueia.
+2. `npx tsc --noEmit` — typecheck (bloqueia se houver erro de TypeScript).
+3. `npx vitest run` — suíte de testes unitários/integração (bloqueia se algum teste falhar).
+
+Se qualquer etapa falhar, o commit é **bloqueado**. Só libera com **teste no diff + TypeScript + testes verdes**. O hook **nunca** roda `next build`.
+
+### Instalação
+
+O hook é versionado em `.githooks/` e apontado via `core.hooksPath`. O script `prepare` do `package.json` já amarra tudo após instalar dependências:
+
+```bash
+npm install   # dispara "prepare" -> git config core.hooksPath .githooks
+```
+
+Para amarrar manualmente (sem reinstalar):
+
+```bash
+git config core.hooksPath .githooks
+git update-index --chmod=+x .githooks/pre-commit  # exec bit p/ Linux/mac (inócuo no Windows)
+```
+
+### Pular conscientemente
+
+Em emergência, pule o gate inteiro (assuma o risco — o CI vai barrar de qualquer forma):
+
+```bash
+git commit --no-verify -m "..."
+```
+
+Para pular **somente** o gate de diff (mantendo `tsc` + testes), use `SKIP_TEST_DIFF_CHECK=1` — o hook apenas avisa e segue:
+
+```bash
+SKIP_TEST_DIFF_CHECK=1 git commit -m "..."
+```
+
+### Regra do time
+
+> **Commit que altera `src/` precisa trazer teste no diff, e exige `tsc` + testes verdes.** O gate local é conveniência; o **CI (`ci.yml`, PipelineForge) repete o mesmo gate no servidor** — pular o hook não pula o pipeline.

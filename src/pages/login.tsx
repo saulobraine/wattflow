@@ -1,7 +1,18 @@
 import React, { useState, FormEvent } from "react";
 import Head from "next/head";
 import { useRouter } from "next/router";
-import { Zap, Lock, Mail, AlertCircle, ArrowRight, ShieldCheck, ArrowLeft } from "lucide-react";
+import {
+  Zap,
+  Lock,
+  Mail,
+  AlertCircle,
+  ArrowRight,
+  ShieldCheck,
+  ArrowLeft,
+  Eye,
+  EyeOff,
+  Fingerprint,
+} from "lucide-react";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "../hooks/use-toast";
 import { TransitionLink } from "../components/TransitionLink";
@@ -12,6 +23,7 @@ export default function LoginPage() {
   const { refreshUser } = useAuth();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [rememberMe, setRememberMe] = useState(true);
   const [challengeToken, setChallengeToken] = useState<string | null>(null);
   const [totpToken, setTotpToken] = useState("");
@@ -126,165 +138,307 @@ export default function LoginPage() {
     setErrorMessage(null);
   };
 
+  // Controles presentes no design 01-login sem endpoint correspondente em /api/auth/*.
+  // Feedback explícito para não deixar link/botão morto (ver Divergência de escopo).
+  const handleForgotPassword = () => {
+    toast({
+      title: "Recuperação indisponível",
+      description: "O fluxo de recuperação de senha ainda não está habilitado.",
+      variant: "default",
+    });
+  };
+
+  const handlePasskeyLogin = () => {
+    toast({
+      title: "Passkey indisponível",
+      description:
+        "O login com Passkey / Hardware FIDO2 será habilitado quando a verificação WebAuthn estiver ativa no servidor.",
+      variant: "default",
+    });
+  };
+
   return (
     <>
       <Head>
         <title>Entrar na Conta | WattFlow</title>
       </Head>
-      <div className="min-h-screen bg-slate-950 flex flex-col justify-center items-center px-4 py-8 sm:py-12 animate-fade-in overflow-x-hidden">
-        <div className="w-full max-w-md space-y-8 animate-card stagger-1">
-          <div className="text-center space-y-2">
-            <div className="inline-flex p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 mb-2 shadow-lg shadow-emerald-950/40 animate-float">
-              <Zap className="w-8 h-8" aria-hidden="true" />
+      <div className="bg-obsidian-900 text-slate-200 font-sans min-h-screen flex flex-col justify-between relative selection:bg-emerald-500/20 selection:text-emerald-400 overflow-x-hidden animate-fade-in">
+        {/* Subtle technical grid and ambient radial spotlight */}
+        <div className="fixed inset-0 bg-grid-pattern pointer-events-none" />
+        <div className="fixed inset-0 radial-glow pointer-events-none" />
+
+        {/* Top bar telemetry badge */}
+        <header className="w-full relative z-10 px-4 sm:px-6 py-4 flex items-center justify-between border-b border-obsidian-600/30">
+          <div className="flex items-center gap-3">
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-[4px] bg-obsidian-850 border border-obsidian-600/60 font-mono text-[11px] text-slate-400 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+              <span>
+                TELEMETRIA EMS: <strong className="text-slate-200">ONLINE</strong>
+              </span>
             </div>
-            <h1 className="text-3xl font-extrabold tracking-tight bg-gradient-to-r from-emerald-400 to-teal-300 bg-clip-text text-transparent">
-              WattFlow
-            </h1>
-            <p className="text-sm text-slate-400">
-              Acesse sua conta para gerenciar seu orquestrador de energia
-            </p>
+            <div className="hidden sm:inline-flex items-center gap-1.5 px-2 py-1 rounded-[4px] bg-obsidian-850/60 border border-obsidian-600/40 font-mono text-[11px] text-slate-500">
+              <span>WATTFLOW GATEWAY</span>
+            </div>
           </div>
 
-          <div className="p-5 sm:p-8 rounded-2xl bg-slate-900 border border-slate-800 shadow-2xl space-y-6 interactive-card">
-            {errorMessage && (
-              <div
-                role="alert"
-                aria-live="polite"
-                className="animate-alert p-4 rounded-xl bg-rose-500/10 border border-rose-500/40 text-rose-300 flex items-center gap-3 text-sm shadow-md shadow-rose-950/20"
-              >
-                <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" aria-hidden="true" />
-                <span>{errorMessage}</span>
+          <div className="flex items-center gap-2 font-mono text-[11px] text-slate-500">
+            <Lock className="w-3.5 h-3.5 shrink-0 text-emerald-400/80" aria-hidden="true" />
+            <span className="hidden sm:inline">ENCLAVE TLS 1.3 / FIDO2</span>
+          </div>
+        </header>
+
+        {/* Central Authentication Container */}
+        <main className="relative z-10 flex-1 flex flex-col items-center justify-center px-4 py-8">
+          <div className="w-full max-w-[440px] animate-card stagger-1">
+            {/* Header: Logo & Titles */}
+            <div className="text-center mb-8">
+              <div className="inline-flex items-center justify-center p-3 rounded-[8px] bg-obsidian-800 border border-obsidian-600/80 shadow-lg shadow-emerald-950/30 mb-4">
+                <div className="w-10 h-10 rounded-[6px] bg-obsidian-850 flex items-center justify-center border border-emerald-500/30">
+                  <Zap className="w-6 h-6 text-emerald-400 drop-shadow-[0_0_8px_rgba(16,185,129,0.5)]" aria-hidden="true" />
+                </div>
               </div>
-            )}
 
-            {challengeToken ? (
-              <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
-                <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
-                  <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <div className="space-y-0.5">
-                    <div className="text-xs font-semibold text-emerald-300">
-                      Verificação em Duas Etapas (2FA)
+              <div className="flex items-center justify-center gap-2 mb-2">
+                <h1 className="text-2xl font-bold tracking-tight text-white font-sans">WattFlow</h1>
+                <span className="font-mono text-[10px] font-semibold tracking-wider px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                  V2.4 PRO
+                </span>
+              </div>
+              <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
+                Acesse sua conta para gerenciar seu orquestrador de energia
+              </p>
+            </div>
+
+            {/* Main Login Card */}
+            <div className="bg-obsidian-800 border border-obsidian-600 rounded-[8px] p-6 sm:p-7 shadow-2xl shadow-black/80 backdrop-blur-sm relative">
+              {/* Header decor strip inside card */}
+              <div className="flex items-center justify-between pb-4 mb-5 border-b border-obsidian-600/60 font-mono text-[11px]">
+                <span className="text-slate-400 flex items-center gap-1.5 font-medium">
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                  AUTENTICAÇÃO DO BARRAMENTO
+                </span>
+                <span className="text-slate-500">LOCAL ATS #01</span>
+              </div>
+
+              {errorMessage && (
+                <div
+                  role="alert"
+                  aria-live="polite"
+                  className="animate-alert mb-5 p-3.5 rounded-[6px] bg-rose-500/10 border border-rose-500/40 text-rose-300 flex items-center gap-3 text-xs sm:text-sm"
+                >
+                  <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" aria-hidden="true" />
+                  <span>{errorMessage}</span>
+                </div>
+              )}
+
+              {challengeToken ? (
+                <form onSubmit={handleTwoFactorSubmit} className="space-y-4">
+                  <div className="p-3.5 rounded-[6px] bg-emerald-500/10 border border-emerald-500/30 flex items-start gap-3">
+                    <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
+                    <div className="space-y-0.5">
+                      <div className="text-xs font-semibold text-emerald-300">
+                        Verificação em Duas Etapas (2FA)
+                      </div>
+                      <p className="text-xs text-slate-300">
+                        Informe o código TOTP de 6 dígitos gerado pelo seu aplicativo autenticador.
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-300">
-                      Informe o código TOTP de 6 dígitos gerado pelo seu aplicativo autenticador.
-                    </p>
                   </div>
-                </div>
 
-                <div>
-                  <label htmlFor="login-totp-input" className="block text-xs font-semibold text-slate-300 uppercase mb-1">
-                    Código TOTP (6 dígitos)
-                  </label>
-                  <input
-                    id="login-totp-input"
-                    type="text"
-                    inputMode="numeric"
-                    autoComplete="one-time-code"
-                    maxLength={6}
-                    required
-                    autoFocus
-                    value={totpToken}
-                    onChange={(e) => setTotpToken(e.target.value.replace(/\D/g, ""))}
-                    placeholder="000000"
-                    className="w-full px-4 py-3 min-h-[44px] rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-center font-mono text-xl tracking-[0.25em] sm:tracking-[0.35em] focus:border-emerald-500 focus:outline-none transition-colors"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={isLoading || totpToken.length !== 6}
-                  aria-label="Verificar código 2FA e entrar"
-                  className="w-full py-3 px-4 min-h-[44px] rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all duration-150 shadow-lg shadow-emerald-950 flex items-center justify-center gap-2 disabled:opacity-50 mt-2 cursor-pointer disabled:cursor-not-allowed group"
-                >
-                  <span>{isLoading ? "Verificando..." : "Verificar e Entrar"}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={handleBackToLogin}
-                  disabled={isLoading}
-                  className="w-full py-2.5 px-3 min-h-[44px] rounded-xl text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-slate-800/60 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
-                  <span>Voltar ao login</span>
-                </button>
-              </form>
-            ) : (
-              <form onSubmit={handleSubmit} className="space-y-4">
-                <div>
-                  <label htmlFor="login-email-input" className="block text-xs font-semibold text-slate-300 uppercase mb-1">
-                    E-mail
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-500 absolute left-3 top-3.5 transition-colors" aria-hidden="true" />
+                  <div>
+                    <label
+                      htmlFor="login-totp-input"
+                      className="block font-mono text-[11px] font-medium tracking-wider text-slate-300 uppercase mb-1.5"
+                    >
+                      Código TOTP (6 dígitos)
+                    </label>
                     <input
-                      id="login-email-input"
-                      type="email"
+                      id="login-totp-input"
+                      type="text"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={6}
                       required
-                      autoComplete="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="seu@email.com"
-                      className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-base sm:text-sm focus:border-emerald-500 focus:outline-none transition-colors"
+                      autoFocus
+                      value={totpToken}
+                      onChange={(e) => setTotpToken(e.target.value.replace(/\D/g, ""))}
+                      placeholder="000000"
+                      className="w-full px-4 py-3 min-h-[44px] rounded-[6px] bg-obsidian-850 border border-obsidian-600 text-slate-100 text-center font-mono text-xl tracking-[0.25em] sm:tracking-[0.35em] focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50 transition-all"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label htmlFor="login-password-input" className="block text-xs font-semibold text-slate-300 uppercase mb-1">
-                    Senha
-                  </label>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-500 absolute left-3 top-3.5 transition-colors" aria-hidden="true" />
-                    <input
-                      id="login-password-input"
-                      type="password"
-                      required
-                      autoComplete="current-password"
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full pl-9 pr-3 py-2.5 min-h-[44px] rounded-xl bg-slate-950 border border-slate-700 text-slate-100 text-base sm:text-sm focus:border-emerald-500 focus:outline-none transition-colors"
-                    />
+                  <button
+                    type="submit"
+                    disabled={isLoading || totpToken.length !== 6}
+                    aria-label="Verificar código 2FA e entrar"
+                    className="w-full py-2.5 px-4 min-h-[44px] rounded-[6px] bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-obsidian-950 font-semibold font-sans text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all duration-150 disabled:opacity-50 cursor-pointer disabled:cursor-not-allowed group"
+                  >
+                    <span>{isLoading ? "Verificando..." : "Verificar e Entrar"}</span>
+                    <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-0.5" aria-hidden="true" />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={handleBackToLogin}
+                    disabled={isLoading}
+                    className="w-full py-2.5 px-3 min-h-[44px] rounded-[6px] text-xs font-medium text-slate-400 hover:text-slate-200 hover:bg-obsidian-750 transition-colors flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50"
+                  >
+                    <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+                    <span>Voltar ao login</span>
+                  </button>
+                </form>
+              ) : (
+                <form onSubmit={handleSubmit} className="space-y-4">
+                  {/* Field: E-MAIL */}
+                  <div>
+                    <label
+                      className="font-mono text-[11px] font-medium tracking-wider text-slate-300 uppercase mb-1.5 flex items-center justify-between"
+                      htmlFor="login-email-input"
+                    >
+                      <span>E-MAIL</span>
+                      <span className="text-[10px] text-slate-500 font-normal">Identificador</span>
+                    </label>
+                    <div className="relative group">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 group-focus-within:text-emerald-400 transition-colors">
+                        <Mail className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <input
+                        id="login-email-input"
+                        name="email"
+                        type="email"
+                        required
+                        autoComplete="email"
+                        value={email}
+                        onChange={(e) => setEmail(e.target.value)}
+                        placeholder="nome@exemplo.com"
+                        className="w-full pl-10 pr-4 py-2.5 min-h-[44px] sm:min-h-0 bg-obsidian-850 border border-obsidian-600 rounded-[6px] text-base sm:text-sm text-slate-100 placeholder-slate-600 font-mono focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50 transition-all duration-150"
+                      />
+                    </div>
                   </div>
-                </div>
 
-                <div className="flex items-center justify-between pt-1">
-                  <label htmlFor="login-remember-me" className="flex items-center gap-2.5 cursor-pointer select-none group min-h-[32px]">
-                    <input
-                      id="login-remember-me"
-                      type="checkbox"
-                      checked={rememberMe}
-                      onChange={(e) => setRememberMe(e.target.checked)}
-                      className="w-4 h-4 rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-emerald-500/30 focus:ring-offset-0 focus:ring-2 transition-colors cursor-pointer"
-                    />
-                    <span className="text-xs text-slate-300 group-hover:text-slate-200 transition-colors">
-                      Manter conectado por 30 dias
-                    </span>
-                  </label>
-                </div>
+                  {/* Field: SENHA */}
+                  <div>
+                    <div className="flex items-center justify-between mb-1.5">
+                      <label
+                        className="font-mono text-[11px] font-medium tracking-wider text-slate-300 uppercase"
+                        htmlFor="login-password-input"
+                      >
+                        SENHA
+                      </label>
+                      <button
+                        type="button"
+                        onClick={handleForgotPassword}
+                        className="font-mono text-[10px] text-emerald-400 hover:text-emerald-300 hover:underline transition-colors cursor-pointer"
+                      >
+                        Esqueceu a chave?
+                      </button>
+                    </div>
+                    <div className="relative group">
+                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-500 group-focus-within:text-emerald-400 transition-colors">
+                        <Lock className="w-4 h-4" aria-hidden="true" />
+                      </div>
+                      <input
+                        id="login-password-input"
+                        name="password"
+                        type={showPassword ? "text" : "password"}
+                        required
+                        autoComplete="current-password"
+                        value={password}
+                        onChange={(e) => setPassword(e.target.value)}
+                        placeholder="Insira sua senha mestre"
+                        className="w-full pl-10 pr-10 py-2.5 min-h-[44px] sm:min-h-0 bg-obsidian-850 border border-obsidian-600 rounded-[6px] text-base sm:text-sm text-slate-100 placeholder-slate-600 font-mono focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500/50 transition-all duration-150"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowPassword((prev) => !prev)}
+                        aria-label="Alternar visibilidade da senha"
+                        className="absolute inset-y-0 right-0 pr-3.5 flex items-center text-slate-500 hover:text-slate-300 transition-colors cursor-pointer"
+                      >
+                        {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      </button>
+                    </div>
+                  </div>
 
-                <button
-                  type="submit"
-                  disabled={isLoading}
-                  aria-label="Entrar no WattFlow"
-                  className="w-full py-3 px-4 min-h-[44px] rounded-xl font-semibold text-sm bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all duration-150 shadow-lg shadow-emerald-950 flex items-center justify-center gap-2 disabled:opacity-50 mt-2 cursor-pointer disabled:cursor-not-allowed group"
+                  {/* Checkbox: Manter conectado */}
+                  <div className="pt-1 flex items-center">
+                    <label
+                      htmlFor="login-remember-me"
+                      className="flex items-center gap-2.5 cursor-pointer select-none min-h-[32px] sm:min-h-0"
+                    >
+                      <input
+                        id="login-remember-me"
+                        type="checkbox"
+                        checked={rememberMe}
+                        onChange={(e) => setRememberMe(e.target.checked)}
+                        className="w-4 h-4 rounded-[4px] bg-obsidian-850 border-obsidian-600 text-emerald-500 focus:ring-0 focus:ring-offset-0 focus:outline-none accent-emerald-500 cursor-pointer"
+                      />
+                      <span className="text-xs text-slate-300 font-sans">
+                        Manter conectado por 30 dias
+                      </span>
+                    </label>
+                  </div>
+
+                  {/* Primary Submit Button */}
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={isLoading}
+                      aria-label="Entrar no WattFlow"
+                      className="w-full py-2.5 px-4 min-h-[44px] rounded-[6px] bg-emerald-500 hover:bg-emerald-400 active:bg-emerald-600 text-obsidian-950 font-semibold font-sans text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-500/20 transition-all duration-150 group cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <span>{isLoading ? "Entrando..." : "Entrar no WattFlow"}</span>
+                      <span
+                        className="font-mono text-base transform group-hover:translate-x-0.5 transition-transform"
+                        aria-hidden="true"
+                      >
+                        →
+                      </span>
+                    </button>
+                  </div>
+
+                  {/* Passkey / Hardware FIDO2 */}
+                  <div className="pt-1">
+                    <button
+                      type="button"
+                      onClick={handlePasskeyLogin}
+                      className="w-full py-2 px-3 min-h-[44px] sm:min-h-0 rounded-[6px] bg-obsidian-850 hover:bg-obsidian-750 border border-obsidian-600/70 text-slate-300 font-mono text-[11px] flex items-center justify-center gap-2 text-center transition-colors cursor-pointer"
+                    >
+                      <Fingerprint className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
+                      <span>Autenticar com Passkey / Hardware FIDO2</span>
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              {/* Discreet Card Footer */}
+              <div className="mt-6 pt-5 border-t border-obsidian-600/60 text-center font-sans text-xs text-slate-400">
+                Ainda não possui uma conta?{" "}
+                <TransitionLink
+                  href="/register"
+                  className="text-emerald-400 hover:text-emerald-300 font-medium ml-1 inline-flex items-center gap-1 hover:underline"
                 >
-                  <span>{isLoading ? "Entrando..." : "Entrar no WattFlow"}</span>
-                  <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-                </button>
-              </form>
-            )}
+                  Criar Conta (BYOK)
+                </TransitionLink>
+              </div>
+            </div>
 
-            <div className="border-t border-slate-800 pt-4 text-center text-xs text-slate-400">
-              Ainda não possui uma conta?{" "}
-              <TransitionLink href="/register" className="font-semibold text-emerald-400 hover:text-emerald-300 underline transition-colors">
-                Criar Conta (BYOK)
-              </TransitionLink>
+            {/* Peripheral Status / Security note */}
+            <div className="mt-6 flex items-center justify-between px-2 font-mono text-[10px] text-slate-600">
+              <span className="flex items-center gap-1.5">
+                <span className="w-1.5 h-1.5 rounded-full bg-slate-600" />
+                ECOFLOW API v2
+              </span>
+              <span>MODBUS RTU / ATS COMPLIANT</span>
+              <span>PEUKERT v1.8</span>
             </div>
           </div>
-        </div>
+        </main>
+
+        {/* Global Footer */}
+        <footer className="w-full relative z-10 px-6 py-4 border-t border-obsidian-600/30 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 font-mono gap-2">
+          <div>SISTEMA ATS INTEGRADO • ECOFLOW POWER OCEAN</div>
+          <div>wattflow - desenvolvido com ♥ por Braine</div>
+        </footer>
       </div>
     </>
   );
