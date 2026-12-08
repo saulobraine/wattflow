@@ -17,13 +17,8 @@ if [ -n "$DATABASE_URL" ]; then
     fi
   }
 
-  if [ -d "./prisma/migrations" ]; then
-    echo ">>> Aplicando migrações de produção do Prisma (prisma migrate deploy)..."
-    run_prisma migrate deploy
-  else
-    echo ">>> Diretório prisma/migrations não encontrado. Sincronizando schema via fallback seguro (prisma db push)..."
-    run_prisma db push --skip-generate
-  fi
+  echo ">>> Sincronizando schema do banco via prisma db push (schema como fonte de verdade)..."
+  run_prisma db push --skip-generate
 
   echo ">>> Schema do banco de dados sincronizado com sucesso!"
 fi
