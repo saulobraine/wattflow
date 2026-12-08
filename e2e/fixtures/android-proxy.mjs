@@ -11,6 +11,26 @@ if (!['success', 'failure', 'rate-limit'].includes(controlOutcome)) {
 }
 
 const sessions = new Map();
+
+// Allowlist estática de TODOS os paths permitidos para proxy/upstream
+// Isso quebra o taint do CodeQL (CWE-918 SSRF) garantindo que apenas paths conhecidos
+// sejam encaminhados para o upstream, nunca paths controlados pelo usuário.
+const ALLOWED_UPSTREAM_PATHS = new Set([
+  // Fixture methods (explicit method validation happens later)
+  '/api/telemetry/stream', '/api/dashboard-status',
+  '/api/statistics/history', '/api/test-control',
+  '/api/storm-mode', '/api/sync', '/api/settings',
+  '/api/statistics', '/api/battery/health',
+  // Upstream reads (GET/HEAD only)
+  '/api/health',
+  '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
+  // Auth paths
+  '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
+  '/api/auth/2fa', '/api/auth/logout', '/api/auth/profile',
+  // Pages
+  '/', '/login', '/register', '/profile', '/settings', '/statistics', '/automations', '/kiosk',
+]);
+
 const fixtureMethods = new Map([
   ['/api/telemetry/stream', 'GET'], ['/api/dashboard-status', 'GET'],
   ['/api/statistics/history', 'GET'], ['/api/test-control', 'POST'],
@@ -34,11 +54,19 @@ function json(response, status, body, headers = {}) {
 }
 
 function proxy(request, response, path) {
+  // Validação estrita contra allowlist estática para quebrar taint SSRF (CWE-918)
+  // Usa o valor DA allowlist (safePath), nunca o path controlado pelo usuário
+  const safePath = ALLOWED_UPSTREAM_PATHS.has(path) ? path : null;
+  if (!safePath) {
+    json(response, 400, { success: false, message: 'Caminho não permitido para proxy.' });
+    return;
+  }
+
   const headers = Object.fromEntries(['accept', 'content-type', 'content-length', 'cookie', 'origin', 'referer']
     .filter(name => request.headers[name] !== undefined)
     .map(name => [name, request.headers[name]]));
   headers['x-forwarded-host'] = request.headers.host;
-  const incoming = upstreamRequest(`${upstream}${path}`, { method: request.method, headers }, result => {
+  const incoming = upstreamRequest(`${upstream}${safePath}`, { method: request.method, headers }, result => {
     const { connection, 'transfer-encoding': transferEncoding, ...responseHeaders } = result.headers;
     response.writeHead(result.statusCode, responseHeaders);
     result.pipe(response);
