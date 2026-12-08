@@ -36,12 +36,12 @@ vi.mock("../OpenMeteoSolarForecastService", () => {
       getInstance: () => instance,
     },
     SolarExpectationLevel: {
-      EXCELLENT: "EXCELLENT",
-      GOOD: "GOOD",
-      MODERATE: "MODERATE",
-      LOW: "LOW",
-      POOR: "POOR",
+      SOLAR_EXCELLENT: "SOLAR_EXCELLENT",
+      SOLAR_GOOD: "SOLAR_GOOD",
+      SOLAR_MODERATE: "SOLAR_MODERATE",
+      SOLAR_POOR: "SOLAR_POOR",
     },
+    DEFAULT_LOCAL_TIME_ZONE: "America/Sao_Paulo",
   };
 });
 
@@ -265,7 +265,15 @@ describe("Deterministic Automation Hierarchy & Weather-based Energy Level Config
     mockGetForecast.mockResolvedValue({
       irradianceMj: 28.5,
       effectiveTurnOffThreshold: 25,
-      expectationLevel: "EXCELLENT",
+      expectationLevel: "SOLAR_EXCELLENT",
+      dailyForecast: [],
+      forecastDate: new Date().toISOString().split("T")[0],
+      fetchedAt: new Date(),
+      forecastSummary: "Test",
+      peakSunHours: 5,
+      irradianceKwhM2: 5,
+      estimatedDailyGenerationKwh: 4,
+      isCached: false,
     });
 
     const record = buildMockRecord("rec-adaptive", {

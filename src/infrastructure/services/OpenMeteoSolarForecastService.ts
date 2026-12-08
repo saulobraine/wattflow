@@ -95,6 +95,15 @@ export interface SolarForecastResult {
   sunrise?: string | null;
   sunset?: string | null;
   isDaylight?: boolean;
+  // Previsão multi-dia (7 dias) para fallback resiliente
+  dailyForecast?: Array<{
+    date: string;
+    sunrise: string | null;
+    sunset: string | null;
+    isDaylight: boolean;
+    radiationMj: number;
+    weatherCode: number;
+  }>;
 }
 
 /**
@@ -125,6 +134,241 @@ export function withExplicitUtcOffset(
 }
 
 /**
+ * Fuso usado quando a janela solar nao ve com offset explicito (fallback e respostas
+ * "HH:mm" legadas). Por padrao o fuso do usuario final (Brasil), nunca o fuso do
+ * processo: o container roda em UTC, entao comparar horas da maquina deslocaria a
+ * comutacao noturna em ~3h. Sobrescrever com outro fuso quando o usuario nao esta no Brasil.
+ */
+export const DEFAULT_LOCAL_TIME_ZONE = "America/Sao_Paulo";
+
+/**
+ * Resolve a janela solar para instantes absolutos quando sunrise/sunset nao carregam
+ * offset. Formato aceito: "HH:mm" ou ISO sem offset (legado), ambos interpretados no
+ * fuso informado. ISO com offset ("Z"/"+hh:mm") ja e absoluto e passa inalterado.
+ */
+export function resolveDaylightWindowInstant(
+  sunriseStr: string | null | undefined,
+  sunsetStr: string | null | undefined,
+  timeZone: string = DEFAULT_LOCAL_TIME_ZONE,
+  now: Date = new Date()
+): { sunrise: Date; sunset: Date } | null {
+  if (!sunriseStr || !sunsetStr) {
+    return null;
+  }
+
+  const isAbsolute = (value: string) => value.includes("T") && /([Zz]|[+-]\d{2}:?\d{2})$/.test(value);
+  if (isAbsolute(sunriseStr) && isAbsolute(sunsetStr)) {
+    const parsedSunrise = Date.parse(sunriseStr);
+    const parsedSunset = Date.parse(sunsetStr);
+    if (!isNaN(parsedSunrise) && !isNaN(parsedSunset)) {
+      return { sunrise: new Date(parsedSunrise), sunset: new Date(parsedSunset) };
+    }
+  }
+
+  const currentLocalDate = partsOfInstant(now, timeZone);
+  const sameDay = resolveLocalDaylightDates(sunriseStr, sunsetStr, timeZone, currentLocalDate);
+  if (sameDay && sameDay.sunset.getTime() > sameDay.sunrise.getTime()) {
+    return sameDay;
+  }
+
+  const previousDay = resolveLocalDaylightDates(
+    sunriseStr,
+    sunsetStr,
+    timeZone,
+    partsOfInstant(addDaysToDate(now, -1), timeZone)
+  );
+  if (previousDay && previousDay.sunset.getTime() > previousDay.sunrise.getTime()) {
+    return previousDay;
+  }
+
+  const nextDay = resolveLocalDaylightDates(
+    sunriseStr,
+    sunsetStr,
+    timeZone,
+    partsOfInstant(addDaysToDate(now, 1), timeZone)
+  );
+  if (nextDay) {
+    return nextDay;
+  }
+
+  return null;
+}
+
+function addDaysToDate(date: Date, days: number): Date {
+  const copy = new Date(date);
+  copy.setDate(copy.getDate() + days);
+  return copy;
+}
+
+interface LocalDateParts {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/** Components YYYY-MM-DD de `now` no fuso informado (independe do TZ do processo). */
+function partsOfInstant(date: Date, timeZone: string): LocalDateParts {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+    return { year: read("year"), month: read("month"), day: read("day") };
+  } catch {
+    return {
+      year: date.getFullYear(),
+      month: date.getMonth() + 1,
+      day: date.getDate(),
+    };
+  }
+}
+
+/**
+ * Converte "HH:mm" legado em instantes absolutos no fuso informado, ancorados na data
+ * local (ano/mes/dia) informada. Se o offset mudar entre as duas leituras (virada de
+ * horario de verao), usa o offset do instante do nascer do sol para o pomo do sol.
+ */
+function resolveLocalDaylightDates(
+  sunriseStr: string,
+  sunsetStr: string,
+  timeZone: string,
+  localDate: LocalDateParts
+): { sunrise: Date; sunset: Date } | null {
+  const sunriseMinutes = parseHm(sunriseStr);
+  const sunsetMinutes = parseHm(sunsetStr);
+  if (sunriseMinutes === null || sunsetMinutes === null) {
+    return null;
+  }
+
+  const anchor = new Date(Date.UTC(localDate.year, localDate.month - 1, localDate.day, 0, 0, 0, 0));
+  if (Number.isNaN(anchor.getTime())) {
+    return null;
+  }
+
+  const sunrise = new Date(anchor.getTime() + sunriseMinutes * 60_000);
+  const firstOffset = offsetAt(sunrise, timeZone);
+  const sunset = new Date(sunrise.getTime() + (sunsetMinutes - sunriseMinutes) * 60_000);
+  const correctedSunset = new Date(sunset.getTime() - offsetAt(sunset, timeZone) + firstOffset);
+
+  if (correctedSunset.getTime() > sunrise.getTime()) {
+    return { sunrise, sunset: correctedSunset };
+  }
+
+  const nextDayAnchor = new Date(anchor.getTime() + 86_400_000);
+  const nextSunrise = new Date(nextDayAnchor.getTime() + sunriseMinutes * 60_000);
+  const nextSunset = new Date(nextDayAnchor.getTime() + sunsetMinutes * 60_000);
+  if (nextSunset.getTime() > nextSunrise.getTime()) {
+    return { sunrise: nextSunrise, sunset: nextSunset };
+  }
+
+  return null;
+}
+
+function parseHm(value: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  const hours = Number(match[1]);
+  const minutes = Number(match[2]);
+  if (hours > 23 || minutes > 59) {
+    return null;
+  }
+  return hours * 60 + minutes;
+}
+
+/**
+ * Offset (ms) do fuso em um instante, via Intl. Funciona independente do fuso do
+ * processo e mesmo em ambientes sem tz database (retorna fuso padrao do Brasil).
+ */
+function offsetAt(instant: Date, timeZone: string): number {
+  try {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hour12: false,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    }).formatToParts(instant);
+    const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+    const hour = read("hour") % 24;
+    const asUtc = Date.UTC(
+      read("year"),
+      read("month") - 1,
+      read("day"),
+      hour,
+      read("minute"),
+      read("second")
+    );
+    return asUtc - instant.getTime();
+  } catch {
+    return -10800_000;
+  }
+}
+
+/**
+ * Testa se um instante cai dentro de uma janela "HH:mm" no fuso informado. Sem isso,
+ * quando o processo roda em UTC (container/Vercel) o relógio da máquina deslocaria a
+ * comutação ~3h fora da hora do usuário.
+ */
+function isWithinLocalDay(
+  instant: Date,
+  timeZone: string,
+  sunriseStr: string,
+  sunsetStr: string
+): boolean {
+  const sunriseMinutes = parseHm(sunriseStr);
+  const sunsetMinutes = parseHm(sunsetStr);
+  if (sunriseMinutes === null || sunsetMinutes === null) {
+    return false;
+  }
+
+  const nowMinutes = localMinutesOfDay(instant, timeZone);
+  if (sunriseMinutes <= sunsetMinutes) {
+    return nowMinutes >= sunriseMinutes && nowMinutes <= sunsetMinutes;
+  }
+
+  // Janela atravessa a meia-noite (ex.: 23:00-05:00): valem os dois períodos.
+  return nowMinutes >= sunriseMinutes || nowMinutes <= sunsetMinutes;
+}
+
+function localMinutesOfDay(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(instant);
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  return (read("hour") % 24) * 60 + read("minute");
+}
+
+/**
+ * Milissegundos decorridos do 00:00:00.000 do dia no fuso informado, via o relógio de
+ * parede do instante (independe do fuso do processo).
+ */
+function localMillisOfDay(instant: Date, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hour12: false,
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    fractionalSecondDigits: 3,
+  }).formatToParts(instant);
+  const read = (type: string) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+  // Intl pode reportar "24" para a meia-noite no formato 24h.
+  return (read("hour") % 24) * 3_600_000 + read("minute") * 60_000 + read("second") * 1000
+    + Number(parts.find((part) => part.type === "fractionalSecond")?.value ?? 0);
+}
+
+/**
  * Exibe a hora local do local (HH:mm) a partir de "HH:mm" ou de um ISO com/sem
  * offset, lendo o relógio de parede do próprio texto (independe do fuso do processo).
  */
@@ -142,38 +386,70 @@ export function formatSolarTime(isoOrTime: string | null | undefined): string {
 export function isWithinDaylightWindow(
   sunriseStr: string | null | undefined,
   sunsetStr: string | null | undefined,
-  now: Date = new Date()
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_LOCAL_TIME_ZONE
 ): boolean {
   if (!sunriseStr || !sunsetStr) {
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    return currentMinutes >= 360 && currentMinutes <= 1080; // 06:00 - 18:00
+    return isWithinLocalDay(now, timeZone, "06:00", "18:00");
   }
 
-  // ISO (opcionalmente com offset explícito): compara INSTANTES absolutos,
-  // independente do fuso do processo. Limite superior inclusivo (<=).
-  // ponytail: ISO sem offset (formato legado) é interpretado no fuso do processo;
-  // getForecast sempre emite offset desde o fix de fuso.
+  // ISO com offset explícito: compara INSTANTES absolutos, independente do fuso do
+  // processo. Limite superior inclusivo (<=).
   if (sunriseStr.includes("T") && sunsetStr.includes("T")) {
-    const parsedSunrise = Date.parse(sunriseStr);
-    const parsedSunset = Date.parse(sunsetStr);
-    if (!isNaN(parsedSunrise) && !isNaN(parsedSunset)) {
-      const nowMs = now.getTime();
-      return nowMs >= parsedSunrise && nowMs <= parsedSunset;
+    const sunriseHasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/.test(sunriseStr);
+    const sunsetHasOffset = /(?:Z|[+-]\d{2}:?\d{2})$/.test(sunsetStr);
+    if (sunriseHasOffset && sunsetHasOffset) {
+      const parsedSunrise = Date.parse(sunriseStr);
+      const parsedSunset = Date.parse(sunsetStr);
+      if (!isNaN(parsedSunrise) && !isNaN(parsedSunset)) {
+        const nowMs = now.getTime();
+        return nowMs >= parsedSunrise && nowMs <= parsedSunset;
+      }
     }
   }
 
-  // Handle format "HH:mm"
-  const [riseH, riseM] = sunriseStr.split(":").map(Number);
-  const [setH, setM] = sunsetStr.split(":").map(Number);
-  if (!isNaN(riseH) && !isNaN(riseM) && !isNaN(setH) && !isNaN(setM)) {
-    const currentMinutes = now.getHours() * 60 + now.getMinutes();
-    const sunriseMinutes = riseH * 60 + riseM;
-    const sunsetMinutes = setH * 60 + setM;
-    return currentMinutes >= sunriseMinutes && currentMinutes <= sunsetMinutes;
+  // "HH:mm" (ou ISO sem offset, legado): interpretação por horas do local. O instante
+  // entre 00:00 e o nascer do sol pertence à tarde do dia anterior (pós-pôr).
+  const nowMillisOfDay = localMillisOfDay(now, timeZone);
+
+  const sunriseMinutes = parseHm(sunriseStr);
+  const sunsetMinutes = parseHm(sunsetStr);
+  if (sunriseMinutes === null || sunsetMinutes === null) {
+    return isWithinLocalDay(now, timeZone, "06:00", "18:00");
   }
 
-  const currentMinutes = now.getHours() * 60 + now.getMinutes();
-  return currentMinutes >= 360 && currentMinutes <= 1080;
+  const sunriseMillis = sunriseMinutes * 60_000;
+  const sunsetMillis = sunsetMinutes * 60_000;
+
+  if (sunriseMillis < sunsetMillis) {
+    // Janela dentro do mesmo dia: >= nascer e <= pôr.
+    return nowMillisOfDay >= sunriseMillis && nowMillisOfDay <= sunsetMillis;
+  }
+  if (sunriseMillis > sunsetMillis) {
+    // Janela atravessa a meia-noite (ex.: 23:00-05:00): dois períodos.
+    return nowMillisOfDay >= sunriseMillis || nowMillisOfDay <= sunsetMillis;
+  }
+  // Nascer == pôr do sol: janela de 24h, exceto o instante exato.
+  return !(nowMillisOfDay === sunriseMillis);
+}
+
+/**
+ * Janela solar do retorno de getForecast, resolvida no fuso do usuario para que
+ * `isDaylight` e o fallback de standby usem horas do local e nao do processo.
+ */
+export function toSolarWindowInTimeZone(
+  result: { sunrise?: string | null; sunset?: string | null },
+  now: Date = new Date(),
+  timeZone: string = DEFAULT_LOCAL_TIME_ZONE
+): { sunrise?: string | null; sunset?: string | null; isDaylight: boolean } {
+  const window = resolveDaylightWindowInstant(result.sunrise, result.sunset, timeZone, now);
+  return {
+    sunrise: result.sunrise ?? null,
+    sunset: result.sunset ?? null,
+    isDaylight: window
+      ? now.getTime() >= window.sunrise.getTime() && now.getTime() <= window.sunset.getTime()
+      : false,
+  };
 }
 
 interface CacheEntry {
@@ -291,8 +567,11 @@ export class OpenMeteoSolarForecastService {
     longitude: number,
     minAdaptiveThreshold = 20,
     maxAdaptiveThreshold = 50,
-    solarCapacityWatts = 400
+    solarCapacityWatts = 400,
+    options?: { timeZone?: string }
   ): Promise<SolarForecastResult> {
+    // Fuso do usuario: quando omitido usa o padrao do Brasil, nunca o fuso do processo.
+    const timeZone = options?.timeZone ?? DEFAULT_LOCAL_TIME_ZONE;
     const cacheKey = `${latitude.toFixed(2)}_${longitude.toFixed(2)}`;
     const now = Date.now();
     const cached = this.cache.get(cacheKey);
@@ -313,18 +592,24 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: metrics.peakSunHours,
         irradianceKwhM2: metrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: metrics.estimatedDailyGenerationKwh,
-        isDaylight: isWithinDaylightWindow(cached.result.sunrise, cached.result.sunset, new Date()),
+        isDaylight: isWithinDaylightWindow(
+          cached.result.sunrise,
+          cached.result.sunset,
+          new Date(),
+          timeZone
+        ),
         isCached: true,
       };
     }
 
     try {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=shortwave_radiation_sum,sunshine_duration,weathercode,sunrise,sunset&timezone=auto`;
+      // Solicita 7 dias de previsão para fallback resiliente (padrão da API é 7 dias, mas explicitamos)
+      const url = `https://api.open-meteo.com/v1/forecast?latitude=${latitude}&longitude=${longitude}&daily=shortwave_radiation_sum,sunshine_duration,weathercode,sunrise,sunset&timezone=auto&forecast_days=7`;
       const response = await fetch(url, {
         headers: {
           "User-Agent": "WattFlow-SmartEnergy/1.0",
         },
-        signal: AbortSignal.timeout(3000),
+        signal: AbortSignal.timeout(5000), // Aumentado timeout para 5s para maior resiliência
       });
 
       if (!response.ok) {
@@ -342,35 +627,41 @@ export class OpenMeteoSolarForecastService {
       const sunriseValues = daily?.sunrise as string[] | undefined;
       const sunsetValues = daily?.sunset as string[] | undefined;
 
-      const radiationMj =
-        Array.isArray(radiationValues) && typeof radiationValues[0] === "number"
-          ? radiationValues[0]
-          : 0;
+      const count = Array.isArray(dates) ? dates.length : 0;
+
+      // Constrói array de previsão multi-dia para persistência e fallback
+      const dailyForecast: SolarForecastResult["dailyForecast"] = [];
+      for (let i = 0; i < count; i++) {
+        const date = dates?.[i] ?? "";
+        const radiationMj = Array.isArray(radiationValues) && typeof radiationValues[i] === "number" ? radiationValues[i] : 0;
+        const weatherCode = Array.isArray(weatherCodes) && typeof weatherCodes[i] === "number" ? weatherCodes[i] : 0;
+        const rawSunrise = Array.isArray(sunriseValues) && typeof sunriseValues[i] === "string" ? sunriseValues[i] : null;
+        const rawSunset = Array.isArray(sunsetValues) && typeof sunsetValues[i] === "string" ? sunsetValues[i] : null;
+        const sunrise = withExplicitUtcOffset(rawSunrise, utcOffsetSeconds);
+        const sunset = withExplicitUtcOffset(rawSunset, utcOffsetSeconds);
+        const isDaylight = isWithinDaylightWindow(sunrise, sunset, new Date(), timeZone);
+
+        dailyForecast.push({
+          date,
+          sunrise,
+          sunset,
+          isDaylight,
+          radiationMj,
+          weatherCode,
+        });
+      }
+
+      // Dados do dia atual (índice 0) para compatibilidade com código existente
+      const radiationMj = dailyForecast[0]?.radiationMj ?? 0;
       const sunshineDuration =
         Array.isArray(sunshineValues) && typeof sunshineValues[0] === "number"
           ? sunshineValues[0]
           : 0;
-      const weatherCode =
-        Array.isArray(weatherCodes) && typeof weatherCodes[0] === "number"
-          ? weatherCodes[0]
-          : 0;
-      const forecastDate =
-        Array.isArray(dates) && typeof dates[0] === "string"
-          ? dates[0]
-          : new Date().toISOString().split("T")[0];
-      const sunrise = withExplicitUtcOffset(
-        Array.isArray(sunriseValues) && typeof sunriseValues[0] === "string"
-          ? sunriseValues[0]
-          : null,
-        utcOffsetSeconds
-      );
-      const sunset = withExplicitUtcOffset(
-        Array.isArray(sunsetValues) && typeof sunsetValues[0] === "string"
-          ? sunsetValues[0]
-          : null,
-        utcOffsetSeconds
-      );
-      const isDaylight = isWithinDaylightWindow(sunrise, sunset, new Date());
+      const weatherCode = dailyForecast[0]?.weatherCode ?? 0;
+      const forecastDate = dailyForecast[0]?.date ?? new Date().toISOString().split("T")[0];
+      const sunrise = dailyForecast[0]?.sunrise ?? null;
+      const sunset = dailyForecast[0]?.sunset ?? null;
+      const isDaylight = dailyForecast[0]?.isDaylight ?? false;
 
       const expectationLevel = this.calculateExpectationLevel(radiationMj);
       const effectiveTurnOffThreshold = this.calculateAdaptiveThreshold(
@@ -404,6 +695,7 @@ export class OpenMeteoSolarForecastService {
         sunrise,
         sunset,
         isDaylight,
+        dailyForecast,
       };
 
       this.cache.set(cacheKey, {
@@ -415,14 +707,21 @@ export class OpenMeteoSolarForecastService {
     } catch (error: unknown) {
       console.warn("[OpenMeteoSolarForecastService] Falha ao consultar Open-Meteo, aplicando fallback gracioso:", error);
 
+      // Tenta usar cache em memória primeiro
       if (cached) {
         return {
           ...cached.result,
-          isDaylight: isWithinDaylightWindow(cached.result.sunrise, cached.result.sunset, new Date()),
+          isDaylight: isWithinDaylightWindow(
+          cached.result.sunrise,
+          cached.result.sunset,
+          new Date(),
+          timeZone
+        ),
           isCached: true,
         };
       }
 
+      // Fallback final: usa dados hardcoded mas com timezone correto
       const fallbackLevel: SolarExpectationLevel = "SOLAR_MODERATE";
       const fallbackThreshold = Math.round(
         minAdaptiveThreshold + (maxAdaptiveThreshold - minAdaptiveThreshold) * 0.5
@@ -434,7 +733,12 @@ export class OpenMeteoSolarForecastService {
       );
       const fallbackSunrise = "06:00";
       const fallbackSunset = "18:00";
-      const fallbackIsDaylight = isWithinDaylightWindow(fallbackSunrise, fallbackSunset, new Date());
+      const fallbackIsDaylight = isWithinDaylightWindow(
+        fallbackSunrise,
+        fallbackSunset,
+        new Date(),
+        timeZone
+      );
 
       return {
         irradianceMj: fallbackRadiationMj,
@@ -452,6 +756,7 @@ export class OpenMeteoSolarForecastService {
         sunrise: fallbackSunrise,
         sunset: fallbackSunset,
         isDaylight: fallbackIsDaylight,
+        dailyForecast: [],
       };
     }
   }

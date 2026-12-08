@@ -325,3 +325,81 @@ describe("ConfigurationRepository.rollbackAtsSwitchClaim", () => {
     expect(state.atsLastSwitchedAt).toBeNull();
   });
 });
+
+describe("ConfigurationRepository.updateSolarForecast", () => {
+  const VALID_HEX_KEY = "9c3b7e14a8d250f6e1b49c73d8a205f4c6e91b3a7d5f2084b6c19e3d7a5f0821";
+
+  beforeEach(() => {
+    process.env.ENCRYPTION_KEY = VALID_HEX_KEY;
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("persiste irradianceMj, timestamp e array dailyForecast (solarForecastData) no banco", async () => {
+    const mockUpdate = vi.fn().mockResolvedValue({});
+
+    const mockPrisma = {
+      userConfiguration: {
+        update: mockUpdate,
+      },
+    } as unknown as PrismaClient;
+
+    const repo = new ConfigurationRepository(mockPrisma);
+
+    const dailyForecast = [
+      { date: "2026-12-08", sunrise: "2026-12-08T05:11:00-03:00", sunset: "2026-12-08T18:39:00-03:00", isDaylight: true },
+      { date: "2026-12-09", sunrise: "2026-12-09T05:11:00-03:00", sunset: "2026-12-09T18:40:00-03:00", isDaylight: true },
+      { date: "2026-12-10", sunrise: "2026-12-10T05:12:00-03:00", sunset: "2026-12-10T18:40:00-03:00", isDaylight: false },
+    ];
+
+    await repo.updateSolarForecast("cfg-solar-1", 19.5, dailyForecast);
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    const callArgs = mockUpdate.mock.calls[0][0];
+    expect(callArgs.where).toEqual({ id: "cfg-solar-1" });
+    expect(callArgs.data.lastSolarIrradianceMj).toBe(19.5);
+    expect(callArgs.data.lastSolarForecastCheckAt).toBeInstanceOf(Date);
+    expect(callArgs.data.solarForecastData).toEqual(dailyForecast);
+  });
+
+  it("persiste apenas irradianceMj e timestamp quando dailyForecast nao informado", async () => {
+    const mockUpdate = vi.fn().mockResolvedValue({});
+
+    const mockPrisma = {
+      userConfiguration: {
+        update: mockUpdate,
+      },
+    } as unknown as PrismaClient;
+
+    const repo = new ConfigurationRepository(mockPrisma);
+
+    await repo.updateSolarForecast("cfg-solar-2", 15.2);
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    const callArgs = mockUpdate.mock.calls[0][0];
+    expect(callArgs.where).toEqual({ id: "cfg-solar-2" });
+    expect(callArgs.data.lastSolarIrradianceMj).toBe(15.2);
+    expect(callArgs.data.lastSolarForecastCheckAt).toBeInstanceOf(Date);
+    expect(callArgs.data.solarForecastData).toBeUndefined();
+  });
+
+  it("nao persiste solarForecastData quando array vazio", async () => {
+    const mockUpdate = vi.fn().mockResolvedValue({});
+
+    const mockPrisma = {
+      userConfiguration: {
+        update: mockUpdate,
+      },
+    } as unknown as PrismaClient;
+
+    const repo = new ConfigurationRepository(mockPrisma);
+
+    await repo.updateSolarForecast("cfg-solar-3", 10.0, []);
+
+    expect(mockUpdate).toHaveBeenCalledTimes(1);
+    const callArgs = mockUpdate.mock.calls[0][0];
+    expect(callArgs.data.solarForecastData).toBeUndefined();
+  });
+});

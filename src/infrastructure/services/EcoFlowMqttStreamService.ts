@@ -14,6 +14,7 @@ import { OrchestratorSyncUseCase } from "../../application/OrchestratorSyncUseCa
 import { ConfigurationRepository } from "../repositories/ConfigurationRepository";
 import { isManualAcOverrideActive } from "../security/rateLimiter";
 import {
+  DEFAULT_LOCAL_TIME_ZONE,
   OpenMeteoSolarForecastService,
   isWithinDaylightWindow,
 } from "./OpenMeteoSolarForecastService";
@@ -260,7 +261,7 @@ export class EcoFlowMqttStreamService {
     }
 
     if (userState.isDaylightOnlyActive && !userState.sunrise) {
-      await this.refreshSolarWindow(userState);
+      await this.refreshSolarWindow(userState, streamConfig.databaseClient, streamConfig.userConfigurationId);
     }
 
     if (userState.isConnecting) {
@@ -398,13 +399,23 @@ export class EcoFlowMqttStreamService {
     if (!userState.isDaylightOnlyActive) {
       return true;
     }
-    return isWithinDaylightWindow(userState.sunrise ?? "06:00", userState.sunset ?? "18:00", new Date());
+    return isWithinDaylightWindow(
+      userState.sunrise ?? "06:00",
+      userState.sunset ?? "18:00",
+      new Date(),
+      DEFAULT_LOCAL_TIME_ZONE
+    );
   }
 
   /**
    * Resolve e atualiza a previsão solar de nascer/pôr do sol para o usuário de forma assíncrona.
+   * Aceita opcionalmente databaseClient e userConfigurationId para buscar fallback persistido.
    */
-  public async refreshSolarWindow(userState: UserMqttStreamState): Promise<void> {
+  public async refreshSolarWindow(
+    userState: UserMqttStreamState,
+    databaseClient?: PrismaClient,
+    userConfigurationId?: string
+  ): Promise<void> {
     if (
       !userState.isDaylightOnlyActive ||
       typeof userState.latitude !== "number" ||
@@ -419,7 +430,46 @@ export class EcoFlowMqttStreamService {
       userState.sunrise = forecast.sunrise ?? "06:00";
       userState.sunset = forecast.sunset ?? "18:00";
       userState.lastSolarCheckTimeMs = Date.now();
-    } catch {
+    } catch (err) {
+      console.warn("[EcoFlow MQTT] Falha ao atualizar janela solar via Open-Meteo, tentando fallback persistido:", err);
+
+      // Fallback resiliente: busca previsão multi-dia persistida no banco
+      if (databaseClient && userConfigurationId) {
+        try {
+          const config = await databaseClient.userConfiguration.findUnique({
+            where: { id: userConfigurationId },
+            select: { solarForecastData: true },
+          });
+
+          const storedForecast = config?.solarForecastData as
+            | Array<{ date: string; sunrise: string | null; sunset: string | null; isDaylight: boolean }>
+            | null;
+
+          if (storedForecast && Array.isArray(storedForecast) && storedForecast.length > 0) {
+            const now = new Date();
+            const todayStr = now.toISOString().split("T")[0];
+
+            let todayForecast = storedForecast.find((f) => f.date === todayStr);
+            if (!todayForecast) {
+              todayForecast = storedForecast[storedForecast.length - 1];
+            }
+
+            if (todayForecast && todayForecast.sunrise && todayForecast.sunset) {
+              userState.sunrise = todayForecast.sunrise;
+              userState.sunset = todayForecast.sunset;
+              userState.lastSolarCheckTimeMs = Date.now();
+              console.log(
+                `[EcoFlow MQTT] Janela solar restaurada do fallback persistido: ${todayForecast.sunrise} - ${todayForecast.sunset} (data: ${todayForecast.date})`
+              );
+              return;
+            }
+          }
+        } catch (dbErr) {
+          console.warn("[EcoFlow MQTT] Falha ao buscar fallback persistido de janela solar:", dbErr);
+        }
+      }
+
+      // Último recurso: mantém valores atuais ou usa fallback hardcoded
       if (!userState.sunrise) userState.sunrise = "06:00";
       if (!userState.sunset) userState.sunset = "18:00";
     }

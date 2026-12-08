@@ -16,6 +16,7 @@ import {
   isWithinDaylightWindow,
   SolarExpectationLevel,
   WeatherRiskAssessment,
+  DEFAULT_LOCAL_TIME_ZONE,
 } from "../infrastructure/services/OpenMeteoSolarForecastService";
 import { TariffScheduleService } from "../domain/services/TariffScheduleService";
 import { CriticalAlertService } from "../infrastructure/services/CriticalAlertService";
@@ -161,20 +162,50 @@ export class OrchestratorSyncUseCase {
             configurationRecord.longitude,
             configurationRecord.minAdaptiveThreshold,
             configurationRecord.maxAdaptiveThreshold,
-            configurationRecord.batteryCapacityWh
+            configurationRecord.batteryCapacityWh,
+            { timeZone: DEFAULT_LOCAL_TIME_ZONE }
           );
           sunriseDisplay = formatSolarTime(forecast.sunrise ?? "06:00");
           sunsetDisplay = formatSolarTime(forecast.sunset ?? "18:00");
-          isDaylight = isWithinDaylightWindow(forecast.sunrise, forecast.sunset, new Date());
+          isDaylight = isWithinDaylightWindow(forecast.sunrise, forecast.sunset, new Date(), DEFAULT_LOCAL_TIME_ZONE);
         } catch (solarErr) {
           console.warn(
-            "[OrchestratorSyncUseCase] Falha ao verificar janela solar para Daylight Only, usando fallback 06:00-18:00:",
+            "[OrchestratorSyncUseCase] Falha ao consultar Open-Meteo para Daylight Only, tentando fallback em dados persistidos:",
             solarErr
           );
-          isDaylight = isWithinDaylightWindow("06:00", "18:00", new Date());
+
+          // Fallback resiliente: usa previsão multi-dia persistida no banco (solarForecastData)
+          const storedForecast = configurationRecord.solarForecastData;
+          if (storedForecast && Array.isArray(storedForecast) && storedForecast.length > 0) {
+            const now = new Date();
+            const todayStr = now.toISOString().split("T")[0];
+
+            // Procura a previsão de hoje no array persistido
+            let todayForecast = storedForecast.find((f) => f.date === todayStr);
+
+            // Se não tem a de hoje (ex: API falhou antes de persistir hoje), pega a mais recente disponível
+            if (!todayForecast) {
+              todayForecast = storedForecast[storedForecast.length - 1];
+            }
+
+            if (todayForecast && todayForecast.sunrise && todayForecast.sunset) {
+              sunriseDisplay = formatSolarTime(todayForecast.sunrise);
+              sunsetDisplay = formatSolarTime(todayForecast.sunset);
+              isDaylight = isWithinDaylightWindow(todayForecast.sunrise, todayForecast.sunset, now, DEFAULT_LOCAL_TIME_ZONE);
+              console.log(
+                `[OrchestratorSyncUseCase] Usando fallback de janela solar persistida: ${sunriseDisplay} - ${sunsetDisplay} (data: ${todayForecast.date}, isDaylight: ${isDaylight})`
+              );
+            } else {
+              // Último recurso: fallback hardcoded com timezone correto
+              isDaylight = isWithinDaylightWindow("06:00", "18:00", now, DEFAULT_LOCAL_TIME_ZONE);
+            }
+          } else {
+            // Sem dados persistidos: fallback hardcoded com timezone correto
+            isDaylight = isWithinDaylightWindow("06:00", "18:00", new Date(), DEFAULT_LOCAL_TIME_ZONE);
+          }
         }
       } else {
-        isDaylight = isWithinDaylightWindow("06:00", "18:00", new Date());
+        isDaylight = isWithinDaylightWindow("06:00", "18:00", new Date(), DEFAULT_LOCAL_TIME_ZONE);
       }
 
       if (!isDaylight) {
@@ -708,10 +739,16 @@ export class OrchestratorSyncUseCase {
                   configurationRecord.latitude,
                   configurationRecord.longitude,
                   configurationRecord.minAdaptiveThreshold,
-                  configurationRecord.maxAdaptiveThreshold
+                  configurationRecord.maxAdaptiveThreshold,
+                  undefined,
+                  { timeZone: DEFAULT_LOCAL_TIME_ZONE }
                 );
                 if (typeof this.repository.updateSolarForecast === "function") {
-                  await this.repository.updateSolarForecast(databaseRecordId, forecast.irradianceMj);
+                  await this.repository.updateSolarForecast(
+                    databaseRecordId,
+                    forecast.irradianceMj,
+                    forecast.dailyForecast
+                  );
                 }
                 const adaptiveLower = Math.min(forecast.effectiveTurnOffThreshold, configuredUpper - 1);
                 activeThresholdPair = new AutomationThresholdPair(
@@ -754,7 +791,11 @@ export class OrchestratorSyncUseCase {
             const forecastService = OpenMeteoSolarForecastService.getInstance();
             const forecastData = await forecastService.getForecast(
               configurationRecord.latitude,
-              configurationRecord.longitude
+              configurationRecord.longitude,
+              undefined,
+              undefined,
+              undefined,
+              { timeZone: DEFAULT_LOCAL_TIME_ZONE }
             );
             if (forecastData) {
               solarForecastLevel = forecastData.expectationLevel;
@@ -1223,120 +1264,30 @@ export class OrchestratorSyncUseCase {
     notificationConfig: NotificationConfig,
     databaseRecordId: string
   ): Promise<EcoFlowAcDispatchResult> {
-    const isEnable = desiredAction.isEnableEcoFlowAc();
-    if (isEnable) {
-      if (isCurrentlyAcEnabled === true) {
-        return {
-          detailMessage: "Bateria Alta (atingiu limite superior): Saída AC EcoFlow já está LIGADA. Chave ATS mantida em Solar/Bateria.",
-          actionName: "HOLD_CURRENT_STATE",
-          didSwitchAts: false,
-        };
-      }
-      if (await this.isDuplicateAtsTransition(databaseRecordId, "ENABLE_ECOFLOW_AC")) {
-        return {
-          detailMessage: "Comutação para Solar/Bateria já executada recentemente (janela de propagação). Chave ATS mantida.",
-          actionName: "HOLD_CURRENT_STATE",
-          didSwitchAts: false,
-        };
-      }
-      if (typeof this.repository.tryClaimAtsSwitch === "function") {
-        const claim = await this.repository.tryClaimAtsSwitch(
-          databaseRecordId,
-          OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
-        );
-        if (!claim.claimed) {
-          return {
-            detailMessage: "Comutação para Solar/Bateria bloqueada por trava atômica concorrente. Chave ATS mantida.",
-            actionName: "HOLD_CURRENT_STATE",
-            didSwitchAts: false,
-          };
-        }
-      } else if (typeof this.repository.incrementAtsCycle === "function") {
-        await this.repository.incrementAtsCycle(databaseRecordId);
-      }
-
-      OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
-        actionName: "ENABLE_ECOFLOW_AC",
-        switchedAtMs: Date.now(),
-      });
-      const feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, true);
-
-      // Dispara notificação de comutação para Solar/Bateria
-      this.dispatchSafeAlert(
-        {
-          title: "ATS Comutada para Solar/Bateria",
-          message:
-            "A bateria atingiu o limite superior configurado. A saída AC da EcoFlow foi ativada e a Chave de Transferência Automática (ATS) comutou a residência para energia solar/bateria!",
-          batteryPercentage,
-          solarWatts,
-          actionState: "SOLAR_BATTERY",
-        },
-        notificationConfig
+    if (desiredAction.isEnableEcoFlowAc()) {
+      return this.switchAcOutputState(
+        true,
+        ecoflowDevice,
+        ecoflowClient,
+        isCurrentlyAcEnabled,
+        batteryPercentage,
+        solarWatts,
+        notificationConfig,
+        databaseRecordId
       );
-
-      return {
-        detailMessage: `Bateria Alta (atingiu limite superior): Saída AC EcoFlow LIGADA. A Chave ATS comutou para Solar/Bateria. [EcoFlow: ${feedback}]`,
-        actionName: "ENABLE_ECOFLOW_AC",
-        didSwitchAts: true,
-      };
     }
 
-    const isDisable = desiredAction.isDisableEcoFlowAc();
-    if (isDisable) {
-      if (isCurrentlyAcEnabled === false) {
-        return {
-          detailMessage: "Bateria Baixa (atingiu limite inferior): Saída AC EcoFlow já está DESLIGADA. Chave ATS mantida na Concessionária.",
-          actionName: "HOLD_CURRENT_STATE",
-          didSwitchAts: false,
-        };
-      }
-      if (await this.isDuplicateAtsTransition(databaseRecordId, "DISABLE_ECOFLOW_AC")) {
-        return {
-          detailMessage: "Comutação para Concessionária já executada recentemente (janela de propagação). Chave ATS mantida.",
-          actionName: "HOLD_CURRENT_STATE",
-          didSwitchAts: false,
-        };
-      }
-      if (typeof this.repository.tryClaimAtsSwitch === "function") {
-        const claim = await this.repository.tryClaimAtsSwitch(
-          databaseRecordId,
-          OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
-        );
-        if (!claim.claimed) {
-          return {
-            detailMessage: "Comutação para Concessionária bloqueada por trava atômica concorrente. Chave ATS mantida.",
-            actionName: "HOLD_CURRENT_STATE",
-            didSwitchAts: false,
-          };
-        }
-      } else if (typeof this.repository.incrementAtsCycle === "function") {
-        await this.repository.incrementAtsCycle(databaseRecordId);
-      }
-
-      OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
-        actionName: "DISABLE_ECOFLOW_AC",
-        switchedAtMs: Date.now(),
-      });
-      const feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
-
-      // Dispara notificação de comutação para a Concessionária
-      this.dispatchSafeAlert(
-        {
-          title: "ATS Comutada para Concessionária",
-          message:
-            "A bateria desceu ao limite inferior de corte. A saída AC da EcoFlow foi desligada para preservar a bateria e a Chave ATS transferiu a residência para a rede da concessionária.",
-          batteryPercentage,
-          solarWatts,
-          actionState: "GRID",
-        },
-        notificationConfig
+    if (desiredAction.isDisableEcoFlowAc()) {
+      return this.switchAcOutputState(
+        false,
+        ecoflowDevice,
+        ecoflowClient,
+        isCurrentlyAcEnabled,
+        batteryPercentage,
+        solarWatts,
+        notificationConfig,
+        databaseRecordId
       );
-
-      return {
-        detailMessage: `Bateria Baixa (atingiu limite inferior): Saída AC EcoFlow DESLIGADA. A Chave ATS comutou para a Rede Concessionária. [EcoFlow: ${feedback}]`,
-        actionName: "DISABLE_ECOFLOW_AC",
-        didSwitchAts: true,
-      };
     }
 
     return {
@@ -1344,6 +1295,149 @@ export class OrchestratorSyncUseCase {
       actionName: "HOLD_CURRENT_STATE",
       didSwitchAts: false,
     };
+  }
+
+  /**
+   * Executa (ou mantém) a comutação da ATS no caminho diurno. Assim como no caminho
+   * noturno, `EcoFlowHttpClient.setAcOutputState` sinaliza recusa apenas pela mensagem
+   * de retorno: sem checar o prefixo de falha o claim era consumido, o cache de
+   * deduplicação era marcado e o alerta GRID/Solar era disparado em cima de uma
+   * comutação que nunca aconteceu. Aqui a falha desfaz o claim e libera o retry.
+   */
+  private async switchAcOutputState(
+    targetEnabled: boolean,
+    ecoflowDevice: DeviceSerialNumber,
+    ecoflowClient: EcoFlowHttpClient,
+    isCurrentlyAcEnabled: boolean | null,
+    batteryPercentage: number,
+    solarWatts: number,
+    notificationConfig: NotificationConfig,
+    databaseRecordId: string
+  ): Promise<EcoFlowAcDispatchResult> {
+    const targetActionName = targetEnabled ? "ENABLE_ECOFLOW_AC" : "DISABLE_ECOFLOW_AC";
+
+    if (isCurrentlyAcEnabled === targetEnabled) {
+      return {
+        detailMessage: targetEnabled
+          ? "Bateria Alta (atingiu limite superior): Saída AC EcoFlow já está LIGADA. Chave ATS mantida em Solar/Bateria."
+          : "Bateria Baixa (atingiu limite inferior): Saída AC EcoFlow já está DESLIGADA. Chave ATS mantida na Concessionária.",
+        actionName: "HOLD_CURRENT_STATE",
+        didSwitchAts: false,
+      };
+    }
+
+    if (await this.isDuplicateAtsTransition(databaseRecordId, targetActionName)) {
+      return {
+        detailMessage: targetEnabled
+          ? "Comutação para Solar/Bateria já executada recentemente (janela de propagação). Chave ATS mantida."
+          : "Comutação para Concessionária já executada recentemente (janela de propagação). Chave ATS mantida.",
+        actionName: "HOLD_CURRENT_STATE",
+        didSwitchAts: false,
+      };
+    }
+
+    if (typeof this.repository.tryClaimAtsSwitch === "function") {
+      const claim = await this.repository.tryClaimAtsSwitch(
+        databaseRecordId,
+        OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+      );
+      if (!claim.claimed) {
+        return {
+          detailMessage: targetEnabled
+            ? "Comutação para Solar/Bateria bloqueada por trava atômica concorrente. Chave ATS mantida."
+            : "Comutação para Concessionária bloqueada por trava atômica concorrente. Chave ATS mantida.",
+          actionName: "HOLD_CURRENT_STATE",
+          didSwitchAts: false,
+        };
+      }
+    } else if (typeof this.repository.incrementAtsCycle === "function") {
+      await this.repository.incrementAtsCycle(databaseRecordId);
+    }
+
+    let feedback: string;
+    try {
+      feedback = await ecoflowClient.setAcOutputState(ecoflowDevice, targetEnabled);
+    } catch (switchError) {
+      await this.rollbackDaytimeAtsSwitch(databaseRecordId, targetActionName);
+      console.warn(
+        "[OrchestratorSyncUseCase] Falha ao comutar a saída AC no caminho diurno. Nova tentativa no próximo ciclo:",
+        switchError
+      );
+      return this.buildAcSwitchFailureResult(targetEnabled);
+    }
+
+    if (OrchestratorSyncUseCase.isAcCommandFailure(feedback)) {
+      await this.rollbackDaytimeAtsSwitch(databaseRecordId, targetActionName);
+      console.warn(
+        "[OrchestratorSyncUseCase] API da EcoFlow recusou a comutação da saída AC no caminho diurno. Nova tentativa no próximo ciclo:",
+        feedback
+      );
+      return this.buildAcSwitchFailureResult(targetEnabled);
+    }
+
+    OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
+      actionName: targetActionName,
+      switchedAtMs: Date.now(),
+    });
+
+    this.dispatchSafeAlert(
+      {
+        title: targetEnabled
+          ? "ATS Comutada para Solar/Bateria"
+          : "ATS Comutada para Concessionária",
+        message: targetEnabled
+          ? "A bateria atingiu o limite superior configurado. A saída AC da EcoFlow foi ativada e a Chave de Transferência Automática (ATS) comutou a residência para energia solar/bateria!"
+          : "A bateria desceu ao limite inferior de corte. A saída AC da EcoFlow foi desligada para preservar a bateria e a Chave ATS transferiu a residência para a rede da concessionária.",
+        batteryPercentage,
+        solarWatts,
+        actionState: targetEnabled ? "SOLAR_BATTERY" : "GRID",
+      },
+      notificationConfig
+    );
+
+    return {
+      detailMessage: targetEnabled
+        ? `Bateria Alta (atingiu limite superior): Saída AC EcoFlow LIGADA. A Chave ATS comutou para Solar/Bateria. [EcoFlow: ${feedback}]`
+        : `Bateria Baixa (atingiu limite inferior): Saída AC EcoFlow DESLIGADA. A Chave ATS comutou para a Rede Concessionária. [EcoFlow: ${feedback}]`,
+      actionName: targetActionName,
+      didSwitchAts: true,
+    };
+  }
+
+  private buildAcSwitchFailureResult(targetEnabled: boolean): EcoFlowAcDispatchResult {
+    return {
+      detailMessage: targetEnabled
+        ? "Falha ao ligar a saída AC da EcoFlow: a ATS permanece na Concessionária. Nova tentativa no próximo ciclo."
+        : "Falha ao desligar a saída AC da EcoFlow: a ATS permanece na bateria. Nova tentativa no próximo ciclo.",
+      actionName: "HOLD_CURRENT_STATE",
+      didSwitchAts: false,
+    };
+  }
+
+  /**
+   * Desfaz o claim diurno quando a comutação não se concretizou, incluindo o cache
+   * em memória que bloquearia a próxima tentativa pela janela de propagação.
+   */
+  private async rollbackDaytimeAtsSwitch(
+    databaseRecordId: string,
+    targetActionName: string
+  ): Promise<void> {
+    const cachedSwitch = OrchestratorSyncUseCase.lastAtsSwitchByRecordId.get(databaseRecordId);
+    if (cachedSwitch && cachedSwitch.actionName === targetActionName) {
+      OrchestratorSyncUseCase.lastAtsSwitchByRecordId.delete(databaseRecordId);
+    }
+
+    if (typeof this.repository.rollbackAtsSwitchClaim !== "function") {
+      return;
+    }
+    try {
+      await this.repository.rollbackAtsSwitchClaim(databaseRecordId, null);
+    } catch (rollbackError) {
+      console.warn(
+        "[OrchestratorSyncUseCase] Falha ao desfazer o claim da comutação da ATS no caminho diurno:",
+        rollbackError
+      );
+    }
   }
 
   private dispatchSafeAlert(

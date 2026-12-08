@@ -93,6 +93,8 @@ model UserConfiguration {
   isDaylightOnlyActive Boolean            @default(false)
   lastSolarIrradianceMj Float?
   lastSolarForecastCheckAt DateTime?
+  // Armazena previsão solar multi-dia (nascer/pôr do sol para 7 dias) como fallback resiliente
+  solarForecastData Json?
   thermalWarningThreshold Float           @default(42.0)
   thermalShutdownThreshold Float          @default(48.0)
   isThermalProtectionActive  Boolean        @default(true)
