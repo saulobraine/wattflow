@@ -9,7 +9,7 @@
     "start": "next start",
     "lint": "next lint",
     "test": "vitest run",
-    "prepare": "git config core.hooksPath .githooks",
+    "prepare": "git rev-parse --git-dir 2>/dev/null && git config core.hooksPath .githooks || echo 'prepare: not in git repo, skipping hooks config'",
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "prisma:generate": "prisma generate",
