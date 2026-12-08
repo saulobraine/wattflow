@@ -16,6 +16,7 @@ import {
 } from "../../domain/services/TariffScheduleService";
 import { BatteryHealthService } from "../../domain/services/BatteryHealthService";
 import { AggregationEngine } from "../../domain/services/AggregationEngine";
+import { loadTelemetryLogsForWindow } from "../../infrastructure/services/TelemetryRetentionService";
 
 export type { SolarExpectationLevel, TariffPeriod };
 
@@ -1083,21 +1084,10 @@ export default async function handleStatistics(
       const { year, month } = AggregationEngine.getBrasiliaParts(now);
       const startOfMonth = AggregationEngine.getBrasiliaMonthStart(year, month);
 
-      const monthLogs = await prisma.syncExecutionLog.findMany({
-        where: {
-          userConfigurationId: configuration.id,
-          executedAt: {
-            gte: startOfMonth,
-            lte: new Date(nowTimestamp),
-          },
-        },
-        select: {
-          solarInputWatts: true,
-          outputWatts: true,
-          batteryPercentage: true,
-          executedAt: true,
-        },
-        orderBy: { executedAt: "asc" },
+      const monthLogs = await loadTelemetryLogsForWindow(prisma, {
+        userConfigurationId: configuration.id,
+        windowStart: startOfMonth,
+        windowEnd: new Date(nowTimestamp),
       });
 
       if (monthLogs.length > 0) {

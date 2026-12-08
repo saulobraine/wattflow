@@ -12,7 +12,7 @@ import { prisma } from "../../../infrastructure/database/prismaClient";
 import { DEFAULT_SESSION_VALIDITY_DAYS } from "../../../domain/services/AuthenticationTokenService";
 import {
   enforceCsrfProtection,
-  extractUserFromRequest,
+  extractSessionWithMetaFromRequest,
   getAuthenticationTokenService,
   PERSISTENT_SESSION_MAX_AGE_SECONDS,
   setSessionCookie,
@@ -77,9 +77,9 @@ export default async function handleTwoFactor(
     return;
   }
 
-  let sessionUser: Awaited<ReturnType<typeof extractUserFromRequest>> = null;
+  let sessionMeta: Awaited<ReturnType<typeof extractSessionWithMetaFromRequest>> = null;
   try {
-    sessionUser = await extractUserFromRequest(request);
+    sessionMeta = await extractSessionWithMetaFromRequest(request);
   } catch (authError: unknown) {
     const authMessage =
       authError instanceof Error
@@ -92,7 +92,7 @@ export default async function handleTwoFactor(
     return;
   }
 
-  if (!sessionUser) {
+  if (!sessionMeta) {
     response.status(401).json({
       success: false,
       message: "Usuário não autenticado.",
@@ -105,7 +105,7 @@ export default async function handleTwoFactor(
   }
 
   let extractedUserId = "";
-  sessionUser.provideIdentity((userId) => {
+  sessionMeta.identity.provideIdentity((userId) => {
     extractedUserId = userId;
   });
 
@@ -273,7 +273,8 @@ export default async function handleTwoFactor(
         user.id,
         user.email,
         DEFAULT_SESSION_VALIDITY_DAYS,
-        nextTokenVersion
+        nextTokenVersion,
+        sessionMeta.jti ?? undefined
       );
       setSessionCookie(response, rotatedSession, PERSISTENT_SESSION_MAX_AGE_SECONDS);
 
@@ -322,7 +323,8 @@ export default async function handleTwoFactor(
         user.id,
         user.email,
         DEFAULT_SESSION_VALIDITY_DAYS,
-        nextTokenVersion
+        nextTokenVersion,
+        sessionMeta.jti ?? undefined
       );
       setSessionCookie(response, rotatedSession, PERSISTENT_SESSION_MAX_AGE_SECONDS);
 

@@ -14,6 +14,7 @@ import { OrchestratorSyncUseCase } from "../../application/OrchestratorSyncUseCa
 import { ConfigurationRepository } from "../repositories/ConfigurationRepository";
 import { isManualAcOverrideActive } from "../security/rateLimiter";
 import {
+  DEFAULT_LOCAL_TIME_ZONE,
   OpenMeteoSolarForecastService,
   isWithinDaylightWindow,
 } from "./OpenMeteoSolarForecastService";
@@ -29,6 +30,9 @@ export interface LiveTelemetrySnapshot {
   batteryCycles?: number | null;
   batteryVolts?: number | null;
   batteryAmps?: number | null;
+  /** Informação de MPPT (V/A) somente quando o payload do device a expõe. */
+  mpptVoltageVolts?: number | null;
+  mpptCurrentAmps?: number | null;
   deviceMaxChargeSoc?: number | null;
   deviceMinDsgSoc?: number | null;
 }
@@ -257,7 +261,7 @@ export class EcoFlowMqttStreamService {
     }
 
     if (userState.isDaylightOnlyActive && !userState.sunrise) {
-      await this.refreshSolarWindow(userState);
+      await this.refreshSolarWindow(userState, streamConfig.databaseClient, streamConfig.userConfigurationId);
     }
 
     if (userState.isConnecting) {
@@ -395,13 +399,23 @@ export class EcoFlowMqttStreamService {
     if (!userState.isDaylightOnlyActive) {
       return true;
     }
-    return isWithinDaylightWindow(userState.sunrise ?? "06:00", userState.sunset ?? "18:00", new Date());
+    return isWithinDaylightWindow(
+      userState.sunrise ?? "06:00",
+      userState.sunset ?? "18:00",
+      new Date(),
+      DEFAULT_LOCAL_TIME_ZONE
+    );
   }
 
   /**
    * Resolve e atualiza a previsão solar de nascer/pôr do sol para o usuário de forma assíncrona.
+   * Aceita opcionalmente databaseClient e userConfigurationId para buscar fallback persistido.
    */
-  public async refreshSolarWindow(userState: UserMqttStreamState): Promise<void> {
+  public async refreshSolarWindow(
+    userState: UserMqttStreamState,
+    databaseClient?: PrismaClient,
+    userConfigurationId?: string
+  ): Promise<void> {
     if (
       !userState.isDaylightOnlyActive ||
       typeof userState.latitude !== "number" ||
@@ -416,7 +430,46 @@ export class EcoFlowMqttStreamService {
       userState.sunrise = forecast.sunrise ?? "06:00";
       userState.sunset = forecast.sunset ?? "18:00";
       userState.lastSolarCheckTimeMs = Date.now();
-    } catch {
+    } catch (err) {
+      console.warn("[EcoFlow MQTT] Falha ao atualizar janela solar via Open-Meteo, tentando fallback persistido:", err);
+
+      // Fallback resiliente: busca previsão multi-dia persistida no banco
+      if (databaseClient && userConfigurationId) {
+        try {
+          const config = await databaseClient.userConfiguration.findUnique({
+            where: { id: userConfigurationId },
+            select: { solarForecastData: true },
+          });
+
+          const storedForecast = config?.solarForecastData as
+            | Array<{ date: string; sunrise: string | null; sunset: string | null; isDaylight: boolean }>
+            | null;
+
+          if (storedForecast && Array.isArray(storedForecast) && storedForecast.length > 0) {
+            const now = new Date();
+            const todayStr = now.toISOString().split("T")[0];
+
+            let todayForecast = storedForecast.find((f) => f.date === todayStr);
+            if (!todayForecast) {
+              todayForecast = storedForecast[storedForecast.length - 1];
+            }
+
+            if (todayForecast && todayForecast.sunrise && todayForecast.sunset) {
+              userState.sunrise = todayForecast.sunrise;
+              userState.sunset = todayForecast.sunset;
+              userState.lastSolarCheckTimeMs = Date.now();
+              console.log(
+                `[EcoFlow MQTT] Janela solar restaurada do fallback persistido: ${todayForecast.sunrise} - ${todayForecast.sunset} (data: ${todayForecast.date})`
+              );
+              return;
+            }
+          }
+        } catch (dbErr) {
+          console.warn("[EcoFlow MQTT] Falha ao buscar fallback persistido de janela solar:", dbErr);
+        }
+      }
+
+      // Último recurso: mantém valores atuais ou usa fallback hardcoded
       if (!userState.sunrise) userState.sunrise = "06:00";
       if (!userState.sunset) userState.sunset = "18:00";
     }
@@ -709,6 +762,8 @@ export class EcoFlowMqttStreamService {
     const extractedAmps = this.extractBatteryAmps(quotaData, parsedJson);
     const extractedMaxChargeSoc = this.extractMaxChargeSoc(quotaData, parsedJson);
     const extractedMinDsgSoc = this.extractMinDsgSoc(quotaData, parsedJson);
+    const extractedMpptVolts = this.extractMpptVolts(quotaData);
+    const extractedMpptAmps = this.extractMpptAmps(quotaData);
 
     const previousSnapshot = userState.latestTelemetry;
 
@@ -751,6 +806,10 @@ export class EcoFlowMqttStreamService {
       extractedMaxChargeSoc !== null ? extractedMaxChargeSoc : (previousSnapshot?.deviceMaxChargeSoc ?? null);
     const resolvedMinDsgSoc =
       extractedMinDsgSoc !== null ? extractedMinDsgSoc : (previousSnapshot?.deviceMinDsgSoc ?? null);
+    const resolvedMpptVolts =
+      extractedMpptVolts !== null ? extractedMpptVolts : (previousSnapshot?.mpptVoltageVolts ?? null);
+    const resolvedMpptAmps =
+      extractedMpptAmps !== null ? extractedMpptAmps : (previousSnapshot?.mpptCurrentAmps ?? null);
 
     userState.latestTelemetry = {
       batteryPercentage: resolvedBattery,
@@ -763,6 +822,8 @@ export class EcoFlowMqttStreamService {
       batteryCycles: resolvedCycles,
       batteryVolts: resolvedVolts,
       batteryAmps: resolvedAmps,
+      mpptVoltageVolts: resolvedMpptVolts,
+      mpptCurrentAmps: resolvedMpptAmps,
       deviceMaxChargeSoc: resolvedMaxChargeSoc,
       deviceMinDsgSoc: resolvedMinDsgSoc,
     };
@@ -1185,6 +1246,80 @@ export class EcoFlowMqttStreamService {
       }
     }
 
+    return null;
+  }
+
+  private extractMpptVolts(quotaData: Record<string, unknown>): number | null {
+    const directKeys = [
+      "mppt.pvVol",
+      "mppt.pvVoltage",
+      "mppt.inVol",
+      "mppt.inVoltage",
+      "mppt.vol",
+      "pvVol",
+      "pvVoltage",
+    ];
+    const direct = this.readFirstValidNumber(quotaData, directKeys, (value) => value > 0 && value < 1000);
+    if (direct !== null) {
+      return Number(direct.toFixed(2));
+    }
+
+    const mpptNested = quotaData["mppt"];
+    if (typeof mpptNested === "object" && mpptNested !== null) {
+      const nested = mpptNested as Record<string, unknown>;
+      const raw = this.readFirstValidNumber(
+        nested,
+        ["pvVol", "pvVoltage", "inVol", "inVoltage", "vol"],
+        (value) => value > 0 && value < 1000
+      );
+      if (raw !== null) {
+        return Number(raw.toFixed(2));
+      }
+    }
+    return null;
+  }
+
+  private extractMpptAmps(quotaData: Record<string, unknown>): number | null {
+    const directKeys = [
+      "mppt.pvAmp",
+      "mppt.pvCurrent",
+      "mppt.inAmp",
+      "mppt.inCurrent",
+      "mppt.amp",
+      "pvAmp",
+      "pvCurrent",
+    ];
+    const direct = this.readFirstValidNumber(quotaData, directKeys, (value) => value >= 0 && value < 1000);
+    if (direct !== null) {
+      return Number(direct.toFixed(2));
+    }
+
+    const mpptNested = quotaData["mppt"];
+    if (typeof mpptNested === "object" && mpptNested !== null) {
+      const nested = mpptNested as Record<string, unknown>;
+      const raw = this.readFirstValidNumber(
+        nested,
+        ["pvAmp", "pvCurrent", "inAmp", "inCurrent", "amp"],
+        (value) => value >= 0 && value < 1000
+      );
+      if (raw !== null) {
+        return Number(raw.toFixed(2));
+      }
+    }
+    return null;
+  }
+
+  private readFirstValidNumber(
+    data: Record<string, unknown>,
+    keys: string[],
+    isValid: (value: number) => boolean
+  ): number | null {
+    for (const key of keys) {
+      const parsed = this.parseNumericCandidate(data[key]);
+      if (parsed !== null && isValid(parsed)) {
+        return parsed;
+      }
+    }
     return null;
   }
 

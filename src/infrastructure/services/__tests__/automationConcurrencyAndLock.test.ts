@@ -343,6 +343,91 @@ describe("Automation Concurrency, Mutex & Manual Override Hierarchy", () => {
     });
   });
 
+  describe("Falha silenciosa da EcoFlow no caminho diurno (P0)", () => {
+    const buildRepo = (recordId: string) => ({
+      findActiveConfigurationByUserId: vi.fn().mockResolvedValue(buildMockConfigRecord(recordId)),
+      recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+      tryClaimAtsSwitch: vi.fn().mockResolvedValue({ claimed: true }),
+      rollbackAtsSwitchClaim: vi.fn().mockResolvedValue(undefined),
+    });
+
+    const daytimeTelemetry = {
+      batteryPercentage: 20,
+      solarWatts: 0,
+      outputWatts: 120,
+      isAcOutputEnabled: true,
+    };
+
+    it("não registra a comutação diurna quando a API recusa (mensagem sem exceção) e libera o retry", async () => {
+      const dispatchSpy = vi
+        .spyOn(NotificationDispatcher.prototype, "dispatchNotification")
+        .mockResolvedValue({
+          telegramSuccess: false,
+          whatsappSuccess: false,
+          summaryMessage: "simulada",
+        });
+
+      const repo = buildRepo("rec-day-silent-failure");
+      const useCase = new OrchestratorSyncUseCase(repo as any);
+      mockSetAcOutputState.mockResolvedValueOnce(
+        "[EcoFlow] Falha ao acionar saída AC: HTTP 503 (Service Unavailable)"
+      );
+
+      const failed = await useCase.executeSyncForUser("user-day-silent", daytimeTelemetry);
+
+      expect(failed.triggeredAction).not.toBe("DISABLE_ECOFLOW_AC");
+      expect(repo.rollbackAtsSwitchClaim).toHaveBeenCalledTimes(1);
+      expect(repo.recordExecutionLog).not.toHaveBeenCalledWith(
+        expect.anything(),
+        expect.anything(),
+        "DISABLE_ECOFLOW_AC",
+        expect.anything(),
+        expect.anything(),
+        expect.anything()
+      );
+      expect(dispatchSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({ actionState: "GRID" }),
+        expect.anything()
+      );
+
+      // Sem trava de propagação: o ciclo seguinte tenta de novo e comuta de fato.
+      const retry = await useCase.executeSyncForUser("user-day-silent", daytimeTelemetry);
+      expect(retry.triggeredAction).toBe("DISABLE_ECOFLOW_AC");
+      expect(mockSetAcOutputState).toHaveBeenCalledTimes(2);
+
+      dispatchSpy.mockRestore();
+    });
+
+    it("não registra a comutação diurna quando a API lança exceção e libera o retry", async () => {
+      const dispatchSpy = vi
+        .spyOn(NotificationDispatcher.prototype, "dispatchNotification")
+        .mockResolvedValue({
+          telegramSuccess: false,
+          whatsappSuccess: false,
+          summaryMessage: "simulada",
+        });
+
+      const repo = buildRepo("rec-day-throw");
+      const useCase = new OrchestratorSyncUseCase(repo as any);
+      mockSetAcOutputState.mockRejectedValueOnce(new Error("EcoFlow indisponível"));
+
+      const failed = await useCase.executeSyncForUser("user-day-throw", daytimeTelemetry);
+
+      expect(failed.triggeredAction).not.toBe("DISABLE_ECOFLOW_AC");
+      expect(repo.rollbackAtsSwitchClaim).toHaveBeenCalledTimes(1);
+      expect(dispatchSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({ actionState: "GRID" }),
+        expect.anything()
+      );
+
+      const retry = await useCase.executeSyncForUser("user-day-throw", daytimeTelemetry);
+      expect(retry.triggeredAction).toBe("DISABLE_ECOFLOW_AC");
+      expect(mockSetAcOutputState).toHaveBeenCalledTimes(2);
+
+      dispatchSpy.mockRestore();
+    });
+  });
+
   describe("ATS Switch & Telegram Notification Deduplication", () => {
     it("prevents duplicate DISABLE_ECOFLOW_AC switch and Telegram alert when a second sync arrives 1s later with stale isAcOutputEnabled=true", async () => {
       const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue({

@@ -2,6 +2,10 @@ import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../infrastructure/database/prismaClient";
 import { extractUserFromRequest } from "../../../infrastructure/auth/sessionHelper";
 import { EcoFlowMqttStreamService } from "../../../infrastructure/services/EcoFlowMqttStreamService";
+import {
+  buildKioskTelemetryExtras,
+  type KioskTelemetryExtras,
+} from "../../../lib/kioskTelemetry";
 
 export const config = {
   api: {
@@ -77,17 +81,35 @@ export default async function handleTelemetryStream(
     });
   }
 
-  // 1. Envio imediato da telemetria atual (snapshot de handshake)
+  // 1. Envio imediato da telemetria atual (snapshot de handshake) + contrato de Kiosk
   const initialSnapshot = streamService.getLatestTelemetry(extractedUserId);
-  response.write(`event: telemetry\ndata: ${JSON.stringify(initialSnapshot)}\n\n`);
+  let kioskExtras: KioskTelemetryExtras = await buildKioskTelemetryExtras(
+    prisma,
+    extractedUserId,
+    initialSnapshot
+  );
+  let extrasRefreshedAt = Date.now();
+  const initialPayload = initialSnapshot
+    ? { ...initialSnapshot, ...kioskExtras }
+    : null;
+  response.write(`event: telemetry\ndata: ${JSON.stringify(initialPayload)}\n\n`);
 
   // 2. Subscrição de eventos em tempo real
   const unsubscribe = streamService.subscribeTelemetry(
     extractedUserId,
     (liveSnapshot) => {
       try {
+        const isExtrasStale = Date.now() - extrasRefreshedAt >= 60000;
+        if (isExtrasStale) {
+          extrasRefreshedAt = Date.now();
+          buildKioskTelemetryExtras(prisma, extractedUserId, liveSnapshot)
+            .then((refreshedExtras) => {
+              kioskExtras = refreshedExtras;
+            })
+            .catch(() => undefined);
+        }
         response.write(
-          `event: telemetry\ndata: ${JSON.stringify(liveSnapshot)}\n\n`
+          `event: telemetry\ndata: ${JSON.stringify({ ...liveSnapshot, ...kioskExtras })}\n\n`
         );
       } catch (writeError) {
         console.warn("[SSE Stream] Falha ao despachar snapshot SSE:", writeError);

@@ -24,7 +24,7 @@ export interface StatisticsHistorySummary {
   netEnergyKwh: number;
   peakSolarWatts: number;
   peakOutputWatts: number;
-  averageBatteryPercentage: number;
+  averageBatteryPercentage: number | null;
   estimatedSavingsBrl: number;
   gridAvoidancePercentage: number;
 }
@@ -35,14 +35,14 @@ export interface StatisticsHistoryPoint {
   solarWatts: number;
   outputWatts: number;
   netWatts: number;
-  batteryPercentage: number;
+  batteryPercentage: number | null;
 }
 
 export interface TodayVsYesterdayPoint {
   time: string;
   solarWatts: number;
   outputWatts: number;
-  batteryPercentage: number;
+  batteryPercentage: number | null;
 }
 
 export interface StatisticsHistoryComparison {
@@ -255,7 +255,7 @@ export class AggregationEngine {
     let totalBatterySum = 0;
     let batteryCount = 0;
     let totalSavingsBrl = 0;
-    let lastKnownBattery = 50;
+    let lastKnownBattery: number | null = null;
 
     // Se houver algum log prévio, inicializa com o último SOC conhecido
     if (logs.length > 0) {
@@ -332,7 +332,11 @@ export class AggregationEngine {
     }
 
     const averageBatteryPercentage =
-      batteryCount > 0 ? Math.round(totalBatterySum / batteryCount) : lastKnownBattery;
+      batteryCount > 0
+        ? Math.round(totalBatterySum / batteryCount)
+        : logs.length > 0
+        ? lastKnownBattery
+        : null;
 
     const roundedSolarKwh = Number(totalSolarKwh.toFixed(2));
     const roundedConsumedKwh = Number(totalConsumedKwh.toFixed(2));
@@ -383,7 +387,7 @@ export class AggregationEngine {
     let totalBatterySum = 0;
     let batteryCount = 0;
     let totalSavingsBrl = 0;
-    let lastKnownBattery = 50;
+    let lastKnownBattery: number | null = null;
 
     if (logs.length > 0) {
       lastKnownBattery = logs[logs.length - 1].batteryPercentage;
@@ -477,7 +481,11 @@ export class AggregationEngine {
     }
 
     const averageBatteryPercentage =
-      batteryCount > 0 ? Math.round(totalBatterySum / batteryCount) : lastKnownBattery;
+      batteryCount > 0
+        ? Math.round(totalBatterySum / batteryCount)
+        : logs.length > 0
+        ? lastKnownBattery
+        : null;
 
     const roundedSolarKwh = Number(totalSolarKwh.toFixed(2));
     const roundedConsumedKwh = Number(totalConsumedKwh.toFixed(2));
@@ -540,7 +548,7 @@ export class AggregationEngine {
       Math.floor(elapsedMsToday / slotDurationMs)
     );
 
-    let lastKnownYesterdayBattery = 50;
+    let lastKnownYesterdayBattery: number | null = null;
     if (yesterdayLogs.length > 0) {
       lastKnownYesterdayBattery = yesterdayLogs[0].batteryPercentage;
     }
@@ -709,7 +717,11 @@ export class AggregationEngine {
     );
 
     const averageBatteryPercentage =
-      batteryCount > 0 ? Math.round(totalBatterySum / batteryCount) : lastKnownTodayBattery;
+      batteryCount > 0
+        ? Math.round(totalBatterySum / batteryCount)
+        : yesterdayLogs.length > 0 || todayLogs.length > 0
+        ? lastKnownTodayBattery
+        : null;
 
     const gridAvoidancePercentage =
       roundedTodayConsumedKwh > 0

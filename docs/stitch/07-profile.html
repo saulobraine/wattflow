@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="pt-BR"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0" name="viewport"/><meta content="web_standard" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{margin:0;padding:0;}body{overscroll-behavior:none;}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config={darkMode:"class",theme:{extend:{colors:{"surface-tint":"#4edea3","inverse-primary":"#006c49","primary-fixed":"#6ffbbe","on-surface-variant":"#bbcabf","on-tertiary-fixed-variant":"#004e5c","tertiary-fixed":"#acedff","tertiary-container":"#00b2d0","background":"#0e1419","surface-container-high":"#252b30","primary-container":"#10b981","on-secondary-container":"#5b3800","surface-container":"#1a2025","on-secondary-fixed-variant":"#653e00","outline":"#86948a","on-error":"#690005","surface-bright":"#343a3f","surface-container-lowest":"#090f14","on-primary-fixed":"#002113","on-secondary-fixed":"#2a1700","surface-container-highest":"#2f353b","surface":"#0e1419","inverse-on-surface":"#2b3137","on-tertiary-container":"#003f4b","on-tertiary-fixed":"#001f26","on-secondary":"#472a00","tertiary":"#4cd7f6","surface-container-low":"#161c21","secondary":"#ffb95f","secondary-container":"#ee9800","on-background":"#dde3ea","on-error-container":"#ffdad6","tertiary-fixed-dim":"#4cd7f6","surface-variant":"#2f353b","secondary-fixed":"#ffddb8","secondary-fixed-dim":"#ffb95f","on-primary-fixed-variant":"#005236","on-primary":"#003824","error":"#ffb4ab","on-tertiary":"#003640","surface-dim":"#0e1419","outline-variant":"#3c4a42","on-surface":"#dde3ea","inverse-surface":"#dde3ea","primary-fixed-dim":"#4edea3","error-container":"#93000a","on-primary-container":"#00422b","primary":"#4edea3"},borderRadius:{"DEFAULT":"0.125rem","lg":"0.25rem","xl":"0.5rem","full":"0.75rem"},spacing:{"space-lg":"1.25rem","margin-desktop":"2rem","space-xs":"0.25rem","margin-tablet":"1.5rem","space-xl":"1.75rem","space-md":"0.75rem","space-sm":"0.5rem","gutter":"1rem","margin":"1rem","gutter-desktop":"1.25rem"},fontFamily:{"telemetry-xl":["JetBrains Mono"],"headline-lg":["Inter"],"headline-xl-mobile":["Inter"],"headline-md":["Inter"],"telemetry-lg":["JetBrains Mono"],"caption":["Inter"],"body-md":["Inter"],"body-lg":["Inter"],"body-sm":["Inter"],"headline-xl":["Inter"],"telemetry-md":["JetBrains Mono"],"label-caps":["JetBrains Mono"]},fontSize:{"telemetry-xl":["30px",{lineHeight:"36px",letterSpacing:"-0.03em",fontWeight:"700"}],"headline-lg":["22px",{lineHeight:"28px",letterSpacing:"-0.015em",fontWeight:"600"}],"headline-xl-mobile":["26px",{lineHeight:"32px",letterSpacing:"-0.015em",fontWeight:"600"}],"headline-md":["18px",{lineHeight:"24px",letterSpacing:"-0.01em",fontWeight:"600"}],"telemetry-lg":["20px",{lineHeight:"26px",letterSpacing:"-0.02em",fontWeight:"600"}],"caption":["11px",{lineHeight:"14px",fontWeight:"400"}],"body-md":["13px",{lineHeight:"18px",fontWeight:"400"}],"body-lg":["15px",{lineHeight:"22px",fontWeight:"400"}],"body-sm":["12px",{lineHeight:"16px",fontWeight:"400"}],"headline-xl":["32px",{lineHeight:"40px",letterSpacing:"-0.02em",fontWeight:"600"}],"telemetry-md":["14px",{lineHeight:"20px",letterSpacing:"0",fontWeight:"500"}],"label-caps":["11px",{lineHeight:"14px",letterSpacing:"0.08em",fontWeight:"600"}]}}}};</script></head><body class="bg-background font-body-md text-on-surface antialiased min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container"><header class="fixed top-0 left-0 right-0 z-50 bg-surface-container-lowest/90 backdrop-blur-md border-b border-outline-variant/30"><div class="h-16 w-full max-w-[1600px] mx-auto px-gutter flex items-center justify-between gap-space-md"><div class="flex items-center gap-space-md shrink-0"><img alt="WattFlow Logo" class="h-8 w-auto object-contain" src="https://lh3.googleusercontent.com/aida/ALJJyrBNDKXNhHr5lvmdcO8d0c2K3C4Wpzg6KDG3Q1mLj2wE3l2KgJLF2SzX_S8tAoaqz1M4lwXJw9d5Of_5CP6JTHHEu0QFRHQFgZvk0shD_yYsqJg1Ky_VmqvvityexPhmPSFI3wXCGCv4CRmu9ezC9P5PFSrebEl5TR-y78Hg3SG5g79ox273UpBCjZ4XMg_5WK4q6MT-4xyOlUZ-YaZJwP92W41D6I6GD9CLq24E8Kc"/><div class="flex items-center gap-space-sm"><span class="font-headline-md text-headline-md font-bold tracking-tight text-on-surface">WattFlow</span><span class="font-label-caps text-label-caps px-1.5 py-0.5 rounded bg-surface-container-high text-primary border border-outline-variant/40 uppercase">v2.4 Pro</span></div></div><nav class="hidden lg:flex items-center gap-1.5 p-1 rounded-lg bg-surface-container-low border border-outline-variant/30" data-active-classes="bg-primary-container text-on-primary-container font-semibold"><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="painel" href="#">Painel</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="estatisticas" href="#">Estatísticas</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="automacoes" href="#">Automações</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="dispositivos" href="#">Dispositivos</a><a class="px-3.5 py-1.5 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors" data-path="configuracoes" href="#">Configurações</a></nav><div class="flex items-center gap-space-md shrink-0"><div class="flex items-center gap-2 px-2.5 py-1 rounded-full bg-surface-container-low border border-outline-variant/30"><span class="relative flex h-2 w-2"><span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span><span class="relative inline-flex rounded-full h-2 w-2 bg-primary"></span></span><span class="font-label-caps text-label-caps text-primary uppercase">Ao Vivo</span></div><button class="h-8 w-8 flex items-center justify-center rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface border border-outline-variant/30 transition-colors" title="Modo Kiosk" type="button"><span class="material-symbols-outlined text-[18px]">fullscreen</span></button><div class="flex items-center gap-space-sm pl-2 border-l border-outline-variant/40"><a class="flex items-center gap-2 px-2 py-1 rounded bg-surface-container-low hover:bg-surface-container-high border border-outline-variant/20 hover:border-outline-variant/40 transition-colors group" data-path="perfil-e-seguranca" href="#" title="Perfil e Segurança"><div class="w-8 h-8 rounded-full bg-primary flex items-center justify-center"><span class="material-symbols-outlined text-on-primary text-[18px]">person</span></div><span class="font-body-sm text-body-sm text-on-surface group-hover:text-primary font-medium hidden sm:inline-block transition-colors">Saulo Braine</span></a><button class="h-8 w-8 flex items-center justify-center rounded bg-surface-container-low hover:bg-surface-container-high text-on-surface-variant hover:text-error border border-outline-variant/30 transition-colors" title="Sair" type="button"><span class="material-symbols-outlined text-[18px]">logout</span></button></div></div></div></header><main class="w-full max-w-[1600px] mx-auto px-gutter pt-16 flex-1 bg-background"><div class="flex flex-col w-full pb-16 space-y-6">
+<!-- ========================================== -->
+<!-- 1. CABEÇALHO DA PÁGINA / TELEMETRY STATUS  -->
+<!-- ========================================== -->
+<section class="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 border-b border-outline-variant/30">
+<div class="space-y-1">
+<div class="flex flex-wrap items-center gap-2.5">
+<h1 class="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">Perfil e Segurança</h1>
+<span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/40 font-label-caps text-label-caps text-primary uppercase">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+          IDENTIDADE &amp; ACESSO FIDO2
+        </span>
+</div>
+<p class="font-telemetry-md text-caption text-on-surface-variant flex flex-wrap items-center gap-x-2">
+<span class="text-primary font-semibold">ID.USR-88219</span>
+<span class="text-outline-variant">•</span>
+<span class="font-mono text-outline">HASH SHA-256 [0x7F4A...B91E]</span>
+<span class="text-outline-variant hidden sm:inline">•</span>
+<span class="text-on-surface-variant/80 hidden sm:inline">Gerenciamento unificado de credenciais criptográficas, sessões ativas e autenticação de hardware.</span>
+</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<div class="flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container-low border border-primary/20 shadow-sm">
+<span class="material-symbols-outlined text-primary text-[18px]">lock</span>
+<div class="flex flex-col">
+<span class="font-label-caps text-[10px] text-on-surface-variant leading-none">CANAL CRIPTOGRAFADO</span>
+<span class="font-label-caps text-label-caps text-primary uppercase font-bold tracking-wider">SESSÃO TLS 1.3</span>
+</div>
+</div>
+</div>
+</section>
+<!-- ========================================== -->
+<!-- 2. BANNER DE IDENTIDADE & POSTURA SEG      -->
+<!-- ========================================== -->
+<section class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm relative overflow-hidden">
+<!-- Fundo sutil de instrumentação industrial -->
+<div class="absolute -right-16 -top-16 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none"></div>
+<div class="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+<!-- Identidade do Operador -->
+<div class="flex items-start sm:items-center gap-4">
+<div class="relative shrink-0">
+<div class="w-16 h-16 rounded-full bg-surface-container-highest border-2 border-primary/40 flex items-center justify-center shadow-inner">
+<span class="font-headline-lg text-primary font-bold text-2xl tracking-tighter">S</span>
+</div>
+<span class="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-primary border-2 border-surface-container-low flex items-center justify-center" title="Operador Conectado">
+<span class="w-1.5 h-1.5 rounded-full bg-surface-container-lowest"></span>
+</span>
+</div>
+<div class="space-y-1.5">
+<div class="flex flex-wrap items-center gap-2">
+<span class="font-headline-md text-headline-md font-bold text-on-surface">Saulo Braine</span>
+<span class="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-label-caps text-label-caps font-semibold">
+              ADMINISTRADOR MASTER (SUPERUSER)
+            </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-3 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">mail</span>
+              saulobraine@outlook.com
+            </span>
+<span class="text-outline-variant">•</span>
+<span class="flex items-center gap-1">
+<span class="material-symbols-outlined text-[15px] text-outline">calendar_today</span>
+              Membro desde Jan/2024
+            </span>
+<span class="text-outline-variant">•</span>
+<span class="flex items-center gap-1 text-primary">
+<span class="material-symbols-outlined text-[15px]">router</span>
+              ATS Hub Local Node #01
+            </span>
+</div>
+</div>
+</div>
+<!-- Métricas Compactas de Postura de Segurança -->
+<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 lg:border-l lg:border-outline-variant/30 lg:pl-6 shrink-0">
+<!-- 2FA Pill -->
+<div class="flex items-center justify-between sm:justify-start gap-3 px-3 py-2 rounded bg-surface-container border border-secondary/30">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary animate-pulse"></span>
+<div>
+<p class="font-label-caps text-[10px] text-on-surface-variant leading-none">2FA / TOTP</p>
+<p class="font-telemetry-md text-body-sm font-semibold text-secondary">DESATIVADO</p>
+</div>
+</div>
+<span class="font-caption text-caption text-secondary/80 bg-secondary/10 px-1.5 py-0.5 rounded">Risco Alto</span>
+</div>
+<!-- Passkeys Pill -->
+<div class="flex items-center justify-between sm:justify-start gap-3 px-3 py-2 rounded bg-surface-container border border-outline-variant/30">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-outline"></span>
+<div>
+<p class="font-label-caps text-[10px] text-on-surface-variant leading-none">CHAVES FÍSICAS</p>
+<p class="font-telemetry-md text-body-sm font-semibold text-on-surface">0 PASSKEYS</p>
+</div>
+</div>
+<span class="font-caption text-caption text-outline bg-surface-container-high px-1.5 py-0.5 rounded">FIDO2 Ausente</span>
+</div>
+<!-- Nível Geral de Blindagem -->
+<div class="px-3 py-2 rounded bg-surface-container border border-outline-variant/30 min-w-[190px] space-y-1.5">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-[10px] text-on-surface-variant">BLINDAGEM GERAL</span>
+<span class="font-telemetry-md text-body-sm font-bold text-secondary">42% (Básico)</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden flex">
+<div class="h-full bg-secondary transition-all duration-500" style="width: 42%;"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- ========================================== -->
+<!-- 3. GRID PRINCIPAL (2 COLUNAS BESPOKE)      -->
+<!-- ========================================== -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+<!-- ---------------------------------------- -->
+<!-- COLUNA ESQUERDA: DADOS E SENHA MESTRA    -->
+<!-- ---------------------------------------- -->
+<div class="space-y-6">
+<!-- Card 1: Dados Pessoais e E-mail -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+<div class="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">badge</span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">Dados Pessoais e E-mail</h2>
+</div>
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30">
+            CONTA PRINCIPAL
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Informações cadastrais e endereço de correio eletrônico vinculado a disparos de telemetria crítica, transição de barramento ATS e relatórios semanais.
+        </p>
+<form class="space-y-4" onsubmit="event.preventDefault();">
+<!-- Campo Nome -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<label class="font-label-caps text-label-caps text-on-surface-variant" for="input-fullname">NOME COMPLETO</label>
+<span class="font-caption text-caption text-outline">VISÍVEL NO KIOSK E LOGS</span>
+</div>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">person</span>
+<input class="w-full pl-9 pr-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-body-md text-body-md text-on-surface transition-colors" id="input-fullname" type="text" value="Saulo Braine"/>
+</div>
+</div>
+<!-- Campo E-mail -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<label class="font-label-caps text-label-caps text-on-surface-variant" for="input-email">ENDEREÇO DE E-MAIL</label>
+<span class="inline-flex items-center gap-1 font-label-caps text-[10px] text-primary px-1.5 py-0.2 rounded bg-primary/10 border border-primary/30">
+<span class="material-symbols-outlined text-[12px]">verified</span> VERIFICADO
+              </span>
+</div>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">mail</span>
+<input class="w-full pl-9 pr-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-telemetry-md text-body-md text-on-surface transition-colors" id="input-email" type="email" value="saulobraine@outlook.com"/>
+</div>
+</div>
+<!-- Campo Fuso Horário -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<label class="font-label-caps text-label-caps text-on-surface-variant" for="input-timezone">FUSO HORÁRIO OPERACIONAL</label>
+<span class="font-caption text-caption text-outline">SINCRONIA RTC / NTP</span>
+</div>
+<div class="relative flex items-center">
+<span class="material-symbols-outlined absolute left-3 text-outline text-[18px]">schedule</span>
+<input class="w-full pl-9 pr-3 py-2 rounded bg-surface-container/60 border border-outline-variant/30 font-body-sm text-body-sm text-on-surface-variant cursor-not-allowed select-none" id="input-timezone" readonly="" type="text" value="America/Sao_Paulo (UTC-03:00 - Horário de Brasília)"/>
+</div>
+</div>
+<!-- Rodapé do Card Dados -->
+<div class="pt-3 border-t border-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<span class="font-caption text-caption text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[14px]">sync</span>
+              Última sincronização: hoje às 14:32
+            </span>
+<button class="px-4 py-2 rounded bg-primary hover:bg-primary-fixed-dim text-on-primary font-body-sm font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95" type="submit">
+<span class="material-symbols-outlined text-[18px]">save</span>
+              Salvar Alterações
+            </button>
+</div>
+</form>
+</div>
+<!-- Card 2: Senha & Segurança -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+<div class="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">key</span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">Segurança &amp; Alteração de Senha</h2>
+</div>
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30">
+            POLÍTICA ESTREITA
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Atualize sua credencial mestra de console. Em micro-redes autônomas com hardware EcoFlow em barramento contínuo, credenciais com baixa entropia representam risco operacional direto.
+        </p>
+<form class="space-y-4" onsubmit="event.preventDefault();">
+<!-- Senha Atual -->
+<div class="space-y-1.5">
+<label class="font-label-caps text-label-caps text-on-surface-variant" for="input-curr-pwd">SENHA ATUAL</label>
+<div class="relative flex items-center">
+<input class="w-full px-3 py-2 pr-10 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-telemetry-md text-body-md text-on-surface tracking-wider" id="input-curr-pwd" type="password" value="MasterPassword1234!"/>
+<button class="absolute right-2.5 p-1 text-outline hover:text-on-surface transition-colors" onclick="togglePasswordVisibility('input-curr-pwd', this)" title="Alternar Visibilidade" type="button">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+</button>
+</div>
+</div>
+<!-- Nova Senha -->
+<div class="space-y-1.5">
+<div class="flex justify-between items-center">
+<label class="font-label-caps text-label-caps text-on-surface-variant" for="input-new-pwd">NOVA SENHA</label>
+<span class="font-caption text-caption text-outline">12 a 128 caracteres, alfanumérico e símbolos</span>
+</div>
+<div class="relative flex items-center">
+<input class="w-full px-3 py-2 pr-10 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-telemetry-md text-body-md text-on-surface" id="input-new-pwd" placeholder="Insira a nova senha de alta entropia" type="password"/>
+<button class="absolute right-2.5 p-1 text-outline hover:text-on-surface transition-colors" onclick="togglePasswordVisibility('input-new-pwd', this)" title="Alternar Visibilidade" type="button">
+<span class="material-symbols-outlined text-[18px]">visibility</span>
+</button>
+</div>
+<!-- Medidor de Força da Senha -->
+<div class="pt-1.5 space-y-2">
+<div class="flex items-center justify-between">
+<span class="font-label-caps text-[10px] text-on-surface-variant">FORÇA CRIPTOGRÁFICA</span>
+<span class="font-label-caps text-label-caps text-secondary font-bold">MODERADA (68 BITS)</span>
+</div>
+<!-- Barra segmentada em estilo hardware -->
+<div class="grid grid-cols-4 gap-1.5 h-1.5">
+<div class="rounded-full bg-primary h-full"></div>
+<div class="rounded-full bg-primary h-full"></div>
+<div class="rounded-full bg-secondary h-full"></div>
+<div class="rounded-full bg-surface-container-highest h-full"></div>
+</div>
+<!-- Checklist de Requisitos -->
+<div class="grid grid-cols-2 gap-2 pt-1 font-body-sm text-caption text-on-surface-variant">
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Mínimo 12 caracteres</span>
+</div>
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Maiúsculas e minúsculas</span>
+</div>
+<div class="flex items-center gap-1.5 text-primary">
+<span class="material-symbols-outlined text-[14px]">check_circle</span>
+<span>Números (0-9)</span>
+</div>
+<div class="flex items-center gap-1.5 text-outline">
+<span class="material-symbols-outlined text-[14px]">radio_button_unchecked</span>
+<span>Símbolo especial (!@#$%)</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Confirmar Senha -->
+<div class="space-y-1.5">
+<label class="font-label-caps text-label-caps text-on-surface-variant" for="input-confirm-pwd">CONFIRMAR NOVA SENHA</label>
+<input class="w-full px-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-telemetry-md text-body-md text-on-surface" id="input-confirm-pwd" placeholder="Repita exatamente a nova senha" type="password"/>
+</div>
+<div class="pt-3 border-t border-outline-variant/20 flex justify-end">
+<button class="px-4 py-2 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-on-surface font-body-sm font-semibold transition-colors flex items-center gap-1.5 active:scale-95" type="submit">
+<span class="material-symbols-outlined text-[18px] text-primary">key</span>
+              Atualizar Senha de Acesso
+            </button>
+</div>
+</form>
+</div>
+</div>
+<!-- ---------------------------------------- -->
+<!-- COLUNA DIREITA: 2FA / TOTP E PASSKEYS    -->
+<!-- ---------------------------------------- -->
+<div class="space-y-6">
+<!-- Card 1: 2FA TOTP -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+<div class="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-secondary text-[20px]">security</span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">Autenticação em Duas Etapas (2FA)</h2>
+</div>
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-secondary/10 text-secondary border border-secondary/30">
+            DESATIVADO
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Proteja o console exigindo um código TOTP de 6 dígitos gerado via app autenticador móvel (Google Authenticator, 1Password, Bitwarden ou Yubico Auth).
+        </p>
+<!-- Alerta Crítico ATS -->
+<div class="rounded-lg bg-surface-container p-3.5 border border-secondary/30 flex gap-3 items-start">
+<span class="material-symbols-outlined text-secondary text-[20px] shrink-0 mt-0.5">warning</span>
+<div class="space-y-1">
+<p class="font-label-caps text-label-caps text-secondary font-bold">REQUISITO OPERACIONAL CRÍTICO</p>
+<p class="font-body-sm text-caption text-on-surface leading-relaxed">
+              A comutação manual remota de relés ATS e a injeção reversa na rede das baterias EcoFlow Power Ocean exigem confirmação biométrica ou 2FA ativo para prevenir chaveamento indevido sob carga.
+            </p>
+</div>
+</div>
+<!-- Box de Provisionamento TOTP com QR Code Vetorial Inline -->
+<div class="rounded-lg bg-surface-container-lowest p-4 border border-outline-variant/30 flex flex-col sm:flex-row items-center gap-5">
+<!-- QR Code estilizado minimalista em SVG -->
+<div class="p-2 bg-surface-container-high rounded border border-outline-variant/40 shrink-0 flex items-center justify-center">
+<svg class="w-28 h-28 text-primary" fill="currentColor" viewbox="0 0 120 120">
+<!-- Moldura do QR Code com cantos característicos de localização -->
+<rect fill="none" height="30" rx="3" stroke="currentColor" stroke-width="4" width="30" x="10" y="10"></rect>
+<rect height="14" rx="1" width="14" x="18" y="18"></rect>
+<rect fill="none" height="30" rx="3" stroke="currentColor" stroke-width="4" width="30" x="80" y="10"></rect>
+<rect height="14" rx="1" width="14" x="88" y="18"></rect>
+<rect fill="none" height="30" rx="3" stroke="currentColor" stroke-width="4" width="30" x="10" y="80"></rect>
+<rect height="14" rx="1" width="14" x="18" y="88"></rect>
+<!-- Matriz binária simulada de alta fidelidade visual -->
+<rect height="6" width="6" x="46" y="12"></rect>
+<rect height="6" width="6" x="58" y="12"></rect>
+<rect height="6" width="6" x="46" y="24"></rect>
+<rect height="6" width="6" x="66" y="24"></rect>
+<rect height="6" width="6" x="54" y="34"></rect>
+<rect height="6" width="6" x="12" y="46"></rect>
+<rect height="6" width="6" x="24" y="46"></rect>
+<rect height="6" width="6" x="12" y="58"></rect>
+<rect height="6" width="6" x="34" y="58"></rect>
+<rect height="8" width="8" x="46" y="46"></rect>
+<rect height="8" width="8" x="62" y="46"></rect>
+<rect height="8" width="8" x="54" y="58"></rect>
+<rect height="8" width="8" x="74" y="58"></rect>
+<rect height="8" width="8" x="46" y="70"></rect>
+<rect height="8" width="8" x="66" y="70"></rect>
+<rect height="6" width="6" x="86" y="46"></rect>
+<rect height="6" width="6" x="98" y="46"></rect>
+<rect height="6" width="6" x="86" y="58"></rect>
+<rect height="6" width="6" x="102" y="68"></rect>
+<rect height="6" width="6" x="46" y="86"></rect>
+<rect height="6" width="6" x="60" y="86"></rect>
+<rect height="6" width="6" x="74" y="86"></rect>
+<rect height="6" width="6" x="54" y="98"></rect>
+<rect height="6" width="6" x="68" y="98"></rect>
+<rect height="8" width="8" x="86" y="86"></rect>
+<rect height="8" width="8" x="98" y="98"></rect>
+</svg>
+</div>
+<div class="space-y-2 flex-1 w-full text-center sm:text-left">
+<span class="font-label-caps text-[10px] text-on-surface-variant">CHAVE DE CONFIGURAÇÃO MANUAL</span>
+<div class="flex items-center justify-between gap-2 p-2 rounded bg-surface-container border border-outline-variant/40">
+<span class="font-telemetry-md text-body-sm font-semibold text-primary tracking-widest select-all" id="totp-secret-key">WF-TOTP-88219-SEC</span>
+<button class="p-1 rounded hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors" onclick="navigator.clipboard.writeText('WF-TOTP-88219-SEC')" title="Copiar Chave Secreta" type="button">
+<span class="material-symbols-outlined text-[16px]">content_copy</span>
+</button>
+</div>
+<p class="font-caption text-[11px] text-outline">
+              Digitalize no Google Authenticator ou insira o segredo alfanumérico manualmente.
+            </p>
+</div>
+</div>
+<div class="pt-3 border-t border-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<a class="font-caption text-caption text-primary hover:underline flex items-center gap-1" href="#">
+            Como funciona o 2FA no WattFlow?
+            <span class="material-symbols-outlined text-[13px]">arrow_forward</span>
+</a>
+<button class="px-4 py-2 rounded bg-surface-container hover:bg-secondary/20 border border-secondary/50 text-secondary font-body-sm font-semibold transition-colors flex items-center justify-center gap-1.5 active:scale-95 shadow-sm" type="button">
+<span class="material-symbols-outlined text-[18px]">verified_user</span>
+            Configurar Autenticação em 2 Etapas
+          </button>
+</div>
+</div>
+<!-- Card 2: Passkeys / Hardware FIDO2 -->
+<div class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+<div class="flex items-center justify-between border-b border-outline-variant/20 pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">fingerprint</span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">Chaves de Acesso (Passkeys / Biometria)</h2>
+</div>
+<span class="font-label-caps text-label-caps px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/30">
+            FIDO2 / WEBAUTHN
+          </span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+          Faça login instantâneo usando Touch ID, Face ID, Windows Hello ou chaves criptográficas físicas de hardware (YubiKey 5 Series / Google Titan).
+        </p>
+<!-- Empty State Passkeys -->
+<div class="rounded-lg bg-surface-container p-6 border border-dashed border-outline-variant/40 flex flex-col items-center text-center space-y-3">
+<div class="w-12 h-12 rounded-full bg-surface-container-high border border-outline-variant/30 flex items-center justify-center text-outline">
+<span class="material-symbols-outlined text-[24px]">usb</span>
+</div>
+<div class="space-y-1 max-w-sm">
+<p class="font-headline-md text-body-lg font-semibold text-on-surface">Nenhuma chave de acesso vinculada no momento</p>
+<p class="font-body-sm text-caption text-on-surface-variant">
+              Cadastre seu dispositivo atual ou chave de segurança USB/NFC para dispensar totalmente o uso de senhas mestras.
+            </p>
+</div>
+<button class="px-4 py-2 rounded bg-primary hover:bg-primary-fixed-dim text-on-primary font-body-sm font-semibold transition-colors flex items-center gap-1.5 shadow-sm active:scale-95" type="button">
+<span class="material-symbols-outlined text-[18px]">add_circle</span>
+            Criar Nova Passkey
+          </button>
+</div>
+<div class="pt-2 border-t border-outline-variant/20 flex items-center justify-between">
+<div class="flex items-center gap-2 text-outline font-caption text-[11px]">
+<span class="material-symbols-outlined text-[14px]">info</span>
+<span>Compatível com Chrome, Safari, Edge, Android Keystore, iOS Secure Enclave e hardware Titan Security / YubiKey 5 Series.</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ========================================== -->
+<!-- 4. SEÇÃO TRANSVERSAL: SESSÕES ATIVAS       -->
+<!-- ========================================== -->
+<section class="rounded-xl bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-4">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-outline-variant/20 pb-3">
+<div class="space-y-0.5">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-primary text-[20px]">devices</span>
+<h2 class="font-headline-md text-headline-md font-semibold text-on-surface">Sessões Ativas e Dispositivos Autorizados</h2>
+</div>
+<p class="font-body-sm text-caption text-on-surface-variant">
+          Nós e painéis conectados que detêm tokens autorizados para comando e telemetria de microrrede.
+        </p>
+</div>
+<button class="px-3 py-1.5 rounded bg-error/10 hover:bg-error/20 border border-error/30 text-error font-body-sm text-caption font-semibold transition-colors flex items-center gap-1.5 self-start sm:self-auto" type="button">
+<span class="material-symbols-outlined text-[16px]">logout</span>
+        Encerrar Todas as Outras Sessões
+      </button>
+</div>
+<!-- Lista de Sessões -->
+<div class="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+<!-- Sessão Atual -->
+<div class="rounded-lg bg-surface-container p-4 border border-primary/30 flex items-start justify-between gap-3 relative overflow-hidden">
+<div class="flex items-start gap-3.5">
+<div class="p-2.5 rounded bg-surface-container-high text-primary border border-primary/20 shrink-0">
+<span class="material-symbols-outlined text-[20px]">laptop_mac</span>
+</div>
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface">MacBook Pro • Chrome 124</span>
+<span class="px-1.5 py-0.2 rounded bg-primary/20 text-primary font-label-caps text-[10px] font-bold">ESTA SESSÃO</span>
+</div>
+<p class="font-telemetry-md text-caption text-on-surface-variant">
+              IP: 189.40.112.84 • São Paulo, Brasil
+            </p>
+<p class="font-caption text-[11px] text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px] text-primary">verified_user</span>
+              Cripto: TLS_AES_256_GCM_SHA384
+            </p>
+</div>
+</div>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/10 border border-primary/30 text-primary font-label-caps text-[10px]">
+<span class="w-1.5 h-1.5 rounded-full bg-primary animate-pulse"></span>
+          Ativo Agora
+        </span>
+</div>
+<!-- Kiosk Local -->
+<div class="rounded-lg bg-surface-container p-4 border border-outline-variant/30 flex items-start justify-between gap-3">
+<div class="flex items-start gap-3.5">
+<div class="p-2.5 rounded bg-surface-container-high text-on-surface-variant border border-outline-variant/30 shrink-0">
+<span class="material-symbols-outlined text-[20px]">terminal</span>
+</div>
+<div class="space-y-1">
+<div class="flex items-center gap-2">
+<span class="font-body-md text-body-md font-semibold text-on-surface">Painel Kiosk Wall Touch</span>
+<span class="px-1.5 py-0.2 rounded bg-surface-container-high text-outline font-label-caps text-[10px]">LOCAL ATS</span>
+</div>
+<p class="font-telemetry-md text-caption text-on-surface-variant">
+              IP: 192.168.1.150 (Subnet Local Isolada)
+            </p>
+<p class="font-caption text-[11px] text-outline flex items-center gap-1">
+<span class="material-symbols-outlined text-[13px]">history</span>
+              Conectado há 12 min • Node #01
+            </p>
+</div>
+</div>
+<button class="p-1 rounded text-outline hover:text-error hover:bg-surface-container-high transition-colors" title="Revogar Sessão" type="button">
+<span class="material-symbols-outlined text-[18px]">close</span>
+</button>
+</div>
+</div>
+</section>
+</div>
+<script>
+  function togglePasswordVisibility(inputId, buttonElement) {
+    const input = document.getElementById(inputId);
+    if (!input) return;
+    const icon = buttonElement.querySelector('.material-symbols-outlined');
+    if (input.type === 'password') {
+      input.type = 'text';
+      if (icon) icon.textContent = 'visibility_off';
+    } else {
+      input.type = 'password';
+      if (icon) icon.textContent = 'visibility';
+    }
+  }
+</script></main><footer class="w-full border-t border-outline-variant/20 bg-surface-container-lowest/60 py-space-md"><div class="w-full max-w-[1600px] mx-auto px-gutter flex flex-col sm:flex-row items-center justify-between gap-space-sm"><div class="flex items-center gap-space-sm"><span class="font-label-caps text-label-caps text-on-surface-variant">SISTEMA ATS INTEGRADO • ECOFLOW POWER OCEAN</span></div><div class="font-caption text-caption text-outline">© 2024 WattFlow Inc. Telemetria e Controle Industrial de Energia.</div></div></footer></body></html>

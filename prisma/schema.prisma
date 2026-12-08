@@ -24,8 +24,25 @@ model User {
   userConfiguration       UserConfiguration?
   passkeys                UserPasskey[]
   webPushSubscriptions    WebPushSubscription[]
+  sessions                Session[]
 
   @@map("users")
+}
+
+model Session {
+  id         String    @id @default(uuid())
+  userId     String
+  jti        String    @unique
+  userAgent  String?
+  ip         String?
+  createdAt  DateTime  @default(now())
+  lastSeenAt DateTime  @default(now())
+  revokedAt  DateTime?
+  expiresAt  DateTime
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("sessions")
 }
 
 model UserPasskey {
@@ -76,6 +93,8 @@ model UserConfiguration {
   isDaylightOnlyActive Boolean            @default(false)
   lastSolarIrradianceMj Float?
   lastSolarForecastCheckAt DateTime?
+  // Armazena previsão solar multi-dia (nascer/pôr do sol para 7 dias) como fallback resiliente
+  solarForecastData Json?
   thermalWarningThreshold Float           @default(42.0)
   thermalShutdownThreshold Float          @default(48.0)
   isThermalProtectionActive  Boolean        @default(true)
@@ -137,6 +156,13 @@ model UserConfiguration {
   annualEnergyInflationRate     Float              @default(6.5)
   targetPaybackYears            Float              @default(3.0)
   capexNotes                    String?
+  // Fase "estático -> dinâmico": estados avançados que antes só existiam na UI
+  hysteresisWindowMinutes    Int                @default(12)
+  dailyReportMetricGeneration Boolean            @default(true)
+  dailyReportMetricSavings   Boolean            @default(true)
+  dailyReportMetricAtsCycles Boolean            @default(true)
+  dailyReportMetricSoc       Boolean            @default(true)
+  criticalAlertChannel       String             @default("#wattflow-alertas-criticos")
   applianceProfiles          ApplianceLoadProfile[]
   telegramBotToken     String             @default("")
   telegramChatId       String             @default("")
@@ -147,6 +173,8 @@ model UserConfiguration {
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   syncExecutionLogs    SyncExecutionLog[]
+  telemetryHourlyAggregates TelemetryHourlyAggregate[]
+  telemetryDailyAggregates  TelemetryDailyAggregate[]
 
   @@map("user_configurations")
 }
@@ -183,6 +211,62 @@ model SyncExecutionLog {
   @@index([userConfigurationId, executedAt])
   @@index([executedAt])
   @@map("sync_execution_logs")
+}
+
+/// Agregado horário de telemetria (retenção de longo prazo após podar o log bruto).
+model TelemetryHourlyAggregate {
+  id                    String   @id @default(uuid())
+  userConfigurationId   String
+  bucketStart           DateTime
+  avgSolarInputWatts    Float
+  avgOutputWatts        Float
+  avgBatteryPercentage  Float
+  avgBatteryTempCelsius Float?
+  minSoc                Int?
+  maxSoc                Int?
+  minTempCelsius        Float?
+  maxTempCelsius        Float?
+  solarKwh              Float
+  consumptionKwh        Float
+  sampleCount           Int
+  acOnMinutes           Int
+  firstAt               DateTime
+  lastAt                DateTime
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  userConfiguration     UserConfiguration @relation(fields: [userConfigurationId], references: [id], onDelete: Cascade)
+
+  @@unique([userConfigurationId, bucketStart])
+  @@index([bucketStart])
+  @@map("telemetry_hourly_aggregates")
+}
+
+/// Agregado diário de telemetria, rolado a partir do horário (retenção indefinida).
+model TelemetryDailyAggregate {
+  id                    String   @id @default(uuid())
+  userConfigurationId   String
+  bucketStart           DateTime
+  avgSolarInputWatts    Float
+  avgOutputWatts        Float
+  avgBatteryPercentage  Float
+  avgBatteryTempCelsius Float?
+  minSoc                Int?
+  maxSoc                Int?
+  minTempCelsius        Float?
+  maxTempCelsius        Float?
+  solarKwh              Float
+  consumptionKwh        Float
+  sampleCount           Int
+  acOnMinutes           Int
+  firstAt               DateTime
+  lastAt                DateTime
+  createdAt             DateTime @default(now())
+  updatedAt             DateTime @updatedAt
+  userConfiguration     UserConfiguration @relation(fields: [userConfigurationId], references: [id], onDelete: Cascade)
+
+  @@unique([userConfigurationId, bucketStart])
+  @@index([bucketStart])
+  @@map("telemetry_daily_aggregates")
 }
 
 model WebPushSubscription {

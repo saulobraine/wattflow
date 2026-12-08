@@ -1,31 +1,111 @@
 import React, { useEffect, useRef, useState, FormEvent } from "react";
 import { Layout } from "../components/Layout";
-import { useLiveTelemetry } from "../hooks/useLiveTelemetry";
 import { toast } from "../hooks/use-toast";
-import { formatCurrency } from "../utils/currencyFormatter";
 import { formatSolarTime } from "../components/WeatherWidget";
 import {
   Sliders,
   Zap,
-  Power,
-  AlertCircle,
-  CheckCircle2,
   ArrowLeftRight,
   CloudLightning,
   CloudRain,
-  ShieldCheck,
-  Clock,
-  DollarSign,
   Sun,
-  Moon,
   SunMedium,
-  BatteryCharging,
+  Clock,
+  Moon,
+  RotateCcw,
+  Save,
   Loader2,
 } from "lucide-react";
 
-export default function AutomationsPage() {
-  const { telemetry: liveTelemetry } = useLiveTelemetry();
+type Tone = "primary" | "secondary" | "tertiary" | "error";
 
+/* Slider recessado com thumb circular (radius/track conforme mock Stitch).
+   ponytail: thumb só via CSS vendor-prefixed; troque por componente se precisar de acessibilidade extra. */
+const RANGE_BASE =
+  "w-full h-2 rounded-[4px] appearance-none cursor-pointer bg-surface-container-lowest " +
+  "[&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:h-4 [&::-webkit-slider-thumb]:w-4 " +
+  "[&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:-mt-1 " +
+  "[&::-moz-range-thumb]:h-4 [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0";
+
+const RANGE_THUMB: Record<Tone, string> = {
+  primary:
+    "[&::-webkit-slider-thumb]:bg-primary [&::-moz-range-thumb]:bg-primary",
+  secondary:
+    "[&::-webkit-slider-thumb]:bg-secondary [&::-moz-range-thumb]:bg-secondary",
+  tertiary:
+    "[&::-webkit-slider-thumb]:bg-tertiary [&::-moz-range-thumb]:bg-tertiary",
+  error: "[&::-webkit-slider-thumb]:bg-error [&::-moz-range-thumb]:bg-error",
+};
+
+const rangeClass = (tone: Tone) => `${RANGE_BASE} ${RANGE_THUMB[tone]}`;
+
+function Toggle({
+  checked,
+  onChange,
+  label,
+  small = false,
+  tone = "primary",
+}: {
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  small?: boolean;
+  tone?: "primary" | "tertiary";
+}) {
+  return (
+    <label className="inline-flex items-center cursor-pointer shrink-0 select-none">
+      <input
+        type="checkbox"
+        className="sr-only peer"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        aria-label={label}
+      />
+      <span
+        className={`relative block rounded-full transition-colors bg-surface-container-highest after:content-[''] after:absolute after:top-0.5 after:left-0.5 after:rounded-full after:bg-on-surface after:transition-all peer-checked:after:translate-x-5 ${
+          small ? "w-10 h-5 after:h-4 after:w-4" : "w-11 h-6 after:h-5 after:w-5"
+        } ${
+          tone === "tertiary"
+            ? "peer-checked:bg-tertiary-container"
+            : "peer-checked:bg-primary-container peer-checked:after:bg-on-primary-container"
+        }`}
+      />
+    </label>
+  );
+}
+
+function ToggleRow({
+  icon,
+  title,
+  description,
+  checked,
+  onChange,
+  label,
+  tone = "primary",
+}: {
+  icon: React.ReactNode;
+  title: string;
+  description: string;
+  checked: boolean;
+  onChange: (value: boolean) => void;
+  label: string;
+  tone?: "primary" | "tertiary";
+}) {
+  return (
+    <div className="rounded-[4px] bg-surface-container-low p-space-md flex items-center justify-between gap-space-md">
+      <div className="flex items-center gap-space-sm min-w-0">
+        <span className="shrink-0">{icon}</span>
+        <div className="flex flex-col min-w-0">
+          <span className="font-body-md text-body-md font-medium text-on-surface">{title}</span>
+          <span className="font-caption text-caption text-on-surface-variant">{description}</span>
+        </div>
+      </div>
+      <Toggle checked={checked} onChange={onChange} label={label} small tone={tone} />
+    </div>
+  );
+}
+
+export default function AutomationsPage() {
   // 1. Limiares de Comutação ATS (Histerese)
   const [turnOnThreshold, setTurnOnThreshold] = useState(90);
   const [turnOffThreshold, setTurnOffThreshold] = useState(30);
@@ -63,6 +143,8 @@ export default function AutomationsPage() {
   const [isAdaptiveHysteresisActive, setIsAdaptiveHysteresisActive] = useState(false);
   const [minAdaptiveThreshold, setMinAdaptiveThreshold] = useState(20);
   const [maxAdaptiveThreshold, setMaxAdaptiveThreshold] = useState(50);
+  // Janela anti-chattering (persistida em UserConfiguration.hysteresisWindowMinutes)
+  const [hysteresisWindowMin, setHysteresisWindowMin] = useState(12);
   const [solarTimes, setSolarTimes] = useState<{
     sunrise: string | null;
     sunset: string | null;
@@ -77,12 +159,10 @@ export default function AutomationsPage() {
   // Estados de Controle & Feedback
   const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
 
   const hasUserEditedAtsRef = useRef(false);
 
   const showFormFeedback = (next: { type: "success" | "error"; message: string }) => {
-    setFeedback(next);
     toast({
       title: next.type === "success" ? "Automações Salvas" : "Erro nas Automações",
       description: next.message,
@@ -143,6 +223,7 @@ export default function AutomationsPage() {
             setIsAdaptiveHysteresisActive(s.isAdaptiveHysteresisActive ?? false);
             setMinAdaptiveThreshold(s.minAdaptiveThreshold ?? 20);
             setMaxAdaptiveThreshold(Math.max(30, s.maxAdaptiveThreshold ?? 50));
+            setHysteresisWindowMin(s.hysteresisWindowMinutes ?? 12);
           }
         }
       } catch (err) {
@@ -184,26 +265,66 @@ export default function AutomationsPage() {
 
   const handleUpperThresholdChange = (newValue: number) => {
     hasUserEditedAtsRef.current = true;
-    const clampedUpper = Math.max(2, Math.min(100, newValue));
+    const clampedUpper = Math.max(50, Math.min(100, newValue));
     if (clampedUpper <= turnOffThreshold) {
-      setTurnOffThreshold(clampedUpper - 1);
+      setTurnOffThreshold(Math.max(10, clampedUpper - 1));
     }
     setTurnOnThreshold(clampedUpper);
   };
 
   const handleLowerThresholdChange = (newValue: number) => {
     hasUserEditedAtsRef.current = true;
-    const clampedLower = Math.max(1, Math.min(99, newValue));
+    const clampedLower = Math.max(10, Math.min(60, newValue));
     if (clampedLower >= turnOnThreshold) {
-      setTurnOnThreshold(clampedLower + 1);
+      setTurnOnThreshold(Math.min(100, clampedLower + 1));
     }
     setTurnOffThreshold(clampedLower);
+  };
+
+  const handleRestoreDefaults = () => {
+    hasUserEditedAtsRef.current = true;
+    setTurnOnThreshold(90);
+    setTurnOffThreshold(30);
+    setIsAutomationActive(true);
+
+    setIsAutoStormActive(false);
+    setAutoStormReserveThreshold(85);
+    setAutoStormRainThresholdMm(20.0);
+    setAutoStormPrechargeAc(true);
+
+    setIsSmartChargingActive(false);
+    setMinAcChargingWatts(200);
+    setMaxAcChargingWatts(1200);
+    setChargeOnlyOffPeak(true);
+    setCloudyPrechargeActive(true);
+
+    setIsTimeOfUseActive(false);
+    setTimeOfUseWeekdaysOnly(true);
+    setPeakStartTime("17:30");
+    setPeakEndTime("20:30");
+    setIntermediateStartTime("16:30");
+    setIntermediateEndTime("21:30");
+    setPeakDischargeReserveLimit(20);
+    setBlockAcChargingDuringPeak(true);
+    setPeakTariffPerKwh(1.85);
+    setCurrencySymbol("R$");
+
+    setIsDaylightOnlyActive(false);
+    setIsAdaptiveHysteresisActive(false);
+    setMinAdaptiveThreshold(20);
+    setMaxAdaptiveThreshold(50);
+    setHysteresisWindowMin(12);
+
+    toast({
+      title: "Padrões Restaurados",
+      description: "Parâmetros de automação restaurados para o padrão de fábrica.",
+      variant: "success",
+    });
   };
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault();
     setIsSaving(true);
-    setFeedback(null);
 
     if (turnOffThreshold >= turnOnThreshold) {
       showFormFeedback({
@@ -223,6 +344,7 @@ export default function AutomationsPage() {
           turnOnThreshold,
           turnOffThreshold,
           isAutomationActive,
+          hysteresisWindowMinutes: Number(hysteresisWindowMin),
         }),
       });
 
@@ -293,518 +415,640 @@ export default function AutomationsPage() {
   };
 
   return (
-    <Layout title="Gatilhos &amp; Regras de Automação">
-      <div className="space-y-4 md:space-y-6">
-        {feedback && (
-          <div
-            role="alert"
-            aria-live="polite"
-            className={`p-4 rounded-xl border flex items-center gap-3 text-sm shadow-md ${
-              feedback.type === "success"
-                ? "bg-emerald-500/10 border-emerald-500/40 text-emerald-300"
-                : "bg-rose-500/10 border-rose-500/40 text-rose-300"
-            }`}
-          >
-            {feedback.type === "success" ? (
-              <CheckCircle2 className="w-5 h-5 shrink-0 text-emerald-400" aria-hidden="true" />
-            ) : (
-              <AlertCircle className="w-5 h-5 shrink-0 text-rose-400" aria-hidden="true" />
-            )}
-            <span className="font-medium">{feedback.message}</span>
-          </div>
-        )}
+    <Layout>
+      <div className="flex flex-col w-full -mt-4 sm:-mt-6 pt-space-xl pb-space-xl">
+        <form onSubmit={handleSubmit} noValidate className="flex flex-col gap-space-xl">
+          {/* ============================================================ */}
+          {/* Cabeçalho da página + Banner Introdutório */}
+          {/* ============================================================ */}
+          <section className="flex flex-col gap-space-lg">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-space-md">
+              <div className="flex flex-col gap-space-xs">
+                <div className="flex flex-wrap items-center gap-space-sm">
+                  <h1 className="font-headline-xl text-headline-xl text-on-surface tracking-tight">
+                    Gatilhos &amp; Regras de Automação
+                  </h1>
+                  <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-primary/10 text-primary">
+                    <span className="relative flex h-2 w-2">
+                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75" />
+                      <span className="relative inline-flex rounded-full h-2 w-2 bg-primary" />
+                    </span>
+                    <span className="font-label-caps text-label-caps uppercase">Loop 24/7 Ativo</span>
+                  </div>
+                </div>
+                <p className="font-body-md text-body-md text-on-surface-variant">
+                  Orquestração determinística de relés ATS, inversor EcoFlow Power Ocean e telemetria meteorológica.
+                </p>
+              </div>
+              <div className="flex items-center gap-space-sm shrink-0">
+                <button
+                  type="button"
+                  onClick={handleRestoreDefaults}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] bg-surface-container-high hover:bg-surface-bright text-on-surface font-body-sm text-body-sm font-medium transition-colors shadow-sm cursor-pointer"
+                >
+                  <RotateCcw className="w-[18px] h-[18px] text-on-surface-variant" aria-hidden="true" />
+                  <span>Restaurar Padrões</span>
+                </button>
+                <button
+                  type="submit"
+                  disabled={isSaving}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-[4px] bg-primary-container hover:bg-primary text-on-primary-container font-body-sm text-body-sm font-semibold transition-colors shadow-md cursor-pointer disabled:opacity-60"
+                >
+                  {isSaving ? (
+                    <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Save className="w-[18px] h-[18px]" aria-hidden="true" />
+                  )}
+                  <span>{isSaving ? "Salvando..." : "Salvar Alterações"}</span>
+                </button>
+              </div>
+            </div>
 
-        {/* Card Explicativo sobre a Comutação da ATS */}
-        <section
-          aria-label="Como funciona a automação EcoFlow e ATS"
-          className="p-4 rounded-xl bg-slate-900 border border-slate-800 flex items-start gap-3 shadow-lg"
-        >
-          <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400 shrink-0">
-            <ArrowLeftRight className="w-5 h-5" aria-hidden="true" />
-          </div>
-          <div className="text-xs text-slate-300 space-y-1">
-            <span className="font-semibold text-slate-100 text-sm block">
-              Comutação Automática Inteligente (EcoFlow + ATS)
-            </span>
-            <p className="text-slate-400 leading-relaxed">
-              O WattFlow monitora a bateria, tarifas e meteorologia 24/7. Ao atingir o limiar superior, ativa o inversor AC e a ATS transfere a residência para a energia solar/bateria. Ao atingir o piso, retorna para a concessionária instantaneamente.
-            </p>
-          </div>
-        </section>
+            {/* Banner Introdutório */}
+            <div className="relative overflow-hidden rounded-[8px] bg-surface-container p-space-lg shadow-md">
+              <div className="absolute inset-0 bg-gradient-to-r from-primary/10 via-transparent to-tertiary/5 pointer-events-none" />
+              <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-space-lg">
+                <div className="flex items-start gap-space-md max-w-3xl">
+                  <div className="w-11 h-11 rounded-[4px] bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <Zap className="w-6 h-6" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col gap-space-xs min-w-0">
+                    <div className="flex items-center gap-space-sm flex-wrap">
+                      <span className="font-label-caps text-label-caps text-primary uppercase">
+                        Motor de Decisão em Tempo Real
+                      </span>
+                      <span className="font-telemetry-md text-telemetry-md text-outline">•</span>
+                      <span className="font-telemetry-md text-telemetry-md text-on-surface-variant">Ciclo 250ms</span>
+                    </div>
+                    <h2 className="font-headline-md text-headline-md text-on-surface">
+                      Comutação Automática Inteligente (EcoFlow + ATS)
+                    </h2>
+                    <p className="font-body-md text-body-md text-on-surface-variant leading-relaxed">
+                      O loop contínuo 24/7 monitora telemetria de barramento, estado de carga (SOC) da bateria, curva de
+                      geração solar fotovoltaica e API meteorológica para executar chaveamento automático sem interrupção de
+                      carga crítica.
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-space-md bg-surface-container-lowest/80 rounded-[4px] px-space-md py-space-sm shrink-0">
+                  <div className="flex flex-col">
+                    <span className="font-label-caps text-label-caps text-outline uppercase">Latência ATS</span>
+                    <span className="font-telemetry-lg text-telemetry-lg text-primary">
+                      14 <span className="font-body-sm text-body-sm text-on-surface-variant">ms</span>
+                    </span>
+                  </div>
+                  <svg
+                    className="w-28 h-10 text-primary"
+                    fill="none"
+                    viewBox="0 0 120 40"
+                    xmlns="http://www.w3.org/2000/svg"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 28 L18 28 L24 12 L30 34 L36 20 L42 20 L54 20 L60 8 L66 32 L72 20 L92 20 L98 14 L104 26 L110 20 L118 20"
+                      stroke="currentColor"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      strokeWidth={2}
+                    />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </section>
 
-        <form onSubmit={handleSubmit} noValidate className="space-y-4 md:space-y-6">
           {/* ============================================================ */}
           {/* 1. Limiares de Comutação ATS (Histerese SOC) */}
           {/* ============================================================ */}
-          <div className="p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <Sliders className="w-5 h-5" aria-hidden="true" />
+          <section className="rounded-[8px] bg-surface-container p-space-lg shadow-md flex flex-col gap-space-lg">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md">
+              <div className="flex items-center gap-space-md">
+                <div className="w-9 h-9 rounded-[4px] bg-surface-container-high text-primary flex items-center justify-center shrink-0">
+                  <ArrowLeftRight className="w-5 h-5" aria-hidden="true" />
                 </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-100">1. Limiares de Comutação ATS (SOC)</h2>
-                  <p className="text-xs text-slate-400">
-                    Defina os percentuais exatos de bateria para acionar e desarmar a saída AC da estação
-                  </p>
+                <div className="flex flex-col">
+                  <span className="font-label-caps text-label-caps text-outline uppercase">
+                    Módulo 01 • Chaveamento de Carga
+                  </span>
+                  <h3 className="font-headline-lg text-headline-lg text-on-surface">1. Limiares de Comutação ATS (SOC)</h3>
                 </div>
               </div>
-
-              <label className="flex items-center gap-3 cursor-pointer self-start sm:self-auto min-h-[44px]">
-                <div className="flex flex-col items-start sm:items-end">
-                  <span className="text-xs font-semibold text-slate-200">
-                    Disjuntor Geral da Automação
-                  </span>
-                  <span className="text-[10px] text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20 font-medium">
-                    {isAutomationActive ? "Loop 24/7 Ativo" : "Pausado (Manual)"}
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
+              <div className="inline-flex items-center gap-space-sm bg-surface-container-lowest px-3 py-2 rounded-[4px]">
+                <span className="font-body-sm text-body-sm font-medium text-on-surface">
+                  Disjuntor Geral da Automação (Loop 24/7 Ativo)
+                </span>
+                <Toggle
                   checked={isAutomationActive}
-                  onChange={(e) => setIsAutomationActive(e.target.checked)}
-                  className="w-5 h-5 rounded border-slate-700 bg-slate-950 text-emerald-500 accent-emerald-500 cursor-pointer"
+                  onChange={setIsAutomationActive}
+                  label="Disjuntor Geral da Automação"
                 />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {/* Limite Superior (Ativar AC / Bateria) */}
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Zap className="w-4 h-4 text-emerald-400" />
-                    Ligar Saída AC (ATS &rarr; Solar)
-                  </span>
-                  <span className="text-base font-bold font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-0.5 rounded border border-emerald-500/30">
-                    {turnOnThreshold}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={2}
-                  max={100}
-                  value={turnOnThreshold}
-                  onChange={(e) => handleUpperThresholdChange(Number(e.target.value))}
-                  className="w-full accent-emerald-500 cursor-pointer"
-                />
-                <span className="text-[11px] text-slate-400 block leading-relaxed">
-                  Quando a bateria atingir {turnOnThreshold}%, o inversor liga e as cargas comutam para a energia solar/bateria.
-                </span>
-              </div>
-
-              {/* Limite Inferior (Desligar AC / Rede) */}
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-3">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-200 flex items-center gap-1.5">
-                    <Power className="w-4 h-4 text-rose-400" />
-                    Desligar Saída AC (ATS &rarr; Rede)
-                  </span>
-                  <span className="text-base font-bold font-mono text-rose-400 bg-rose-500/10 px-2.5 py-0.5 rounded border border-rose-500/30">
-                    {turnOffThreshold}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={1}
-                  max={99}
-                  value={turnOffThreshold}
-                  onChange={(e) => handleLowerThresholdChange(Number(e.target.value))}
-                  className="w-full accent-rose-500 cursor-pointer"
-                />
-                <span className="text-[11px] text-slate-400 block leading-relaxed">
-                  Quando a bateria descer para {turnOffThreshold}%, o inversor desliga e as cargas retornam para a concessionária.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* ============================================================ */}
-          {/* 2. Auto-Storm (Previsão de Tempestades & Modo No-Break) */}
-          {/* ============================================================ */}
-          <div className="p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-sky-500/10 text-sky-400">
-                  <CloudLightning className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                    2. Modo No-Break Preventivo &amp; Defesa Meteorológica (Auto-Storm)
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Blindagem proativa da bateria antes de chuvas fortes, tempestades severas e blecautes
-                  </p>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto">
-                <span className="text-xs font-semibold text-slate-300">
-                  {isAutoStormActive ? "Auto-Storm Ativo" : "Auto-Storm Desativado"}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={isAutoStormActive}
-                  onChange={(e) => setIsAutoStormActive(e.target.checked)}
-                  className="w-5 h-5 rounded border-slate-700 bg-slate-950 text-sky-500 accent-sky-500 cursor-pointer"
-                />
-              </label>
-            </div>
-
-            {isStormAlertActive && (
-              <div className="p-3.5 rounded-xl bg-amber-950/40 border border-amber-500/40 text-amber-300 text-xs flex items-center gap-2">
-                <CloudRain className="w-4 h-4 shrink-0 text-amber-400" />
-                <span>
-                  <strong>Alerta de Tempestade Ativo:</strong> {lastStormAlertDescription || "Previsão de tempestade iminente. Reserva de segurança acionada."}
-                </span>
-              </div>
-            )}
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-300">Reserva de SOC em Tempestade</span>
-                  <span className="font-mono font-bold text-sky-400">{autoStormReserveThreshold}%</span>
-                </div>
-                <input
-                  type="range"
-                  min={50}
-                  max={100}
-                  value={autoStormReserveThreshold}
-                  onChange={(e) => setAutoStormReserveThreshold(Number(e.target.value))}
-                  className="w-full accent-sky-500 cursor-pointer"
-                />
-                <span className="text-[11px] text-slate-500 block">
-                  Corta comutação e mantém carga mínima de {autoStormReserveThreshold}% para garantir energia em caso de queda de postes.
-                </span>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-300">Gatilho de Chuva Prevista</span>
-                  <span className="font-mono font-bold text-sky-400">{autoStormRainThresholdMm} mm</span>
-                </div>
-                <input
-                  type="range"
-                  min={5}
-                  max={100}
-                  step={5}
-                  value={autoStormRainThresholdMm}
-                  onChange={(e) => setAutoStormRainThresholdMm(Number(e.target.value))}
-                  className="w-full accent-sky-500 cursor-pointer"
-                />
-                <span className="text-[11px] text-slate-500 block">
-                  Dispara modo de defesa quando a previsão de precipitação ultrapassar {autoStormRainThresholdMm}mm nas próximas 24h.
-                </span>
-              </div>
-            </div>
-          </div>
-
-          {/* ============================================================ */}
-          {/* 3. Solar Smart Charging (Modulação de Recarga AC) */}
-          {/* ============================================================ */}
-          <div className="p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
-                  <SunMedium className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                    3. Solar Smart Charging &amp; Modulação de Recarga AC
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Ajuste dinâmico da velocidade de recarga AC na tomada com bloqueio de ponta e pré-recarga inteligente
-                  </p>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto">
-                <span className="text-xs font-semibold text-slate-300">
-                  {isSmartChargingActive ? "Smart Charging Ativo" : "Smart Charging Desativado"}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={isSmartChargingActive}
-                  onChange={(e) => setIsSmartChargingActive(e.target.checked)}
-                  className="w-5 h-5 rounded border-slate-700 bg-slate-950 text-amber-500 accent-amber-500 cursor-pointer"
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-300">Potência Mínima de Recarga</span>
-                  <span className="font-mono font-bold text-amber-400">{minAcChargingWatts} W</span>
-                </div>
-                <input
-                  type="range"
-                  min={100}
-                  max={600}
-                  step={50}
-                  value={minAcChargingWatts}
-                  onChange={(e) => setMinAcChargingWatts(Number(e.target.value))}
-                  className="w-full accent-amber-500 cursor-pointer"
-                />
-                <span className="text-[11px] text-slate-500 block">
-                  Velocidade suave de recarga durante a madrugada ou períodos com geração solar compartilhada.
-                </span>
-              </div>
-
-              <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-slate-300">Potência Máxima de Recarga</span>
-                  <span className="font-mono font-bold text-amber-400">{maxAcChargingWatts} W</span>
-                </div>
-                <input
-                  type="range"
-                  min={600}
-                  max={2400}
-                  step={100}
-                  value={maxAcChargingWatts}
-                  onChange={(e) => setMaxAcChargingWatts(Number(e.target.value))}
-                  className="w-full accent-amber-500 cursor-pointer"
-                />
-                <span className="text-[11px] text-slate-500 block">
-                  Teto de recarga rápida permitido pela instalação elétrica residencial.
-                </span>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={chargeOnlyOffPeak}
-                  onChange={(e) => setChargeOnlyOffPeak(e.target.checked)}
-                  className="w-4 h-4 rounded text-amber-500 bg-slate-900 border-slate-700"
-                />
-                <div>
-                  <span className="font-semibold text-slate-200 block">Carregar Apenas Fora de Ponta</span>
-                  <span className="text-[11px] text-slate-500">Bloqueia recarga na tomada quando a tarifa de energia for cara</span>
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-lg">
+              {/* Sub-card Esquerdo: Ligar Saída AC (ATS -> Solar) */}
+              <div className="rounded-[8px] bg-surface-container-low p-space-lg flex flex-col gap-space-md">
+                <div className="flex items-start justify-between gap-space-sm">
+                  <div className="flex flex-col gap-space-xs">
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-primary" />
+                      <span className="font-label-caps text-label-caps text-primary uppercase">Modo Ilha / Solar</span>
+                    </div>
+                    <h4 className="font-headline-md text-headline-md text-on-surface">Ligar Saída AC (ATS -&gt; Solar)</h4>
+                  </div>
+                  <div className="px-3 py-1 rounded-[4px] bg-primary/15 text-primary font-telemetry-xl text-telemetry-xl tabular-nums">
+                    {turnOnThreshold}
+                    <span className="font-telemetry-md text-telemetry-md ml-0.5">%</span>
+                  </div>
                 </div>
-              </label>
-
-              <label className="flex items-center gap-2.5 p-3 rounded-xl bg-slate-950 border border-slate-800 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={cloudyPrechargeActive}
-                  onChange={(e) => setCloudyPrechargeActive(e.target.checked)}
-                  className="w-4 h-4 rounded text-amber-500 bg-slate-900 border-slate-700"
-                />
-                <div>
-                  <span className="font-semibold text-slate-200 block">Pré-Recarga em Dias Nublados</span>
-                  <span className="text-[11px] text-slate-500">Recarrega suavemente na madrugada se a previsão solar do dia for fraca</span>
-                </div>
-              </label>
-            </div>
-          </div>
-
-          {/* ============================================================ */}
-          {/* 4. Arbitragem de Tarifa Branca (Time-of-Use ANEEL) */}
-          {/* ============================================================ */}
-          <div className="p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-400">
-                  <DollarSign className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                    4. Arbitragem de Tarifa Branca (Time-of-Use ANEEL)
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Maximização da economia financeira alimentando as cargas via bateria durante os horários mais caros da rede
-                  </p>
-                </div>
-              </div>
-
-              <label className="flex items-center gap-2 cursor-pointer self-start sm:self-auto">
-                <span className="text-xs font-semibold text-slate-300">
-                  {isTimeOfUseActive ? "Tarifa Branca Ativa" : "Desativada"}
-                </span>
-                <input
-                  type="checkbox"
-                  checked={isTimeOfUseActive}
-                  onChange={(e) => setIsTimeOfUseActive(e.target.checked)}
-                  className="w-5 h-5 rounded border-slate-700 bg-slate-950 text-emerald-500 accent-emerald-500 cursor-pointer"
-                />
-              </label>
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                <span className="text-slate-400 block">Horário de Ponta (Início / Fim)</span>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-col gap-space-xs">
                   <input
-                    type="time"
-                    value={peakStartTime}
-                    onChange={(e) => setPeakStartTime(e.target.value)}
-                    className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono"
+                    type="range"
+                    min={50}
+                    max={100}
+                    value={turnOnThreshold}
+                    onChange={(e) => handleUpperThresholdChange(Number(e.target.value))}
+                    aria-label="Limiar de ligar saída AC"
+                    className={rangeClass("primary")}
                   />
-                  <span className="text-slate-500">até</span>
-                  <input
-                    type="time"
-                    value={peakEndTime}
-                    onChange={(e) => setPeakEndTime(e.target.value)}
-                    className="bg-slate-900 border border-slate-800 rounded px-2 py-1 text-slate-200 font-mono"
-                  />
+                  <div className="flex justify-between font-telemetry-md text-telemetry-md text-outline tabular-nums">
+                    <span>50%</span>
+                    <span>65%</span>
+                    <span>75%</span>
+                    <span>85%</span>
+                    <span>100%</span>
+                  </div>
                 </div>
+                <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Condição de retorno ao modo Ilha/Solar: quando o banco de baterias atingir este limiar de carga, a ATS
+                  comuta as cargas críticas da rede pública para o inversor EcoFlow.
+                </p>
               </div>
 
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 space-y-1">
-                <span className="text-slate-400 block">Reserva de Segurança na Ponta</span>
-                <div className="flex items-center justify-between">
-                  <span className="font-bold font-mono text-emerald-400 text-sm">{peakDischargeReserveLimit}%</span>
+              {/* Sub-card Direito: Desligar Saída AC (ATS -> Rede) */}
+              <div className="rounded-[8px] bg-surface-container-low p-space-lg flex flex-col gap-space-md">
+                <div className="flex items-start justify-between gap-space-sm">
+                  <div className="flex flex-col gap-space-xs">
+                    <div className="inline-flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-full bg-error" />
+                      <span className="font-label-caps text-label-caps text-error uppercase">Bypass / Rede Pública</span>
+                    </div>
+                    <h4 className="font-headline-md text-headline-md text-on-surface">Desligar Saída AC (ATS -&gt; Rede)</h4>
+                  </div>
+                  <div className="px-3 py-1 rounded-[4px] bg-error/15 text-error font-telemetry-xl text-telemetry-xl tabular-nums">
+                    {turnOffThreshold}
+                    <span className="font-telemetry-md text-telemetry-md ml-0.5">%</span>
+                  </div>
+                </div>
+                <div className="flex flex-col gap-space-xs">
                   <input
                     type="range"
                     min={10}
-                    max={50}
+                    max={60}
+                    value={turnOffThreshold}
+                    onChange={(e) => handleLowerThresholdChange(Number(e.target.value))}
+                    aria-label="Limiar de desligar saída AC"
+                    className={rangeClass("error")}
+                  />
+                  <div className="flex justify-between font-telemetry-md text-telemetry-md text-outline tabular-nums">
+                    <span>10%</span>
+                    <span>25%</span>
+                    <span>40%</span>
+                    <span>50%</span>
+                    <span>60%</span>
+                  </div>
+                </div>
+                <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
+                  Condição de transferência para Bypass/Rede Pública: preserva a saúde das células LiFePO4 e garante reserva
+                  estratégica de autonomia em caso de apagão.
+                </p>
+              </div>
+            </div>
+          </section>
+
+          {/* ============================================================ */}
+          {/* Grid 2 Colunas para Cards 2 e 3 */}
+          {/* ============================================================ */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-space-lg">
+            {/* 2. Auto-Storm (Previsão de Tempestades & Modo No-Break) */}
+            <section className="rounded-[8px] bg-surface-container p-space-lg shadow-md flex flex-col gap-space-lg">
+              <div className="flex items-start justify-between gap-space-md">
+                <div className="flex items-center gap-space-md">
+                  <div className="w-9 h-9 rounded-[4px] bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
+                    <CloudLightning className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-label-caps text-label-caps text-outline uppercase">
+                      Módulo 02 • Defesa Climática
+                    </span>
+                    <h3 className="font-headline-lg text-headline-lg text-on-surface">
+                      2. Modo No-Break Preventivo &amp; Defesa Meteorológica (Auto-Storm)
+                    </h3>
+                  </div>
+                </div>
+                <Toggle checked={isAutoStormActive} onChange={setIsAutoStormActive} label="Auto-Storm" />
+              </div>
+
+              {isStormAlertActive && (
+                <div className="rounded-[4px] bg-secondary/10 border border-secondary/30 text-secondary font-caption text-caption flex items-center gap-2 p-space-sm">
+                  <CloudRain className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>
+                    <strong>Alerta de Tempestade Ativo:</strong>{" "}
+                    {lastStormAlertDescription || "Previsão de tempestade iminente. Reserva de segurança acionada."}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex flex-col gap-space-md">
+                <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-body-md text-body-md font-medium text-on-surface">
+                      Reserva de SOC em Tempestade
+                    </span>
+                    <span className="font-telemetry-lg text-telemetry-lg text-secondary tabular-nums">
+                      {autoStormReserveThreshold}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={50}
+                    max={100}
+                    value={autoStormReserveThreshold}
+                    onChange={(e) => setAutoStormReserveThreshold(Number(e.target.value))}
+                    aria-label="Reserva de SOC em tempestade"
+                    className={rangeClass("secondary")}
+                  />
+                  <div className="flex items-center justify-between font-caption text-caption text-on-surface-variant">
+                    <span>Eleva o piso de descarga automaticamente sob alerta</span>
+                    <span className="text-secondary font-label-caps text-label-caps">Alerta Preventivo</span>
+                  </div>
+                </div>
+
+                <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-body-md text-body-md font-medium text-on-surface">
+                      Gatilho de Chuva Prevista
+                    </span>
+                    <span className="font-telemetry-lg text-telemetry-lg text-tertiary tabular-nums">
+                      {autoStormRainThresholdMm} mm
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={5}
+                    max={100}
+                    step={5}
+                    value={autoStormRainThresholdMm}
+                    onChange={(e) => setAutoStormRainThresholdMm(Number(e.target.value))}
+                    aria-label="Gatilho de chuva prevista"
+                    className={rangeClass("tertiary")}
+                  />
+                  <div className="flex items-center justify-between font-caption text-caption text-on-surface-variant">
+                    <span>Precipitação acumulada nas próximas 6h (Open-Meteo)</span>
+                    <span className="text-tertiary font-label-caps text-label-caps">Sensor API</span>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            {/* 3. Solar Smart Charging (Modulação de Recarga AC) */}
+            <section className="rounded-[8px] bg-surface-container p-space-lg shadow-md flex flex-col gap-space-lg">
+              <div className="flex items-start justify-between gap-space-md">
+                <div className="flex items-center gap-space-md">
+                  <div className="w-9 h-9 rounded-[4px] bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <SunMedium className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-label-caps text-label-caps text-outline uppercase">
+                      Módulo 03 • Modulação MPPT &amp; AC
+                    </span>
+                    <h3 className="font-headline-lg text-headline-lg text-on-surface">
+                      3. Solar Smart Charging &amp; Modulação de Recarga AC
+                    </h3>
+                  </div>
+                </div>
+                <Toggle checked={isSmartChargingActive} onChange={setIsSmartChargingActive} label="Solar Smart Charging" />
+              </div>
+
+              <div className="flex flex-col gap-space-md">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-space-md">
+                  <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-caps text-label-caps text-outline uppercase">Potência Mínima AC</span>
+                      <span className="font-telemetry-lg text-telemetry-lg text-primary tabular-nums">
+                        {minAcChargingWatts} W
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={100}
+                      max={600}
+                      step={50}
+                      value={minAcChargingWatts}
+                      onChange={(e) => setMinAcChargingWatts(Number(e.target.value))}
+                      aria-label="Potência mínima de recarga AC"
+                      className={rangeClass("primary")}
+                    />
+                  </div>
+                  <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-caps text-label-caps text-outline uppercase">Potência Máxima AC</span>
+                      <span className="font-telemetry-lg text-telemetry-lg text-primary tabular-nums">
+                        {maxAcChargingWatts} W
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={600}
+                      max={2400}
+                      step={100}
+                      value={maxAcChargingWatts}
+                      onChange={(e) => setMaxAcChargingWatts(Number(e.target.value))}
+                      aria-label="Potência máxima de recarga AC"
+                      className={rangeClass("primary")}
+                    />
+                  </div>
+                </div>
+
+                <ToggleRow
+                  icon={<CloudRain className="w-5 h-5 text-tertiary" aria-hidden="true" />}
+                  title="Pré-recarga em dias nublados"
+                  description="Injeta carga AC gradual quando a irradiância prevista for < 35%"
+                  checked={cloudyPrechargeActive}
+                  onChange={setCloudyPrechargeActive}
+                  label="Pré-recarga em dias nublados"
+                  tone="tertiary"
+                />
+              </div>
+            </section>
+          </div>
+
+          {/* ============================================================ */}
+          {/* Grid 2 Colunas para Cards 4 e 5 */}
+          {/* ============================================================ */}
+          <div className="grid grid-cols-1 xl:grid-cols-2 gap-space-lg">
+            {/* 4. Arbitragem de Tarifa Branca (Time-of-Use ANEEL) */}
+            <section className="rounded-[8px] bg-surface-container p-space-lg shadow-md flex flex-col gap-space-lg">
+              <div className="flex items-start justify-between gap-space-md">
+                <div className="flex items-center gap-space-md">
+                  <div className="w-9 h-9 rounded-[4px] bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
+                    <Clock className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-label-caps text-label-caps text-outline uppercase">
+                      Módulo 04 • Economia Tarifária
+                    </span>
+                    <h3 className="font-headline-lg text-headline-lg text-on-surface">
+                      4. Arbitragem de Tarifa Branca (Time-of-Use ANEEL)
+                    </h3>
+                  </div>
+                </div>
+                <Toggle checked={isTimeOfUseActive} onChange={setIsTimeOfUseActive} label="Arbitragem de Tarifa Branca" />
+              </div>
+
+              <div className="flex flex-col gap-space-md">
+                <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                  <span className="font-label-caps text-label-caps text-outline uppercase">Janela de Horário de Ponta</span>
+                  <div className="grid grid-cols-2 gap-space-md">
+                    <div className="flex flex-col gap-space-xs">
+                      <label
+                        className="font-caption text-caption text-on-surface-variant"
+                        htmlFor="tou-start"
+                      >
+                        Início da Ponta
+                      </label>
+                      <input
+                        id="tou-start"
+                        type="time"
+                        value={peakStartTime}
+                        onChange={(e) => setPeakStartTime(e.target.value)}
+                        className="w-full rounded-[4px] bg-surface-container-lowest px-3 py-2 font-telemetry-md text-telemetry-md text-on-surface focus:outline-none"
+                      />
+                    </div>
+                    <div className="flex flex-col gap-space-xs">
+                      <label className="font-caption text-caption text-on-surface-variant" htmlFor="tou-end">
+                        Fim da Ponta
+                      </label>
+                      <input
+                        id="tou-end"
+                        type="time"
+                        value={peakEndTime}
+                        onChange={(e) => setPeakEndTime(e.target.value)}
+                        className="w-full rounded-[4px] bg-surface-container-lowest px-3 py-2 font-telemetry-md text-telemetry-md text-on-surface focus:outline-none"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="font-body-md text-body-md font-medium text-on-surface">
+                      Piso Reservado (SOC Mínimo na Ponta)
+                    </span>
+                    <span className="font-telemetry-lg text-telemetry-lg text-secondary tabular-nums">
+                      {peakDischargeReserveLimit}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={15}
+                    max={60}
+                    step={5}
                     value={peakDischargeReserveLimit}
                     onChange={(e) => setPeakDischargeReserveLimit(Number(e.target.value))}
-                    className="accent-emerald-500 cursor-pointer w-24"
+                    aria-label="Piso reservado de SOC na ponta"
+                    className={rangeClass("secondary")}
                   />
+                  <span className="font-caption text-caption text-on-surface-variant">
+                    Bloqueia consumo da rede pública durante a janela de ponta enquanto SOC &gt; piso reservado.
+                  </span>
                 </div>
               </div>
+            </section>
 
-              <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between">
-                <div>
-                  <span className="font-semibold text-slate-300 block">Bloquear Carga AC no Pico</span>
-                  <span className="text-[11px] text-slate-500">Evita consumo caro da tomada</span>
+            {/* 5. Operação Solar Diurna & Histerese Adaptativa */}
+            <section className="rounded-[8px] bg-surface-container p-space-lg shadow-md flex flex-col gap-space-lg">
+              <div className="flex items-start justify-between gap-space-md">
+                <div className="flex items-center gap-space-md">
+                  <div className="w-9 h-9 rounded-[4px] bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
+                    <Sliders className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="flex flex-col">
+                    <span className="font-label-caps text-label-caps text-outline uppercase">
+                      Módulo 05 • Estabilidade de Relé
+                    </span>
+                    <h3 className="font-headline-lg text-headline-lg text-on-surface">
+                      5. Operação Solar Diurna &amp; Histerese Adaptativa
+                    </h3>
+                  </div>
                 </div>
-                <input
-                  type="checkbox"
-                  checked={blockAcChargingDuringPeak}
-                  onChange={(e) => setBlockAcChargingDuringPeak(e.target.checked)}
-                  className="w-4 h-4 rounded text-emerald-500 bg-slate-900 border-slate-700"
+                <Toggle
+                  checked={isAdaptiveHysteresisActive}
+                  onChange={setIsAdaptiveHysteresisActive}
+                  label="Histerese Adaptativa"
                 />
               </div>
-            </div>
-          </div>
 
-          {/* ============================================================ */}
-          {/* 5. Operação Solar Diurna & Histerese Adaptativa */}
-          {/* ============================================================ */}
-          <div className="p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800 pb-4">
-              <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-amber-500/10 text-amber-400">
-                  <Sun className="w-5 h-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h2 className="text-lg font-bold text-slate-100 flex items-center gap-2">
-                    5. Operação Solar Diurna &amp; Histerese Adaptativa
-                  </h2>
-                  <p className="text-xs text-slate-400">
-                    Sincronização com a janela de insolação natural e ajuste dinâmico de limiares por radiação
-                  </p>
-                </div>
-              </div>
+              <div className="flex flex-col gap-space-md">
+                <ToggleRow
+                  icon={<Moon className="w-5 h-5 text-tertiary" aria-hidden="true" />}
+                  title="Standby Noturno"
+                  description="Desenergiza inversor auxiliar após 23:00 se carga < 150 W"
+                  checked={isDaylightOnlyActive}
+                  onChange={setIsDaylightOnlyActive}
+                  label="Standby Noturno"
+                  tone="tertiary"
+                />
 
-              <div className="flex items-center gap-4 self-start sm:self-auto text-xs">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <span className="text-slate-300 font-medium">Standby Noturno</span>
-                  <input
-                    type="checkbox"
-                    checked={isDaylightOnlyActive}
-                    onChange={(e) => setIsDaylightOnlyActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-amber-500 bg-slate-950 border-slate-700"
-                  />
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <span className="text-slate-300 font-medium">Histerese Adaptativa</span>
-                  <input
-                    type="checkbox"
-                    checked={isAdaptiveHysteresisActive}
-                    onChange={(e) => setIsAdaptiveHysteresisActive(e.target.checked)}
-                    className="w-4 h-4 rounded text-amber-500 bg-slate-950 border-slate-700"
-                  />
-                </label>
-              </div>
-            </div>
-
-            {/* Janela Solar do Dia */}
-            <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-mono">
-              <div className="flex items-center gap-4 text-slate-300">
-                <div className="flex items-center gap-1.5">
-                  <Sun className="w-4 h-4 text-amber-400" />
-                  <span>Nascer do Sol: <strong className="text-slate-100">{formatSolarTime(solarTimes?.sunrise)}</strong></span>
-                </div>
-                <span className="text-slate-600">•</span>
-                <div className="flex items-center gap-1.5">
-                  <Moon className="w-4 h-4 text-indigo-400" />
-                  <span>Pôr do Sol: <strong className="text-slate-100">{formatSolarTime(solarTimes?.sunset)}</strong></span>
-                </div>
-              </div>
-
-              <div>
-                {solarTimes && !solarTimes.isDaylight ? (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-indigo-950 text-indigo-300 border border-indigo-700">
-                    Modo Noturno (Standby Ativo)
-                  </span>
-                ) : (
-                  <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-950 text-emerald-300 border border-emerald-700">
-                    Período Solar Ativo
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Configuração dos Limiares Adaptativos */}
-            {isAdaptiveHysteresisActive && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
+                <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-300">Corte em Dia Ensolarado</span>
-                    <span className="font-mono font-bold text-amber-400">{minAdaptiveThreshold}%</span>
+                    <span className="font-body-md text-body-md font-medium text-on-surface">
+                      Janela de Histerese Anti-Chattering
+                    </span>
+                    <span className="font-telemetry-lg text-telemetry-lg text-tertiary tabular-nums">
+                      {hysteresisWindowMin} min
+                    </span>
                   </div>
                   <input
                     type="range"
-                    min={10}
-                    max={50}
-                    value={minAdaptiveThreshold}
-                    onChange={(e) => setMinAdaptiveThreshold(Number(e.target.value))}
-                    className="w-full accent-amber-500 cursor-pointer"
+                    min={2}
+                    max={30}
+                    step={1}
+                    value={hysteresisWindowMin}
+                    onChange={(e) => setHysteresisWindowMin(Number(e.target.value))}
+                    aria-label="Janela de histerese anti-chattering"
+                    className={rangeClass("tertiary")}
                   />
-                  <span className="text-[11px] text-slate-500 block">
-                    Permite drenar a bateria até {minAdaptiveThreshold}% sabendo que o sol recarregará rapidamente.
-                  </span>
-                </div>
-
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-slate-300">Corte em Dia Nublado/Chuvoso</span>
-                    <span className="font-mono font-bold text-amber-400">{maxAdaptiveThreshold}%</span>
-                  </div>
-                  <input
-                    type="range"
-                    min={30}
-                    max={80}
-                    value={maxAdaptiveThreshold}
-                    onChange={(e) => setMaxAdaptiveThreshold(Number(e.target.value))}
-                    className="w-full accent-amber-500 cursor-pointer"
-                  />
-                  <span className="text-[11px] text-slate-500 block">
-                    Preserva {maxAdaptiveThreshold}% de bateria de reserva para compensar baixa geração solar.
+                  <span className="font-caption text-caption text-on-surface-variant">
+                    Tempo mínimo de estabilização entre comutações para evitar chaveamentos repetitivos em dias de nuvens
+                    esparsas.
                   </span>
                 </div>
               </div>
-            )}
+            </section>
           </div>
 
-          {/* Botão de Envio Principal */}
-          <div className="flex justify-end pt-2">
-            <button
-              type="submit"
-              disabled={isSaving}
-              className="px-6 py-3 rounded-xl font-bold text-sm bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all flex items-center gap-2 cursor-pointer disabled:opacity-50 shadow-lg shadow-emerald-950"
-            >
-              {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
-              {isSaving ? "Salvando Automações..." : "Salvar Regras de Automação"}
-            </button>
-          </div>
+          {/* ============================================================ */}
+          {/* Módulo 06 — Extras WIP (fora do mock, mantidos após a região mock) */}
+          {/* ============================================================ */}
+          <section className="rounded-[8px] bg-surface-container p-space-lg shadow-md flex flex-col gap-space-lg">
+            <div className="flex items-center gap-space-md">
+              <div className="w-9 h-9 rounded-[4px] bg-surface-container-high text-on-surface-variant flex items-center justify-center shrink-0">
+                <Sliders className="w-5 h-5" aria-hidden="true" />
+              </div>
+              <div className="flex flex-col">
+                <span className="font-label-caps text-label-caps text-outline uppercase">
+                  Módulo 06 • Parâmetros Avançados
+                </span>
+                <h3 className="font-headline-lg text-headline-lg text-on-surface">
+                  Parâmetros Avançados &amp; Integrações
+                </h3>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-space-md">
+              <ToggleRow
+                icon={<CloudLightning className="w-5 h-5 text-secondary" aria-hidden="true" />}
+                title="Pré-recarga AC preventiva (Auto-Storm)"
+                description="Inicia recarga AC antes do evento climático severo"
+                checked={autoStormPrechargeAc}
+                onChange={setAutoStormPrechargeAc}
+                label="Pré-recarga AC preventiva"
+              />
+              <ToggleRow
+                icon={<SunMedium className="w-5 h-5 text-primary" aria-hidden="true" />}
+                title="Carregar apenas fora de ponta"
+                description="Bloqueia recarga na tomada quando a tarifa estiver cara"
+                checked={chargeOnlyOffPeak}
+                onChange={setChargeOnlyOffPeak}
+                label="Carregar apenas fora de ponta"
+              />
+              <ToggleRow
+                icon={<Clock className="w-5 h-5 text-secondary" aria-hidden="true" />}
+                title="Tarifa branca apenas em dias úteis"
+                description="Suspende a arbitragem nos fins de semana e feriados"
+                checked={timeOfUseWeekdaysOnly}
+                onChange={setTimeOfUseWeekdaysOnly}
+                label="Tarifa branca apenas em dias úteis"
+              />
+              <ToggleRow
+                icon={<Clock className="w-5 h-5 text-secondary" aria-hidden="true" />}
+                title="Bloquear carga AC no pico"
+                description="Evita consumo caro da tomada durante a ponta"
+                checked={blockAcChargingDuringPeak}
+                onChange={setBlockAcChargingDuringPeak}
+                label="Bloquear carga AC no pico"
+              />
+
+              <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                <span className="font-body-md text-body-md font-medium text-on-surface">Janela Solar do Dia</span>
+                <div className="flex flex-wrap items-center gap-4 font-telemetry-md text-telemetry-md text-on-surface-variant">
+                  <span className="flex items-center gap-1.5">
+                    <Sun className="w-4 h-4 text-secondary" aria-hidden="true" />
+                    Nascer: <strong className="text-on-surface">{solarTimes?.sunrise ? formatSolarTime(solarTimes.sunrise) : "—"}</strong>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Moon className="w-4 h-4 text-tertiary" aria-hidden="true" />
+                    Pôr: <strong className="text-on-surface">{solarTimes?.sunset ? formatSolarTime(solarTimes.sunset) : "—"}</strong>
+                  </span>
+                  <span
+                    className={`font-label-caps text-label-caps uppercase ${
+                      solarTimes && !solarTimes.isDaylight ? "text-outline" : "text-primary"
+                    }`}
+                  >
+                    {solarTimes && !solarTimes.isDaylight ? "Modo Noturno" : "Período Solar Ativo"}
+                  </span>
+                </div>
+              </div>
+
+              {isAdaptiveHysteresisActive && (
+                <>
+                  <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="font-body-md text-body-md font-medium text-on-surface">Corte em Dia Ensolarado</span>
+                      <span className="font-telemetry-lg text-telemetry-lg text-tertiary tabular-nums">
+                        {minAdaptiveThreshold}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={10}
+                      max={50}
+                      value={minAdaptiveThreshold}
+                      onChange={(e) => setMinAdaptiveThreshold(Number(e.target.value))}
+                      aria-label="Corte em dia ensolarado"
+                      className={rangeClass("tertiary")}
+                    />
+                    <span className="font-caption text-caption text-on-surface-variant">
+                      Permite drenar a bateria até {minAdaptiveThreshold}% sabendo que o sol recarregará rapidamente.
+                    </span>
+                  </div>
+                  <div className="rounded-[4px] bg-surface-container-low p-space-md flex flex-col gap-space-sm">
+                    <div className="flex items-center justify-between">
+                      <span className="font-body-md text-body-md font-medium text-on-surface">
+                        Corte em Dia Nublado/Chuvoso
+                      </span>
+                      <span className="font-telemetry-lg text-telemetry-lg text-tertiary tabular-nums">
+                        {maxAdaptiveThreshold}%
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={30}
+                      max={80}
+                      value={maxAdaptiveThreshold}
+                      onChange={(e) => setMaxAdaptiveThreshold(Number(e.target.value))}
+                      aria-label="Corte em dia nublado ou chuvoso"
+                      className={rangeClass("tertiary")}
+                    />
+                    <span className="font-caption text-caption text-on-surface-variant">
+                      Preserva {maxAdaptiveThreshold}% de bateria de reserva para compensar baixa geração solar.
+                    </span>
+                  </div>
+                </>
+              )}
+            </div>
+          </section>
         </form>
       </div>
     </Layout>
