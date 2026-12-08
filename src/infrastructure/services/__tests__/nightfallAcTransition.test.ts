@@ -515,6 +515,53 @@ describe("Comutação noturna da ATS (fim da janela solar)", () => {
         0
       );
     });
+
+    it("falha silenciosa da API (mensagem de erro sem exceção) não registra DISABLE_ECOFLOW_AC, não alerta GRID e libera retry", async () => {
+      vi.setSystemTime(NIGHT_TIME);
+      const record = buildRecord("rec-http-silent-failure", { lastBatteryPercentage: 70 });
+      const repo = buildOrchestratorRepo(record);
+      const lastTransitionAt = new Date(NIGHT_TIME.getTime() - 3_600_000);
+      mockFindLatestAtsTransitionLog.mockResolvedValue({
+        batteryPercentage: 70,
+        actionTriggered: "ENABLE_ECOFLOW_AC",
+        executedAt: lastTransitionAt,
+      });
+
+      const useCase = new OrchestratorSyncUseCase(repo as any, "https://api.ecoflow.com");
+      mockSetAcOutputState.mockResolvedValueOnce(
+        "[EcoFlow] Falha ao acionar saída AC: HTTP 503 (Service Unavailable)"
+      );
+
+      const failedResult = await useCase.executeSyncForUser("user-http-silent", {
+        batteryPercentage: 70,
+        solarWatts: 0,
+        outputWatts: 100,
+        isAcOutputEnabled: true,
+      });
+
+      expect(failedResult.triggeredAction).toBe("NONE");
+      expect(failedResult.isDaylightStandby).toBe(true);
+      expect(failedResult.detailMessage).not.toMatch(/ATS comutada/i);
+      expect(mockRecordExecutionLog).not.toHaveBeenCalled();
+      expect(dispatchNotificationSpy).not.toHaveBeenCalledWith(
+        expect.objectContaining({ actionState: "GRID" }),
+        expect.anything()
+      );
+      expect(mockRollbackAtsSwitchClaim).toHaveBeenCalledTimes(1);
+      expect(mockRollbackAtsSwitchClaim).toHaveBeenCalledWith("rec-http-silent-failure", lastTransitionAt);
+
+      const retryResult = await useCase.executeSyncForUser("user-http-silent", {
+        batteryPercentage: 70,
+        solarWatts: 0,
+        outputWatts: 100,
+        isAcOutputEnabled: true,
+      });
+
+      expect(mockTryClaimAtsSwitch).toHaveBeenCalledTimes(2);
+      expect(retryResult.triggeredAction).toBe("DISABLE_ECOFLOW_AC");
+      expect(mockSetAcOutputState).toHaveBeenCalledTimes(2);
+      expect(mockRecordExecutionLog).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe("Gate de estado AC pelo log de TRANSIÇÃO da ATS (C2) e bordas (S10/N1/N4)", () => {

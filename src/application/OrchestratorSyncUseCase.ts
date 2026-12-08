@@ -77,6 +77,9 @@ export class OrchestratorSyncUseCase {
   }
 
   private static readonly ATS_SWITCH_DEBOUNCE_MS = 15_000;
+  // Prefixo usado por EcoFlowHttpClient.setAcOutputState quando todos os
+  // comandos de comutação são recusados (a falha não é lançada).
+  private static readonly AC_COMMAND_FAILURE_PREFIX = "[EcoFlow] Falha ao acionar saída AC";
   private static readonly activeUserSyncs = new Map<string, Promise<SyncExecutionResult>>();
   private static readonly lastAtsSwitchByRecordId = new Map<
     string,
@@ -1001,20 +1004,29 @@ export class OrchestratorSyncUseCase {
       await this.repository.incrementAtsCycle(databaseRecordId);
     }
 
+    let switchFeedback: string;
     try {
-      await ecoflowClient.setAcOutputState(target.device, false);
+      switchFeedback = await ecoflowClient.setAcOutputState(target.device, false);
     } catch (switchError) {
-      // N1: a API falhou; desfaz o claim para não inflar o contador de ciclos do
-      // relé, não marcar horário de comutação inexistente e liberar o retry.
-      if (typeof this.repository.rollbackAtsSwitchClaim === "function") {
-        await this.repository.rollbackAtsSwitchClaim(
-          databaseRecordId,
-          lastAtsTransition?.executedAt ?? null
-        );
-      }
+      // N1: a chamada lançou (ex.: payload/parse inválido); desfaz o claim para não
+      // inflar o contador de ciclos do relé, não marcar horário de comutação
+      // inexistente e liberar o retry.
+      await this.rollbackNightfallAtsSwitch(databaseRecordId, lastAtsTransition);
       console.warn(
         "[OrchestratorSyncUseCase] Falha ao comutar ATS para a concessionária no fim da janela solar. Nova tentativa no próximo ciclo:",
         switchError
+      );
+      return "NONE";
+    }
+
+    // O cliente HTTP NÃO lança em falha de API: ele devolve uma mensagem de
+    // feedback com o prefixo de falha quando todos os comandos são recusados.
+    // Sem esta checagem a falha era tratada como sucesso (log, alerta e cache).
+    if (OrchestratorSyncUseCase.isAcCommandFailure(switchFeedback)) {
+      await this.rollbackNightfallAtsSwitch(databaseRecordId, lastAtsTransition);
+      console.warn(
+        "[OrchestratorSyncUseCase] API da EcoFlow recusou a comutação no fim da janela solar; a ATS permanece na bateria. Nova tentativa no próximo ciclo:",
+        switchFeedback
       );
       return "NONE";
     }
@@ -1048,6 +1060,42 @@ export class OrchestratorSyncUseCase {
     );
 
     return "DISABLE_ECOFLOW_AC";
+  }
+
+  /**
+   * `EcoFlowHttpClient.setAcOutputState` sinaliza falha apenas pela mensagem de
+   * retorno (`[EcoFlow] Falha ao acionar saída AC: <detalhe>`), sem lançar. Esta
+   * checagem converte esse contrato em um booleano explícito.
+   */
+  private static isAcCommandFailure(feedback: unknown): boolean {
+    if (typeof feedback !== "string") {
+      return false;
+    }
+    return feedback.startsWith(OrchestratorSyncUseCase.AC_COMMAND_FAILURE_PREFIX);
+  }
+
+  /**
+   * Desfaz o claim da comutação noturna. Falha no rollback não pode derrubar o
+   * ciclo de sincronização: apenas registra o problema e segue.
+   */
+  private async rollbackNightfallAtsSwitch(
+    databaseRecordId: string,
+    lastAtsTransition: { executedAt: Date } | null
+  ): Promise<void> {
+    if (typeof this.repository.rollbackAtsSwitchClaim !== "function") {
+      return;
+    }
+    try {
+      await this.repository.rollbackAtsSwitchClaim(
+        databaseRecordId,
+        lastAtsTransition?.executedAt ?? null
+      );
+    } catch (rollbackError) {
+      console.warn(
+        "[OrchestratorSyncUseCase] Falha ao desfazer o claim da comutação da ATS no fim da janela solar:",
+        rollbackError
+      );
+    }
   }
 
   /**
