@@ -14,11 +14,14 @@ import {
   MapPin,
 } from "lucide-react";
 import { TransitionLink } from "./TransitionLink";
-import type {
-  WeatherForecastResponseData,
-  StormSeverity,
-  SolarForecastResult,
+import {
+  formatSolarTime,
+  type WeatherForecastResponseData,
+  type StormSeverity,
+  type SolarForecastResult,
 } from "../infrastructure/services/OpenMeteoSolarForecastService";
+
+export { formatSolarTime };
 
 export interface WeatherWidgetData extends WeatherForecastResponseData {
   isAutoStormActive: boolean;
@@ -34,17 +37,6 @@ export interface WeatherWidgetData extends WeatherForecastResponseData {
   sunrise?: string | null;
   sunset?: string | null;
   isDaylight?: boolean;
-}
-
-export function formatSolarTime(isoOrTime: string | null | undefined): string {
-  if (!isoOrTime) return "--:--";
-  if (isoOrTime.includes("T")) {
-    const d = new Date(isoOrTime);
-    if (!isNaN(d.getTime())) {
-      return d.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-    }
-  }
-  return isoOrTime;
 }
 
 export interface WeatherWidgetProps {

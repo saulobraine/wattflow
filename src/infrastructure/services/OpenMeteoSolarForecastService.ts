@@ -97,6 +97,48 @@ export interface SolarForecastResult {
   isDaylight?: boolean;
 }
 
+/**
+ * Open-Meteo responde horários locais SEM offset (ex.: "2026-12-01T05:11") e
+ * informa o deslocamento em `utc_offset_seconds`. Anexamos o offset explícito
+ * para que `new Date()` resolva o instante absoluto correto, independentemente
+ * do fuso do servidor (container UTC/Vercel).
+ */
+export function withExplicitUtcOffset(
+  localDateTime: string | null | undefined,
+  utcOffsetSeconds: number | null | undefined
+): string | null {
+  if (!localDateTime) {
+    return null;
+  }
+  if (!localDateTime.includes("T")) {
+    return localDateTime;
+  }
+  if (typeof utcOffsetSeconds !== "number" || !Number.isFinite(utcOffsetSeconds)) {
+    return localDateTime;
+  }
+  const withSeconds = localDateTime.length <= 16 ? `${localDateTime}:00` : localDateTime;
+  const sign = utcOffsetSeconds < 0 ? "-" : "+";
+  const absoluteSeconds = Math.abs(Math.trunc(utcOffsetSeconds));
+  const offsetHours = String(Math.floor(absoluteSeconds / 3600)).padStart(2, "0");
+  const offsetMinutes = String(Math.floor((absoluteSeconds % 3600) / 60)).padStart(2, "0");
+  return `${withSeconds}${sign}${offsetHours}:${offsetMinutes}`;
+}
+
+/**
+ * Exibe a hora local do local (HH:mm) a partir de "HH:mm" ou de um ISO com/sem
+ * offset, lendo o relógio de parede do próprio texto (independe do fuso do processo).
+ */
+export function formatSolarTime(isoOrTime: string | null | undefined): string {
+  if (!isoOrTime) {
+    return "--:--";
+  }
+  const timePart = isoOrTime.includes("T")
+    ? isoOrTime.slice(isoOrTime.indexOf("T") + 1)
+    : isoOrTime;
+  const hoursAndMinutes = timePart.slice(0, 5);
+  return /^\d{2}:\d{2}$/.test(hoursAndMinutes) ? hoursAndMinutes : isoOrTime;
+}
+
 export function isWithinDaylightWindow(
   sunriseStr: string | null | undefined,
   sunsetStr: string | null | undefined,
@@ -107,18 +149,16 @@ export function isWithinDaylightWindow(
     return currentMinutes >= 360 && currentMinutes <= 1080; // 06:00 - 18:00
   }
 
-  // Handle format "YYYY-MM-DDTHH:mm" or "YYYY-MM-DDTHH:mm:ss"
+  // ISO (opcionalmente com offset explícito): compara INSTANTES absolutos,
+  // independente do fuso do processo. Limite superior inclusivo (<=).
+  // ponytail: ISO sem offset (formato legado) é interpretado no fuso do processo;
+  // getForecast sempre emite offset desde o fix de fuso.
   if (sunriseStr.includes("T") && sunsetStr.includes("T")) {
-    const parsedSunrise = new Date(sunriseStr);
-    const parsedSunset = new Date(sunsetStr);
-    if (!isNaN(parsedSunrise.getTime()) && !isNaN(parsedSunset.getTime())) {
-      if (parsedSunrise.toDateString() === now.toDateString()) {
-        return now.getTime() >= parsedSunrise.getTime() && now.getTime() <= parsedSunset.getTime();
-      }
-      const sunriseMinutes = parsedSunrise.getHours() * 60 + parsedSunrise.getMinutes();
-      const sunsetMinutes = parsedSunset.getHours() * 60 + parsedSunset.getMinutes();
-      const currentMinutes = now.getHours() * 60 + now.getMinutes();
-      return currentMinutes >= sunriseMinutes && currentMinutes <= sunsetMinutes;
+    const parsedSunrise = Date.parse(sunriseStr);
+    const parsedSunset = Date.parse(sunsetStr);
+    if (!isNaN(parsedSunrise) && !isNaN(parsedSunset)) {
+      const nowMs = now.getTime();
+      return nowMs >= parsedSunrise && nowMs <= parsedSunset;
     }
   }
 
@@ -293,6 +333,8 @@ export class OpenMeteoSolarForecastService {
 
       const json = await response.json();
       const daily = json?.daily;
+      const utcOffsetSeconds =
+        typeof json?.utc_offset_seconds === "number" ? json.utc_offset_seconds : null;
       const radiationValues = daily?.shortwave_radiation_sum as number[] | undefined;
       const sunshineValues = daily?.sunshine_duration as number[] | undefined;
       const weatherCodes = daily?.weathercode as number[] | undefined;
@@ -316,14 +358,18 @@ export class OpenMeteoSolarForecastService {
         Array.isArray(dates) && typeof dates[0] === "string"
           ? dates[0]
           : new Date().toISOString().split("T")[0];
-      const sunrise =
+      const sunrise = withExplicitUtcOffset(
         Array.isArray(sunriseValues) && typeof sunriseValues[0] === "string"
           ? sunriseValues[0]
-          : null;
-      const sunset =
+          : null,
+        utcOffsetSeconds
+      );
+      const sunset = withExplicitUtcOffset(
         Array.isArray(sunsetValues) && typeof sunsetValues[0] === "string"
           ? sunsetValues[0]
-          : null;
+          : null,
+        utcOffsetSeconds
+      );
       const isDaylight = isWithinDaylightWindow(sunrise, sunset, new Date());
 
       const expectationLevel = this.calculateExpectationLevel(radiationMj);

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   OpenMeteoSolarForecastService,
+  formatSolarTime,
+  withExplicitUtcOffset,
   isWithinDaylightWindow,
   type SolarForecastResult,
 } from "../OpenMeteoSolarForecastService";
@@ -128,6 +130,27 @@ function buildMockRecord(recordId: string, overrides: Partial<RetrievedConfigura
   };
 }
 
+function mockNightForecast(): void {
+  const solarService = OpenMeteoSolarForecastService.getInstance();
+  vi.spyOn(solarService, "getForecast").mockResolvedValue({
+    irradianceMj: 15,
+    sunshineDurationSeconds: 28000,
+    weatherCode: 1,
+    expectationLevel: "SOLAR_GOOD",
+    effectiveTurnOffThreshold: 25,
+    forecastDate: "2026-11-21",
+    isCached: false,
+    fetchedAt: new Date(),
+    forecastSummary: "Boa radiação",
+    peakSunHours: 4.2,
+    irradianceKwhM2: 4.2,
+    estimatedDailyGenerationKwh: 3.5,
+    sunrise: "05:30",
+    sunset: "18:30",
+    isDaylight: false,
+  });
+}
+
 describe("Operação Exclusiva em Período Solar (Daylight Only Automation)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -181,6 +204,45 @@ describe("Operação Exclusiva em Período Solar (Daylight Only Automation)", ()
       expect(isWithinDaylightWindow(null, null, nowMidday)).toBe(true);
       expect(isWithinDaylightWindow(null, null, nowNight)).toBe(false);
     });
+
+    it("interpreta ISO com offset explícito independentemente do fuso do processo (fix de fuso)", () => {
+      const sunriseIso = "2026-12-01T05:11:00-03:00";
+      const sunsetIso = "2026-12-01T18:39:00-03:00";
+      // 16:00Z = 13:00 BRT (dia) | 22:00Z = 19:00 BRT (noite)
+      expect(isWithinDaylightWindow(sunriseIso, sunsetIso, new Date("2026-12-01T16:00:00Z"))).toBe(true);
+      expect(isWithinDaylightWindow(sunriseIso, sunsetIso, new Date("2026-12-01T22:00:00Z"))).toBe(false);
+    });
+
+    it("mantém limite superior INCLUSIVO no instante exato do pôr do sol", () => {
+      expect(
+        isWithinDaylightWindow(
+          "2026-12-01T05:11:00-03:00",
+          "2026-12-01T18:39:00-03:00",
+          new Date("2026-12-01T21:39:00Z")
+        )
+      ).toBe(true);
+    });
+
+    it("mantém compatibilidade com o formato HH:mm", () => {
+      const midday = new Date(2026, 11, 1, 12, 0, 0);
+      const night = new Date(2026, 11, 1, 23, 0, 0);
+      expect(isWithinDaylightWindow("05:30", "18:30", midday)).toBe(true);
+      expect(isWithinDaylightWindow("05:30", "18:30", night)).toBe(false);
+    });
+
+    it("formatSolarTime devolve a hora local (HH:mm) a partir de ISO com offset", () => {
+      expect(formatSolarTime("2026-12-01T05:11:00-03:00")).toBe("05:11");
+      expect(formatSolarTime("2026-12-01T18:39:00-03:00")).toBe("18:39");
+      expect(formatSolarTime("05:30")).toBe("05:30");
+      expect(formatSolarTime(null)).toBe("--:--");
+    });
+
+    it("withExplicitUtcOffset anexa o offset e preserva HH:mm / entradas não-ISO", () => {
+      expect(withExplicitUtcOffset("2026-12-01T05:11", -10800)).toBe("2026-12-01T05:11:00-03:00");
+      expect(withExplicitUtcOffset("2026-12-01T05:11:30", 19800)).toBe("2026-12-01T05:11:30+05:30");
+      expect(withExplicitUtcOffset("06:00", -10800)).toBe("06:00");
+      expect(withExplicitUtcOffset(null, -10800)).toBeNull();
+    });
   });
 
   describe("Validação de Schema (settingsPostBodySchema)", () => {
@@ -226,6 +288,32 @@ describe("Operação Exclusiva em Período Solar (Daylight Only Automation)", ()
       expect(typeof result.isDaylight).toBe("boolean");
     });
 
+    it("anexa offset explícito a sunrise/sunset a partir de utc_offset_seconds", async () => {
+      const service = OpenMeteoSolarForecastService.getInstance();
+      service.clearCacheForTests();
+
+      vi.spyOn(globalThis, "fetch").mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          utc_offset_seconds: -10800,
+          timezone: "America/Sao_Paulo",
+          daily: {
+            shortwave_radiation_sum: [19.5],
+            sunshine_duration: [36000],
+            weathercode: [0],
+            time: ["2026-12-01"],
+            sunrise: ["2026-12-01T05:11"],
+            sunset: ["2026-12-01T18:39"],
+          },
+        }),
+      } as Response);
+
+      const result = await service.getForecast(-23.55, -46.63);
+
+      expect(result.sunrise).toBe("2026-12-01T05:11:00-03:00");
+      expect(result.sunset).toBe("2026-12-01T18:39:00-03:00");
+    });
+
     it("aplica fallback gracioso quando a chamada HTTP falhar", async () => {
       const service = OpenMeteoSolarForecastService.getInstance();
       service.clearCacheForTests();
@@ -246,6 +334,7 @@ describe("Operação Exclusiva em Período Solar (Daylight Only Automation)", ()
         findActiveConfigurationByUserId: vi.fn(),
         findAllActiveConfigurations: vi.fn(),
         findActiveConfiguration: vi.fn(),
+        findLatestExecutionLog: vi.fn().mockResolvedValue(null),
       };
 
       const record = buildMockRecord("rec-night", {
@@ -257,24 +346,7 @@ describe("Operação Exclusiva em Período Solar (Daylight Only Automation)", ()
 
       mockRepo.findActiveConfigurationByUserId.mockResolvedValue(record);
 
-      const solarService = OpenMeteoSolarForecastService.getInstance();
-      vi.spyOn(solarService, "getForecast").mockResolvedValue({
-        irradianceMj: 15,
-        sunshineDurationSeconds: 28000,
-        weatherCode: 1,
-        expectationLevel: "SOLAR_GOOD",
-        effectiveTurnOffThreshold: 25,
-        forecastDate: "2026-11-21",
-        isCached: false,
-        fetchedAt: new Date(),
-        forecastSummary: "Boa radiação",
-        peakSunHours: 4.2,
-        irradianceKwhM2: 4.2,
-        estimatedDailyGenerationKwh: 3.5,
-        sunrise: "05:30",
-        sunset: "18:30",
-        isDaylight: false, // Simula período noturno
-      });
+      mockNightForecast();
 
       // Simula horário noturno (22:00)
       vi.setSystemTime(new Date("2026-11-21T22:00:00"));
@@ -289,9 +361,111 @@ describe("Operação Exclusiva em Período Solar (Daylight Only Automation)", ()
       expect(result.detailMessage).toContain("Modo Noturno (Standby)");
       expect(result.batteryPercentage).toBe(72);
 
-      // Garante que nenhuma chamada foi feita à EcoFlow
+      // Sem estado AC conhecido não há o que comutar: nenhuma chamada à EcoFlow (standby preservado)
       expect(mockFetchDeviceTelemetry).not.toHaveBeenCalled();
       expect(mockSetAcOutputState).not.toHaveBeenCalled();
+
+      vi.useRealTimers();
+    });
+
+    it("comuta a ATS para a rede ao fim da janela solar com saída AC ligada, independente da bateria", async () => {
+      const mockRepo = {
+        findActiveConfigurationByUserId: vi.fn(),
+        recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+        tryClaimAtsSwitch: vi.fn().mockResolvedValue({ claimed: true }),
+      };
+
+      const record = buildMockRecord("rec-night-ac-on", {
+        isDaylightOnlyActive: true,
+        lastBatteryPercentage: 95,
+      });
+      mockRepo.findActiveConfigurationByUserId.mockResolvedValue(record);
+
+      mockNightForecast();
+      vi.setSystemTime(new Date("2026-11-21T22:00:00"));
+
+      const useCase = new OrchestratorSyncUseCase(mockRepo as any, "https://api.ecoflow.com");
+      const result = await useCase.executeSyncForUser("user-night-ac-on", {
+        batteryPercentage: 95,
+        solarWatts: 0,
+        outputWatts: 120,
+        isAcOutputEnabled: true,
+      });
+
+      expect(result.isDaylightStandby).toBe(true);
+      expect(result.triggeredAction).toBe("DISABLE_ECOFLOW_AC");
+      expect(mockSetAcOutputState).toHaveBeenCalledTimes(1);
+      expect(mockSetAcOutputState).toHaveBeenCalledWith(expect.anything(), false);
+      expect(mockRepo.tryClaimAtsSwitch).toHaveBeenCalledWith("rec-night-ac-on", 15_000);
+      expect(mockRepo.recordExecutionLog).toHaveBeenCalledWith(
+        "rec-night-ac-on",
+        95,
+        "DISABLE_ECOFLOW_AC",
+        expect.any(String),
+        0,
+        0
+      );
+      // Standby preservado: nenhuma telemetria HTTP buscada no modo noturno
+      expect(mockFetchDeviceTelemetry).not.toHaveBeenCalled();
+
+      vi.useRealTimers();
+    });
+
+    it("não chama a API EcoFlow à noite quando a saída AC já está desligada", async () => {
+      const mockRepo = {
+        findActiveConfigurationByUserId: vi.fn(),
+        recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+        tryClaimAtsSwitch: vi.fn().mockResolvedValue({ claimed: true }),
+      };
+
+      const record = buildMockRecord("rec-night-ac-off", { isDaylightOnlyActive: true });
+      mockRepo.findActiveConfigurationByUserId.mockResolvedValue(record);
+
+      mockNightForecast();
+      vi.setSystemTime(new Date("2026-11-21T22:00:00"));
+
+      const useCase = new OrchestratorSyncUseCase(mockRepo as any, "https://api.ecoflow.com");
+      const result = await useCase.executeSyncForUser("user-night-ac-off", {
+        batteryPercentage: 40,
+        solarWatts: 0,
+        outputWatts: 0,
+        isAcOutputEnabled: false,
+      });
+
+      expect(result.triggeredAction).toBe("NONE");
+      expect(result.isDaylightStandby).toBe(true);
+      expect(mockSetAcOutputState).not.toHaveBeenCalled();
+      expect(mockRepo.tryClaimAtsSwitch).not.toHaveBeenCalled();
+      expect(mockRepo.recordExecutionLog).not.toHaveBeenCalled();
+
+      vi.useRealTimers();
+    });
+
+    it("mantém a comutação pendente quando a API EcoFlow falha, sem registrar lastAction", async () => {
+      const mockRepo = {
+        findActiveConfigurationByUserId: vi.fn(),
+        recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+        tryClaimAtsSwitch: vi.fn().mockResolvedValue({ claimed: true }),
+      };
+
+      const record = buildMockRecord("rec-night-api-fail", { isDaylightOnlyActive: true });
+      mockRepo.findActiveConfigurationByUserId.mockResolvedValue(record);
+
+      mockNightForecast();
+      vi.setSystemTime(new Date("2026-11-21T22:00:00"));
+      mockSetAcOutputState.mockRejectedValueOnce(new Error("EcoFlow indisponível"));
+
+      const useCase = new OrchestratorSyncUseCase(mockRepo as any, "https://api.ecoflow.com");
+      const result = await useCase.executeSyncForUser("user-night-api-fail", {
+        batteryPercentage: 60,
+        solarWatts: 0,
+        outputWatts: 90,
+        isAcOutputEnabled: true,
+      });
+
+      expect(result.triggeredAction).toBe("NONE");
+      expect(result.isDaylightStandby).toBe(true);
+      expect(mockRepo.recordExecutionLog).not.toHaveBeenCalled();
 
       vi.useRealTimers();
     });

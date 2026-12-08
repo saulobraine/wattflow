@@ -12,6 +12,7 @@ import {
 } from "../infrastructure/notifications/NotificationDispatcher";
 import {
   OpenMeteoSolarForecastService,
+  formatSolarTime,
   isWithinDaylightWindow,
   SolarExpectationLevel,
   WeatherRiskAssessment,
@@ -159,8 +160,8 @@ export class OrchestratorSyncUseCase {
             configurationRecord.maxAdaptiveThreshold,
             configurationRecord.batteryCapacityWh
           );
-          sunriseDisplay = forecast.sunrise ?? "06:00";
-          sunsetDisplay = forecast.sunset ?? "18:00";
+          sunriseDisplay = formatSolarTime(forecast.sunrise ?? "06:00");
+          sunsetDisplay = formatSolarTime(forecast.sunset ?? "18:00");
           isDaylight = isWithinDaylightWindow(forecast.sunrise, forecast.sunset, new Date());
         } catch (solarErr) {
           console.warn(
@@ -174,17 +175,21 @@ export class OrchestratorSyncUseCase {
       }
 
       if (!isDaylight) {
+        const nightfallAction = await this.disableAcOnNightfall(configurationRecord, providedTelemetry);
+        const hasSwitchedToGrid = nightfallAction === "DISABLE_ECOFLOW_AC";
         console.log(
-          `[OrchestratorSyncUseCase] Operação Exclusiva em Período Solar ativa. Fora da janela solar (${sunriseDisplay} - ${sunsetDisplay}). Sincronização e telemetria suspensas em modo noturno (standby).`
+          `[OrchestratorSyncUseCase] Operação Exclusiva em Período Solar ativa. Fora da janela solar (${sunriseDisplay} - ${sunsetDisplay}). Sincronização e telemetria suspensas em modo noturno (standby).${hasSwitchedToGrid ? " Saída AC desligada: ATS comutada para a concessionária no fim do período solar." : ""}`
         );
         return {
           hasExecutedSuccessfully: true,
           batteryPercentage: configurationRecord.lastBatteryPercentage ?? 0,
           solarWatts: 0,
           outputWatts: 0,
-          triggeredAction: "NONE",
-          actionTaken: "NONE",
-          detailMessage: `Modo Noturno (Standby): Operação suspensa fora da janela solar (${sunriseDisplay} às ${sunsetDisplay}). Economia de cota e rede ativa.`,
+          triggeredAction: nightfallAction,
+          actionTaken: nightfallAction,
+          detailMessage: hasSwitchedToGrid
+            ? `Modo Noturno (Standby): Fora da janela solar (${sunriseDisplay} às ${sunsetDisplay}). Fim do período solar: saída AC desligada e ATS comutada para a Concessionária.`
+            : `Modo Noturno (Standby): Operação suspensa fora da janela solar (${sunriseDisplay} às ${sunsetDisplay}). Economia de cota e rede ativa.`,
           isDaylightStandby: true,
         };
       }
@@ -947,9 +952,185 @@ export class OrchestratorSyncUseCase {
     }
   }
 
+  /**
+   * Comutação única de fim de janela solar: independente do nível da bateria,
+   * desliga a saída AC da EcoFlow (ATS -> concessionária) se ela estava ligada.
+   * Mantém o standby (sync/telemetria suspensos) e é idempotente: sem estado
+   * ligado conhecido não chama a API e falhas deixam a próxima tentativa para
+   * o ciclo seguinte.
+   */
+  private async disableAcOnNightfall(
+    configurationRecord: RetrievedConfigurationRecord,
+    providedTelemetry?: ProvidedTelemetry
+  ): Promise<string> {
+    const { databaseRecordId, notificationConfig } = configurationRecord;
+
+    // N2/N3: uma única leitura do último log de TRANSIÇÃO da ATS serve para
+    // resolver o estado da saída AC, deduplicar a comutação e restaurar o
+    // atsLastSwitchedAt caso a API falhe.
+    const lastAtsTransition = await this.findLatestAtsTransitionLog(databaseRecordId);
+
+    const lastKnownAcState = this.resolveLastKnownAcOutputState(lastAtsTransition, providedTelemetry);
+    if (lastKnownAcState !== true) {
+      return "NONE";
+    }
+
+    const target = this.resolveEcoFlowTarget(configurationRecord);
+    if (!target) {
+      return "NONE";
+    }
+
+    if (await this.isDuplicateAtsTransition(databaseRecordId, "DISABLE_ECOFLOW_AC", lastAtsTransition)) {
+      return "NONE";
+    }
+
+    const ecoflowClient = new EcoFlowHttpClient(
+      target.credentials,
+      configurationRecord.ecoflowEndpointRegion || this.ecoflowBaseApiUrl
+    );
+
+    if (typeof this.repository.tryClaimAtsSwitch === "function") {
+      const claim = await this.repository.tryClaimAtsSwitch(
+        databaseRecordId,
+        OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+      );
+      if (!claim.claimed) {
+        return "NONE";
+      }
+    } else if (typeof this.repository.incrementAtsCycle === "function") {
+      await this.repository.incrementAtsCycle(databaseRecordId);
+    }
+
+    try {
+      await ecoflowClient.setAcOutputState(target.device, false);
+    } catch (switchError) {
+      // N1: a API falhou; desfaz o claim para não inflar o contador de ciclos do
+      // relé, não marcar horário de comutação inexistente e liberar o retry.
+      if (typeof this.repository.rollbackAtsSwitchClaim === "function") {
+        await this.repository.rollbackAtsSwitchClaim(
+          databaseRecordId,
+          lastAtsTransition?.executedAt ?? null
+        );
+      }
+      console.warn(
+        "[OrchestratorSyncUseCase] Falha ao comutar ATS para a concessionária no fim da janela solar. Nova tentativa no próximo ciclo:",
+        switchError
+      );
+      return "NONE";
+    }
+
+    OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
+      actionName: "DISABLE_ECOFLOW_AC",
+      switchedAtMs: Date.now(),
+    });
+
+    if (typeof this.repository.recordExecutionLog === "function") {
+      await this.repository.recordExecutionLog(
+        databaseRecordId,
+        configurationRecord.lastBatteryPercentage ?? 0,
+        "DISABLE_ECOFLOW_AC",
+        "Fim do período solar: saída AC desligada e ATS comutada para a Concessionária da rede.",
+        0,
+        0
+      );
+    }
+
+    this.dispatchSafeAlert(
+      {
+        title: "ATS Comutada para Concessionária",
+        message:
+          "Fim do período solar: a saída AC da EcoFlow foi desligada e a Chave de Transferência Automática (ATS) comutou a residência para a rede da concessionária.",
+        batteryPercentage: configurationRecord.lastBatteryPercentage ?? 0,
+        solarWatts: 0,
+        actionState: "GRID",
+      },
+      notificationConfig
+    );
+
+    return "DISABLE_ECOFLOW_AC";
+  }
+
+  /**
+   * Último log de TRANSIÇÃO da ATS via repositório; cai para o último log
+   * global quando o repositório não implementa a consulta filtrada.
+   */
+  private async findLatestAtsTransitionLog(
+    databaseRecordId: string
+  ): Promise<{ batteryPercentage: number; actionTriggered: string; executedAt: Date } | null> {
+    if (typeof this.repository.findLatestAtsTransitionLog === "function") {
+      return await this.repository.findLatestAtsTransitionLog(databaseRecordId);
+    }
+    if (typeof this.repository.findLatestExecutionLog === "function") {
+      return await this.repository.findLatestExecutionLog(databaseRecordId);
+    }
+    return null;
+  }
+
+  /**
+   * Estado da saída AC a partir da telemetria (MQTT) ou do último log de
+   * TRANSIÇÃO da ATS. Desconhecido => null (fail-safe: não comuta).
+   */
+  private resolveLastKnownAcOutputState(
+    lastAtsTransition: { actionTriggered: string } | null,
+    providedTelemetry?: ProvidedTelemetry
+  ): boolean | null {
+    if (providedTelemetry) {
+      return providedTelemetry.isAcOutputEnabled;
+    }
+
+    if (!lastAtsTransition) {
+      return null;
+    }
+    if (
+      lastAtsTransition.actionTriggered === "ENABLE_ECOFLOW_AC" ||
+      lastAtsTransition.actionTriggered === "BATTERY_HIGH_DISCHARGE"
+    ) {
+      return true;
+    }
+    if (
+      lastAtsTransition.actionTriggered === "DISABLE_ECOFLOW_AC" ||
+      lastAtsTransition.actionTriggered === "BATTERY_LOW_RECHARGE" ||
+      lastAtsTransition.actionTriggered === "STORM_MODE_RESERVE" ||
+      lastAtsTransition.actionTriggered === "THERMAL_PROTECTION_DISARM" ||
+      lastAtsTransition.actionTriggered === "AUTO_STORM_DEFENSE"
+    ) {
+      return false;
+    }
+    return null;
+  }
+
+  // ponytail: resolução do alvo duplicada do caminho diurno; unificar quando ele for refatorado.
+  private resolveEcoFlowTarget(
+    configurationRecord: RetrievedConfigurationRecord
+  ): { credentials: EcoFlowCredentials; device: DeviceSerialNumber } | null {
+    const { configuration } = configurationRecord;
+
+    let credentials: EcoFlowCredentials | undefined;
+    configuration.provideCredentialsBundle((bundle) => {
+      bundle.provideEcoFlowCredentials((foundCredentials) => {
+        credentials = foundCredentials;
+      });
+    });
+
+    let device: DeviceSerialNumber | undefined;
+    configuration.provideAutomationProfile((profile) => {
+      profile.provideDevicePair((devices) => {
+        devices.provideEcoFlowSerialNumber((serialString) => {
+          device = new DeviceSerialNumber(serialString);
+        });
+      });
+    });
+
+    if (!credentials || !device) {
+      return null;
+    }
+    return { credentials, device };
+  }
+
   private async isDuplicateAtsTransition(
     databaseRecordId: string,
-    targetAction: "ENABLE_ECOFLOW_AC" | "DISABLE_ECOFLOW_AC"
+    targetAction: "ENABLE_ECOFLOW_AC" | "DISABLE_ECOFLOW_AC",
+    preloadedLatestLog?: { actionTriggered: string; executedAt: Date } | null
   ): Promise<boolean> {
     const now = Date.now();
     const cachedSwitch = OrchestratorSyncUseCase.lastAtsSwitchByRecordId.get(databaseRecordId);
@@ -961,19 +1142,24 @@ export class OrchestratorSyncUseCase {
       return true;
     }
 
-    if (typeof this.repository.findLatestExecutionLog === "function") {
-      const latestDbLog = await this.repository.findLatestExecutionLog(databaseRecordId);
-      if (
-        latestDbLog &&
-        latestDbLog.actionTriggered === targetAction &&
-        now - latestDbLog.executedAt.getTime() < OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
-      ) {
-        OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
-          actionName: targetAction,
-          switchedAtMs: latestDbLog.executedAt.getTime(),
-        });
-        return true;
-      }
+    let latestDbLog = preloadedLatestLog ?? null;
+    if (
+      preloadedLatestLog === undefined &&
+      typeof this.repository.findLatestExecutionLog === "function"
+    ) {
+      latestDbLog = await this.repository.findLatestExecutionLog(databaseRecordId);
+    }
+
+    if (
+      latestDbLog &&
+      latestDbLog.actionTriggered === targetAction &&
+      now - latestDbLog.executedAt.getTime() < OrchestratorSyncUseCase.ATS_SWITCH_DEBOUNCE_MS
+    ) {
+      OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
+        actionName: targetAction,
+        switchedAtMs: latestDbLog.executedAt.getTime(),
+      });
+      return true;
     }
 
     return false;
