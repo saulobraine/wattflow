@@ -16,6 +16,7 @@ interface AutomationsResponseBody {
     turnOnThreshold: number;
     turnOffThreshold: number;
     isAutomationActive: boolean;
+    hysteresisWindowMinutes: number;
     deviceMaxChargeSoc?: number | null;
     deviceMinDsgSoc?: number | null;
   };
@@ -78,6 +79,7 @@ export default async function handleAutomations(
           turnOnThreshold: 90,
           turnOffThreshold: 30,
           isAutomationActive: true,
+          hysteresisWindowMinutes: 12,
           deviceMaxChargeSoc,
           deviceMinDsgSoc,
         },
@@ -92,6 +94,7 @@ export default async function handleAutomations(
         turnOnThreshold: config.turnOnThreshold,
         turnOffThreshold: config.turnOffThreshold,
         isAutomationActive: config.isAutomationActive,
+        hysteresisWindowMinutes: config.hysteresisWindowMinutes ?? 12,
         deviceMaxChargeSoc,
         deviceMinDsgSoc,
       },
@@ -110,7 +113,8 @@ export default async function handleAutomations(
       return;
     }
 
-    const { turnOnThreshold, turnOffThreshold, isAutomationActive } = parsedBody.data;
+    const { turnOnThreshold, turnOffThreshold, isAutomationActive, hysteresisWindowMinutes } =
+      parsedBody.data;
 
     try {
       const turnOnPercentage = new PercentageValue(turnOnThreshold);
@@ -135,12 +139,14 @@ export default async function handleAutomations(
           turnOnThreshold,
           turnOffThreshold,
           isAutomationActive,
+          hysteresisWindowMinutes,
         },
         create: {
           userId: extractedUserId,
           turnOnThreshold,
           turnOffThreshold,
           isAutomationActive,
+          hysteresisWindowMinutes,
         },
       });
     } catch (dbError: unknown) {

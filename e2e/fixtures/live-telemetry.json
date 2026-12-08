@@ -1,0 +1,9 @@
+{
+  "batteryPercentage": 95,
+  "solarInputWatts": 1400,
+  "outputWatts": 420,
+  "isAcOutputEnabled": true,
+  "batteryTempCelsius": 32,
+  "batterySoh": 100,
+  "batteryCycles": 50
+}

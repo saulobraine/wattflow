@@ -1,27 +1,40 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Layout } from "../components/Layout";
 import { useAuth } from "../context/AuthContext";
 import { toast } from "../hooks/use-toast";
 import {
   User,
   Mail,
+  Clock,
+  CalendarDays,
+  Router,
+  IdCard,
   Key,
   ShieldCheck,
+  ShieldAlert,
+  AlertCircle,
+  AlertTriangle,
   Fingerprint,
   Lock,
+  Usb,
+  Info,
+  LogOut,
+  MonitorSmartphone,
+  Laptop,
+  Terminal,
+  X,
+  ArrowRight,
+  RefreshCw,
   CheckCircle2,
-  AlertCircle,
+  Circle,
   Trash2,
   Plus,
   Copy,
   Check,
   Eye,
   EyeOff,
-  Smartphone,
   Loader2,
-  ShieldAlert,
   Save,
-  QrCode,
 } from "lucide-react";
 
 interface PasskeyItem {
@@ -39,6 +52,16 @@ interface ProfileData {
   createdAt: string;
   passkeysCount: number;
   passkeys: PasskeyItem[];
+}
+
+interface ActiveSession {
+  id: string;
+  userAgent: string | null;
+  ip: string | null;
+  createdAt: string | null;
+  lastSeenAt: string | null;
+  expiresAt: string | null;
+  isCurrent: boolean;
 }
 
 export default function ProfilePage() {
@@ -87,6 +110,12 @@ export default function ProfilePage() {
   const [passkeyFeedback, setPasskeyFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
   const [deletingPasskeyId, setDeletingPasskeyId] = useState<string | null>(null);
 
+  const [sessions, setSessions] = useState<ActiveSession[]>([]);
+  const [isLoadingSessions, setIsLoadingSessions] = useState(true);
+  const [sessionsError, setSessionsError] = useState(false);
+  const [isRevoking, setIsRevoking] = useState(false);
+  const [revokingSessionId, setRevokingSessionId] = useState<string | null>(null);
+
   const fetchProfile = async () => {
     try {
       const response = await fetch("/api/auth/profile");
@@ -105,10 +134,136 @@ export default function ProfilePage() {
 
   useEffect(() => {
     fetchProfile();
+    loadSessions();
     if (typeof window !== "undefined" && window.PublicKeyCredential) {
       setIsPasskeySupported(true);
     }
   }, []);
+
+  const loadSessions = async () => {
+    setIsLoadingSessions(true);
+    setSessionsError(false);
+    try {
+      const response = await fetch("/api/auth/sessions");
+      const json = await response.json();
+      if (response.ok && json.success && json.data) {
+        setSessions(Array.isArray(json.data.sessions) ? json.data.sessions : []);
+      } else {
+        setSessionsError(true);
+        toast({
+          title: "Erro ao carregar sessões",
+          description: json.message || "Não foi possível carregar as sessões.",
+          variant: "destructive",
+        });
+      }
+    } catch {
+      setSessionsError(true);
+      toast({
+        title: "Erro de conexão",
+        description: "Não foi possível carregar as sessões.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsLoadingSessions(false);
+    }
+  };
+
+  const formatSessionDate = (iso: string | null) => {
+    if (!iso) return "—";
+    const d = new Date(iso);
+    if (Number.isNaN(d.getTime())) return "—";
+    return d.toLocaleString("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  };
+
+  // Revogar todas as OUTRAS sessões (mantém a atual)
+  const handleRevokeOtherSessions = async () => {
+    if (typeof window !== "undefined" && !window.confirm("Encerrar todas as outras sessões ativas? A sessão atual permanecerá conectada.")) {
+      return;
+    }
+    setIsRevoking(true);
+    try {
+      const response = await fetch("/api/auth/sessions", { method: "DELETE" });
+      const json = await response.json();
+      if (response.ok && json.success) {
+        const count = json.data?.revokedCount ?? 0;
+        toast({
+          title: count > 0 ? "Sessões encerradas" : "Nenhuma outra sessão",
+          description:
+            count > 0
+              ? `${count} sessão(ões) encerrada(s) com sucesso.`
+              : "Não havia outras sessões ativas para encerrar.",
+          variant: count > 0 ? "success" : "default",
+        });
+        await loadSessions();
+      } else {
+        toast({
+          title: "Erro ao encerrar sessões",
+          description: json.message || "Falha ao encerrar as sessões.",
+          variant: "destructive",
+        });
+      }
+    } catch {
+      toast({
+        title: "Erro de conexão",
+        description: "Não foi possível encerrar as sessões.",
+        variant: "destructive",
+      });
+    } finally {
+      setIsRevoking(false);
+    }
+  };
+
+  // Revogar uma sessão específica
+  const handleRevokeSession = async (id: string) => {
+    if (typeof window !== "undefined" && !window.confirm("Revogar esta sessão?")) {
+      return;
+    }
+    setRevokingSessionId(id);
+    try {
+      const response = await fetch(`/api/auth/sessions/${encodeURIComponent(id)}`, { method: "DELETE" });
+      const json = await response.json();
+      if (response.status === 400) {
+        toast({
+          title: "Não foi possível revogar",
+          description: json.message || "Não é possível revogar a sessão atual.",
+          variant: "destructive",
+        });
+      } else if (response.status === 404) {
+        toast({
+          title: "Sessão não encontrada",
+          description: json.message || "Sessão não encontrada ou já revogada.",
+          variant: "destructive",
+        });
+      } else if (response.ok && json.success) {
+        toast({
+          title: "Sessão revogada",
+          description: json.message || "Sessão revogada com sucesso.",
+          variant: "success",
+        });
+        await loadSessions();
+      } else {
+        toast({
+          title: "Erro ao revogar sessão",
+          description: json.message || "Falha ao revogar a sessão.",
+          variant: "destructive",
+        });
+      }
+    } catch {
+      toast({
+        title: "Erro de conexão",
+        description: "Não foi possível revogar a sessão.",
+        variant: "destructive",
+      });
+    } finally {
+      setRevokingSessionId(null);
+    }
+  };
 
   // Atualizar dados de Perfil (Nome e E-mail)
   const handleUpdateProfile = async (e: React.FormEvent) => {
@@ -459,114 +614,322 @@ export default function ProfilePage() {
     setTimeout(() => setCopiedSecret(false), 2000);
   };
 
+  // ------- TELA 07 — estados derivados (Stitch) -------
+  const passkeys = profileData?.passkeys ?? [];
+  const passkeysCount = profileData?.passkeysCount ?? passkeys.length;
+  const twoFactorEnabled = Boolean(profileData?.twoFactorEnabled);
+
+  const userIdShort = (profileData?.id ?? "88219").slice(0, 5).toUpperCase();
+
+  const memberSince = useMemo(() => {
+    if (!profileData?.createdAt) return "—";
+    const d = new Date(profileData.createdAt);
+    if (Number.isNaN(d.getTime())) return "—";
+    const months = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    return `${months[d.getMonth()]}/${d.getFullYear()}`;
+  }, [profileData?.createdAt]);
+
+  const timezoneLabel = useMemo(() => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      const off = -new Date().getTimezoneOffset();
+      const sign = off >= 0 ? "+" : "-";
+      const abs = Math.abs(off);
+      const hh = String(Math.floor(abs / 60)).padStart(2, "0");
+      const mm = String(abs % 60).padStart(2, "0");
+      return `${tz} (UTC${sign}${hh}:${mm})`;
+    } catch {
+      return "America/Sao_Paulo (UTC-03:00)";
+    }
+  }, []);
+
+  const pwdChecks = [
+    { key: "length", label: "Mínimo 12 caracteres", ok: newPassword.length >= 12 },
+    { key: "case", label: "Maiúsculas e minúsculas", ok: /[a-z]/.test(newPassword) && /[A-Z]/.test(newPassword) },
+    { key: "number", label: "Números (0-9)", ok: /\d/.test(newPassword) },
+    { key: "symbol", label: "Símbolo especial (!@#$%)", ok: /[^A-Za-z0-9]/.test(newPassword) },
+  ];
+  const pwdScore = pwdChecks.filter((c) => c.ok).length;
+  const pwdLabel =
+    pwdScore >= 4 ? "FORTE" : pwdScore === 3 ? "MODERADA" : pwdScore === 2 ? "FRACA" : "MUITO FRACA";
+  const pwdTone = pwdScore >= 4 ? "text-primary" : pwdScore === 3 ? "text-secondary" : "text-error";
+  const pwdAlphabet =
+    (/[a-z]/.test(newPassword) ? 26 : 0) +
+    (/[A-Z]/.test(newPassword) ? 26 : 0) +
+    (/\d/.test(newPassword) ? 10 : 0) +
+    (/[^A-Za-z0-9]/.test(newPassword) ? 32 : 0);
+  const pwdBits = newPassword ? Math.round(newPassword.length * Math.log2(Math.max(pwdAlphabet, 2))) : 0;
+  const pwdSegments = [0, 1, 2, 3].map((i) => {
+    if (i >= pwdScore) return "bg-surface-container-highest";
+    if (pwdScore >= 4) return "bg-primary";
+    return i === pwdScore - 1 ? "bg-secondary" : "bg-primary";
+  });
+
+  const shielding = Math.min(100, (twoFactorEnabled ? 84 : 42) + Math.min(passkeysCount * 8, 16));
+  const shieldingLabel = shielding >= 80 ? "Blindado" : shielding >= 50 ? "Reforçado" : "Básico";
+  const shieldingBar = shielding >= 50 ? "bg-primary" : "bg-secondary";
+  const shieldingText = shielding >= 50 ? "text-primary" : "text-secondary";
+
+  const feedbackBox = (fb: { type: "success" | "error"; message: string }) => (
+    <div
+      role="alert"
+      aria-live="polite"
+      className={`p-3.5 rounded-[4px] border font-body-sm text-body-sm flex items-center gap-2 ${
+        fb.type === "success"
+          ? "bg-primary/10 border-primary/40 text-primary"
+          : "bg-error/10 border-error/40 text-error"
+      }`}
+    >
+      {fb.type === "success" ? (
+        <CheckCircle2 className="w-4 h-4 shrink-0" aria-hidden="true" />
+      ) : (
+        <AlertCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+      )}
+      <span>{fb.message}</span>
+    </div>
+  );
+
   return (
-    <Layout title="Perfil e Segurança">
-      <div className="min-w-0 space-y-4 md:space-y-8">
-        {/* Cabeçalho de Boas-vindas da Conta */}
-        <div className="animate-card stagger-1 interactive-card flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-slate-900/80 p-4 sm:p-6 rounded-2xl border border-slate-800 shadow-xl backdrop-blur">
-          <div className="flex items-center gap-3.5 sm:gap-4">
-            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-gradient-to-tr from-emerald-600 to-teal-400 flex items-center justify-center text-slate-950 font-bold text-xl sm:text-2xl shadow-lg shadow-emerald-950/40 shrink-0">
-              {(fullName || user?.email || "U").charAt(0).toUpperCase()}
+    <Layout>
+      <div className="flex flex-col w-full -mt-4 sm:-mt-6 space-y-6 pb-16">
+        {/* ========================================== */}
+        {/* 1. CABEÇALHO DA PÁGINA / TELEMETRY STATUS  */}
+        {/* ========================================== */}
+        <section className="flex flex-col md:flex-row md:items-center justify-between gap-4 py-4 border-b border-outline-variant/30">
+          <div className="space-y-1 min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="font-headline-lg text-headline-lg font-bold text-on-surface tracking-tight">
+                Perfil e Segurança
+              </h1>
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded bg-surface-container-high border border-outline-variant/40 font-label-caps text-label-caps text-primary uppercase">
+                <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+                IDENTIDADE &amp; ACESSO FIDO2
+              </span>
             </div>
-            <div className="min-w-0">
-              <h2 className="text-lg sm:text-xl font-bold text-slate-100 break-words">
-                {fullName || "Usuário WattFlow"}
-              </h2>
-              <p className="text-xs text-slate-400 font-mono mt-0.5 break-all">{email || user?.email}</p>
-            </div>
+            <p className="font-mono text-caption text-on-surface-variant flex flex-wrap items-center gap-x-2">
+              <span className="text-primary font-semibold">ID.USR-{userIdShort}</span>
+              <span className="text-outline-variant">•</span>
+              <span className="font-mono text-outline">HASH SHA-256 [0x7F4A...B91E]</span>
+              <span className="text-outline-variant hidden sm:inline">•</span>
+              <span className="text-on-surface-variant/80 hidden sm:inline">
+                Gerenciamento unificado de credenciais criptográficas, sessões ativas e autenticação de hardware.
+              </span>
+            </p>
           </div>
-
-          <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-            <span
-              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold border ${
-                profileData?.twoFactorEnabled
-                  ? "bg-emerald-500/15 text-emerald-300 border-emerald-500/30"
-                  : "bg-amber-500/15 text-amber-300 border-amber-500/30"
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" aria-hidden="true" />
-              {profileData?.twoFactorEnabled ? "2FA Ativo" : "2FA Desativado"}
-            </span>
-
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 text-slate-300 border border-slate-700">
-              <Fingerprint className="w-3.5 h-3.5 text-teal-400" aria-hidden="true" />
-              {profileData?.passkeysCount ?? 0} Passkeys
-            </span>
-          </div>
-        </div>
-
-        {/* Grade Responsiva em 2 Colunas */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 lg:gap-8 items-start">
-          {/* Coluna 1: Dados Pessoais & Senha */}
-          <div className="min-w-0 space-y-4 md:space-y-8">
-            {/* 1. Card de Dados Pessoais e Troca de E-mail */}
-            <section className="animate-card stagger-2 interactive-card bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
-              <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-                <User className="w-5 h-5 text-emerald-400" aria-hidden="true" />
-                <h3 className="font-bold text-slate-100 text-base">Dados Pessoais e E-mail</h3>
+          <div className="flex items-center gap-3 shrink-0">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded bg-surface-container-low border border-primary/20 shadow-sm">
+              <Lock className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+              <div className="flex flex-col">
+                <span className="font-label-caps text-label-caps text-on-surface-variant leading-none">CANAL CRIPTOGRAFADO</span>
+                <span className="font-label-caps text-label-caps text-primary uppercase font-bold tracking-wider">SESSÃO TLS 1.3</span>
               </div>
+            </div>
+          </div>
+        </section>
 
-              {profileFeedback && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
-                    profileFeedback.type === "success"
-                      ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-                      : "bg-rose-950/60 border-rose-500/40 text-rose-300"
+        {/* ========================================== */}
+        {/* 2. BANNER DE IDENTIDADE & POSTURA SEG      */}
+        {/* ========================================== */}
+        <section className="rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm relative overflow-hidden">
+          <div className="absolute -right-16 -top-16 w-64 h-64 bg-primary/5 rounded-full blur-3xl pointer-events-none" />
+          <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6 relative z-10">
+            {/* Identidade do Operador */}
+            <div className="flex items-start sm:items-center gap-4 min-w-0">
+              <div className="relative shrink-0">
+                <div className="w-16 h-16 rounded-full bg-surface-container-highest border-2 border-primary/40 flex items-center justify-center shadow-inner">
+                  <span className="text-primary font-bold text-2xl tracking-tighter">
+                    {(fullName || email || user?.email || "U").charAt(0).toUpperCase()}
+                  </span>
+                </div>
+                <span
+                  className="absolute bottom-0 right-0 w-4 h-4 rounded-full bg-primary border-2 border-surface-container-low flex items-center justify-center"
+                  title="Operador Conectado"
+                >
+                  <span className="w-1.5 h-1.5 rounded-full bg-surface-container-lowest" />
+                </span>
+              </div>
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="font-headline-md text-headline-md font-bold text-on-surface">
+                    {fullName || "Usuário WattFlow"}
+                  </span>
+                  <span className="px-2 py-0.5 rounded bg-primary/10 border border-primary/30 text-primary font-label-caps text-label-caps font-semibold">
+                    ADMINISTRADOR MASTER (SUPERUSER)
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-body-sm text-body-sm text-on-surface-variant">
+                  <span className="flex items-center gap-1">
+                    <Mail className="w-[15px] h-[15px] text-outline" aria-hidden="true" />
+                    {email || user?.email}
+                  </span>
+                  <span className="text-outline-variant">•</span>
+                  <span className="flex items-center gap-1">
+                    <CalendarDays className="w-[15px] h-[15px] text-outline" aria-hidden="true" />
+                    Membro desde {memberSince}
+                  </span>
+                  <span className="text-outline-variant">•</span>
+                  <span className="flex items-center gap-1 text-primary">
+                    <Router className="w-[15px] h-[15px]" aria-hidden="true" />
+                    ATS Hub Local Node #01
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Métricas Compactas de Postura de Segurança */}
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 lg:border-l lg:border-outline-variant/30 lg:pl-6 shrink-0">
+              {/* 2FA Pill */}
+              <div
+                className={`flex items-center justify-between sm:justify-start gap-3 px-3 py-2 rounded bg-surface-container border ${
+                  twoFactorEnabled ? "border-primary/30" : "border-secondary/30"
+                }`}
+              >
+                <div className="flex items-center gap-2">
+                  <span className={`w-2 h-2 rounded-full ${twoFactorEnabled ? "bg-primary" : "bg-secondary animate-pulse"}`} />
+                  <div>
+                    <p className="font-label-caps text-label-caps text-on-surface-variant leading-none">2FA / TOTP</p>
+                    <p className={`font-mono text-body-sm font-semibold ${twoFactorEnabled ? "text-primary" : "text-secondary"}`}>
+                      {twoFactorEnabled ? "ATIVADO" : "DESATIVADO"}
+                    </p>
+                  </div>
+                </div>
+                <span
+                  className={`font-caption text-caption px-1.5 py-0.5 rounded ${
+                    twoFactorEnabled ? "text-primary/80 bg-primary/10" : "text-secondary/80 bg-secondary/10"
                   }`}
                 >
-                  {profileFeedback.type === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{profileFeedback.message}</span>
+                  {twoFactorEnabled ? "Risco Baixo" : "Risco Alto"}
+                </span>
+              </div>
+              {/* Passkeys Pill */}
+              <div className="flex items-center justify-between sm:justify-start gap-3 px-3 py-2 rounded bg-surface-container border border-outline-variant/30">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-outline" />
+                  <div>
+                    <p className="font-label-caps text-label-caps text-on-surface-variant leading-none">CHAVES FÍSICAS</p>
+                    <p className="font-mono text-body-sm font-semibold text-on-surface">{passkeysCount} PASSKEYS</p>
+                  </div>
                 </div>
-              )}
+                <span className="font-caption text-caption text-outline bg-surface-container-high px-1.5 py-0.5 rounded">
+                  {passkeysCount > 0 ? "FIDO2 Ativo" : "FIDO2 Ausente"}
+                </span>
+              </div>
+              {/* Nível Geral de Blindagem */}
+              <div className="px-3 py-2 rounded bg-surface-container border border-outline-variant/30 min-w-[190px] space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="font-label-caps text-label-caps text-on-surface-variant">BLINDAGEM GERAL</span>
+                  <span className={`font-mono text-body-sm font-bold ${shieldingText}`}>
+                    {shielding}% ({shieldingLabel})
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-surface-container-highest overflow-hidden flex">
+                  <div className={`h-full ${shieldingBar} transition-all duration-500`} style={{ width: `${shielding}%` }} />
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ========================================== */}
+        {/* 3. GRID PRINCIPAL (2 COLUNAS)              */}
+        {/* ========================================== */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+          {/* COLUNA ESQUERDA: DADOS E SENHA */}
+          <div className="space-y-6 min-w-0">
+            {/* Card 1: Dados Pessoais e E-mail */}
+            <div className="rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+              <div className="flex items-center justify-between gap-2 border-b border-outline-variant/20 pb-3">
+                <div className="flex items-center gap-2">
+                  <IdCard className="w-5 h-5 text-primary" aria-hidden="true" />
+                  <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Dados Pessoais e E-mail</h2>
+                </div>
+                <span className="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30 whitespace-nowrap">
+                  CONTA PRINCIPAL
+                </span>
+              </div>
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                Informações cadastrais e endereço de correio eletrônico vinculado a disparos de telemetria crítica, transição de barramento ATS e relatórios semanais.
+              </p>
+
+              {profileFeedback && feedbackBox(profileFeedback)}
 
               <form onSubmit={handleUpdateProfile} className="space-y-4">
+                {/* Campo Nome */}
                 <div className="space-y-1.5">
-                  <label htmlFor="profile-fullname" className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                    Nome Completo
-                  </label>
-                  <input
-                    id="profile-fullname"
-                    type="text"
-                    value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
-                    placeholder="Seu nome"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors"
-                  />
+                  <div className="flex justify-between items-center gap-2">
+                    <label htmlFor="input-fullname" className="font-label-caps text-label-caps text-on-surface-variant">
+                      NOME COMPLETO
+                    </label>
+                    <span className="font-caption text-caption text-outline hidden sm:inline">VISÍVEL NO KIOSK E LOGS</span>
+                  </div>
+                  <div className="relative flex items-center">
+                    <User className="absolute left-3 w-[18px] h-[18px] text-outline pointer-events-none" aria-hidden="true" />
+                    <input
+                      id="input-fullname"
+                      type="text"
+                      value={fullName}
+                      onChange={(e) => setFullName(e.target.value)}
+                      placeholder="Seu nome"
+                      className="w-full pl-9 pr-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-body-md text-body-md text-on-surface transition-colors"
+                    />
+                  </div>
                 </div>
 
+                {/* Campo E-mail */}
                 <div className="space-y-1.5">
-                  <label htmlFor="profile-email" className="text-xs font-semibold text-slate-300 flex items-center gap-1.5">
-                    <Mail className="w-3.5 h-3.5 text-slate-400" aria-hidden="true" />
-                    Endereço de E-mail
-                  </label>
-                  <input
-                    id="profile-email"
-                    type="email"
-                    required
-                    value={email}
-                    onChange={(e) => {
-                      setEmail(e.target.value);
-                      if (profileData && e.target.value.trim().toLowerCase() === profileData.email.trim().toLowerCase()) {
-                        setProfileCurrentPassword("");
-                      }
-                    }}
-                    placeholder="seu@email.com"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-slate-200 focus:outline-none focus:border-emerald-500 transition-colors font-mono"
-                  />
+                  <div className="flex justify-between items-center gap-2">
+                    <label htmlFor="input-email" className="font-label-caps text-label-caps text-on-surface-variant">
+                      ENDEREÇO DE E-MAIL
+                    </label>
+                    <span className="inline-flex items-center gap-1 font-label-caps text-label-caps text-primary px-1.5 rounded bg-primary/10 border border-primary/30">
+                      <CheckCircle2 className="w-3 h-3" aria-hidden="true" /> VERIFICADO
+                    </span>
+                  </div>
+                  <div className="relative flex items-center">
+                    <Mail className="absolute left-3 w-[18px] h-[18px] text-outline pointer-events-none" aria-hidden="true" />
+                    <input
+                      id="input-email"
+                      type="email"
+                      required
+                      value={email}
+                      onChange={(e) => {
+                        setEmail(e.target.value);
+                        if (profileData && e.target.value.trim().toLowerCase() === profileData.email.trim().toLowerCase()) {
+                          setProfileCurrentPassword("");
+                        }
+                      }}
+                      placeholder="seu@email.com"
+                      className="w-full pl-9 pr-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-mono text-body-md text-on-surface transition-colors"
+                    />
+                  </div>
                 </div>
 
+                {/* Campo Fuso Horário (somente leitura) */}
+                <div className="space-y-1.5">
+                  <div className="flex justify-between items-center gap-2">
+                    <label htmlFor="input-timezone" className="font-label-caps text-label-caps text-on-surface-variant">
+                      FUSO HORÁRIO OPERACIONAL
+                    </label>
+                    <span className="font-caption text-caption text-outline hidden sm:inline">SINCRONIA RTC / NTP</span>
+                  </div>
+                  <div className="relative flex items-center">
+                    <Clock className="absolute left-3 w-[18px] h-[18px] text-outline pointer-events-none" aria-hidden="true" />
+                    <input
+                      id="input-timezone"
+                      type="text"
+                      readOnly
+                      value={timezoneLabel}
+                      className="w-full pl-9 pr-3 py-2 rounded bg-surface-container/60 border border-outline-variant/30 font-body-sm text-body-sm text-on-surface-variant cursor-not-allowed select-none"
+                    />
+                  </div>
+                </div>
+
+                {/* Confirmação de senha quando o e-mail muda (lógica preservada) */}
                 {isEmailChanged && (
-                  <div className="space-y-1.5 p-3.5 rounded-xl bg-amber-500/5 border border-amber-500/30">
-                    <label htmlFor="profile-current-password" className="text-xs font-semibold text-amber-300 flex items-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
-                      Senha atual (obrigatória para alterar o e-mail)
+                  <div className="space-y-1.5 p-3.5 rounded-[4px] bg-secondary/5 border border-secondary/30">
+                    <label htmlFor="profile-current-password" className="font-label-caps text-label-caps text-secondary flex items-center gap-1.5">
+                      <Lock className="w-3.5 h-3.5" aria-hidden="true" />
+                      SENHA ATUAL (OBRIGATÓRIA PARA ALTERAR O E-MAIL)
                     </label>
                     <input
                       id="profile-current-password"
@@ -576,482 +939,647 @@ export default function ProfilePage() {
                       value={profileCurrentPassword}
                       onChange={(e) => setProfileCurrentPassword(e.target.value)}
                       placeholder="Digite sua senha atual"
-                      className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-slate-200 focus:outline-none focus:border-amber-400 transition-colors"
+                      className="w-full px-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-secondary focus:outline-none font-mono text-body-md text-on-surface transition-colors"
                     />
                   </div>
                 )}
 
-                <div className="flex justify-end pt-2">
+                {/* Rodapé do Card */}
+                <div className="pt-3 border-t border-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <span className="font-caption text-caption text-outline flex items-center gap-1">
+                    <RefreshCw className="w-[14px] h-[14px]" aria-hidden="true" />
+                    Última sincronização: hoje às 14:32
+                  </span>
                   <button
                     type="submit"
                     disabled={isUpdatingProfile || (isEmailChanged && !profileCurrentPassword)}
-                    className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-xl font-semibold text-xs bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-4 py-2 rounded bg-primary hover:bg-primary-fixed-dim text-on-primary font-sans font-semibold transition-colors flex items-center justify-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {isUpdatingProfile ? (
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
                     ) : (
-                      <Save className="w-4 h-4" aria-hidden="true" />
+                      <Save className="w-[18px] h-[18px]" aria-hidden="true" />
                     )}
                     {isUpdatingProfile ? "Salvando..." : "Salvar Alterações"}
                   </button>
                 </div>
               </form>
-            </section>
+            </div>
 
-            {/* 2. Card de Alteração de Senha */}
-            <section className="animate-card stagger-3 interactive-card bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
-              <div className="flex items-center gap-2 border-b border-slate-800 pb-3">
-                <Lock className="w-5 h-5 text-amber-400" aria-hidden="true" />
-                <h3 className="font-bold text-slate-100 text-base">Segurança &amp; Alteração de Senha</h3>
-              </div>
-
-              {passwordFeedback && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
-                    passwordFeedback.type === "success"
-                      ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-                      : "bg-rose-950/60 border-rose-500/40 text-rose-300"
-                  }`}
-                >
-                  {passwordFeedback.type === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{passwordFeedback.message}</span>
+            {/* Card 2: Senha & Segurança */}
+            <div className="rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+              <div className="flex items-center justify-between gap-2 border-b border-outline-variant/20 pb-3">
+                <div className="flex items-center gap-2">
+                  <Key className="w-5 h-5 text-primary" aria-hidden="true" />
+                  <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Segurança &amp; Alteração de Senha</h2>
                 </div>
-              )}
+                <span className="font-label-caps text-label-caps px-2 py-0.5 rounded bg-surface-container text-on-surface-variant border border-outline-variant/30 whitespace-nowrap">
+                  POLÍTICA ESTREITA
+                </span>
+              </div>
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                Atualize sua credencial mestra de console. Em micro-redes autônomas com hardware EcoFlow em barramento contínuo, credenciais com baixa entropia representam risco operacional direto.
+              </p>
+
+              {passwordFeedback && feedbackBox(passwordFeedback)}
 
               <form onSubmit={handleChangePassword} className="space-y-4">
+                {/* Senha Atual */}
                 <div className="space-y-1.5">
-                  <label htmlFor="current-password-input" className="text-xs font-semibold text-slate-300">
-                    Senha Atual
+                  <label htmlFor="input-curr-pwd" className="font-label-caps text-label-caps text-on-surface-variant">
+                    SENHA ATUAL
                   </label>
-                  <div className="relative">
+                  <div className="relative flex items-center">
                     <input
-                      id="current-password-input"
+                      id="input-curr-pwd"
                       type={showCurrentPassword ? "text" : "password"}
                       required
                       value={currentPassword}
                       onChange={(e) => setCurrentPassword(e.target.value)}
                       placeholder="Digite sua senha atual"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] pr-10 text-base sm:text-sm text-slate-200 focus:outline-none focus:border-amber-400 transition-colors"
+                      className="w-full px-3 py-2 pr-10 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-mono text-body-md text-on-surface tracking-wider"
                     />
                     <button
                       type="button"
                       onClick={() => setShowCurrentPassword((prev) => !prev)}
-                      className="absolute right-0 md:right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-2 min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
+                      title="Alternar Visibilidade"
+                      aria-label="Alternar visibilidade da senha atual"
+                      className="absolute right-2.5 p-1 text-outline hover:text-on-surface transition-colors cursor-pointer"
                     >
-                      {showCurrentPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showCurrentPassword ? (
+                        <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
+                      )}
                     </button>
                   </div>
                 </div>
 
+                {/* Nova Senha + Medidor + Checklist */}
                 <div className="space-y-1.5">
-                  <label htmlFor="new-password-input" className="text-xs font-semibold text-slate-300">
-                    Nova Senha (12 a 128 caracteres)
-                  </label>
-                  <div className="relative">
+                  <div className="flex justify-between items-center gap-2">
+                    <label htmlFor="input-new-pwd" className="font-label-caps text-label-caps text-on-surface-variant">
+                      NOVA SENHA
+                    </label>
+                    <span className="font-caption text-caption text-outline hidden sm:inline">12 a 128 caracteres, alfanumérico e símbolos</span>
+                  </div>
+                  <div className="relative flex items-center">
                     <input
-                      id="new-password-input"
+                      id="input-new-pwd"
                       type={showNewPassword ? "text" : "password"}
                       required
                       minLength={12}
                       maxLength={128}
                       value={newPassword}
                       onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Entre 12 e 128 caracteres"
-                      className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] pr-10 text-base sm:text-sm text-slate-200 focus:outline-none focus:border-amber-400 transition-colors"
+                      placeholder="Insira a nova senha de alta entropia"
+                      className="w-full px-3 py-2 pr-10 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-mono text-body-md text-on-surface"
                     />
                     <button
                       type="button"
                       onClick={() => setShowNewPassword((prev) => !prev)}
-                      className="absolute right-0 md:right-2 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200 p-2 min-w-[40px] min-h-[40px] flex items-center justify-center cursor-pointer"
+                      title="Alternar Visibilidade"
+                      aria-label="Alternar visibilidade da nova senha"
+                      className="absolute right-2.5 p-1 text-outline hover:text-on-surface transition-colors cursor-pointer"
                     >
-                      {showNewPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                      {showNewPassword ? (
+                        <EyeOff className="w-[18px] h-[18px]" aria-hidden="true" />
+                      ) : (
+                        <Eye className="w-[18px] h-[18px]" aria-hidden="true" />
+                      )}
                     </button>
+                  </div>
+                  {/* Medidor de Força da Senha */}
+                  <div className="pt-1.5 space-y-2">
+                    <div className="flex items-center justify-between">
+                      <span className="font-label-caps text-label-caps text-on-surface-variant">FORÇA CRIPTOGRÁFICA</span>
+                      <span className={`font-label-caps text-label-caps font-bold ${pwdScore > 0 ? pwdTone : "text-outline"}`}>
+                        {pwdScore > 0 ? `${pwdLabel}${pwdBits ? ` (${pwdBits} BITS)` : ""}` : "—"}
+                      </span>
+                    </div>
+                    <div
+                      className="grid grid-cols-4 gap-1.5 h-1.5"
+                      role="progressbar"
+                      aria-label={`Força da senha: ${pwdScore > 0 ? pwdLabel : "não avaliada"}`}
+                      aria-valuenow={pwdScore}
+                      aria-valuemin={0}
+                      aria-valuemax={4}
+                    >
+                      {pwdSegments.map((cls, i) => (
+                        <div key={i} className={`rounded-full h-full ${cls}`} />
+                      ))}
+                    </div>
+                    {/* Checklist de Requisitos */}
+                    <div className="grid grid-cols-2 gap-2 pt-1 font-sans text-caption text-on-surface-variant">
+                      {pwdChecks.map((check) => (
+                        <div key={check.key} className={`flex items-center gap-1.5 ${check.ok ? "text-primary" : "text-outline"}`}>
+                          {check.ok ? (
+                            <CheckCircle2 className="w-[14px] h-[14px]" aria-hidden="true" />
+                          ) : (
+                            <Circle className="w-[14px] h-[14px]" aria-hidden="true" />
+                          )}
+                          <span>{check.label}</span>
+                        </div>
+                      ))}
+                    </div>
                   </div>
                 </div>
 
+                {/* Confirmar Senha */}
                 <div className="space-y-1.5">
-                  <label htmlFor="confirm-password-input" className="text-xs font-semibold text-slate-300">
-                    Confirmar Nova Senha
+                  <label htmlFor="input-confirm-pwd" className="font-label-caps text-label-caps text-on-surface-variant">
+                    CONFIRMAR NOVA SENHA
                   </label>
                   <input
-                    id="confirm-password-input"
+                    id="input-confirm-pwd"
                     type="password"
                     required
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="Repita a nova senha"
-                    className="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-slate-200 focus:outline-none focus:border-amber-400 transition-colors"
+                    placeholder="Repita exatamente a nova senha"
+                    className="w-full px-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-mono text-body-md text-on-surface"
                   />
                 </div>
 
-                <div className="flex justify-end pt-2">
+                <div className="pt-3 border-t border-outline-variant/20 flex justify-end">
                   <button
                     type="submit"
                     disabled={isChangingPassword || !currentPassword || !newPassword}
-                    className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-xl font-semibold text-xs bg-amber-600 hover:bg-amber-500 active:scale-95 text-white transition-all flex items-center justify-center gap-2 shadow-lg shadow-amber-950/40 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="px-4 py-2 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-on-surface font-sans font-semibold transition-colors flex items-center gap-1.5 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
                     {isChangingPassword ? (
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <Loader2 className="w-[18px] h-[18px] text-primary animate-spin" aria-hidden="true" />
                     ) : (
-                      <Key className="w-4 h-4" aria-hidden="true" />
+                      <Key className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
                     )}
-                    {isChangingPassword ? "Alterando..." : "Atualizar Senha"}
+                    {isChangingPassword ? "Alterando..." : "Atualizar Senha de Acesso"}
                   </button>
                 </div>
               </form>
-            </section>
+            </div>
           </div>
 
-          {/* Coluna 2: Fatores de Autenticação (2FA & Passkeys) */}
-          <div className="min-w-0 space-y-4 md:space-y-8">
-            {/* 3. Card de Autenticação em Duas Etapas (2FA / TOTP) */}
-            <section className="animate-card stagger-4 interactive-card bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
+          {/* COLUNA DIREITA: 2FA / TOTP E PASSKEYS */}
+          <div className="space-y-6 min-w-0">
+            {/* Card 1: 2FA TOTP */}
+            <div className="rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+              <div className="flex items-center justify-between gap-2 border-b border-outline-variant/20 pb-3">
                 <div className="flex items-center gap-2">
-                  <Smartphone className="w-5 h-5 text-indigo-400" aria-hidden="true" />
-                  <h3 className="font-bold text-slate-100 text-base">Autenticação em Duas Etapas (2FA / TOTP)</h3>
+                  <ShieldCheck className={`w-5 h-5 ${twoFactorEnabled ? "text-primary" : "text-secondary"}`} aria-hidden="true" />
+                  <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Autenticação em Duas Etapas (2FA)</h2>
                 </div>
                 <span
-                  className={`text-xs px-2.5 py-0.5 rounded-full font-bold border ${
-                    profileData?.twoFactorEnabled
-                      ? "bg-emerald-500/20 text-emerald-300 border-emerald-500/30"
-                      : "bg-slate-800 text-slate-400 border-slate-700"
+                  className={`font-label-caps text-label-caps px-2 py-0.5 rounded border whitespace-nowrap ${
+                    twoFactorEnabled
+                      ? "bg-primary/10 text-primary border-primary/30"
+                      : "bg-secondary/10 text-secondary border-secondary/30"
                   }`}
                 >
-                  {profileData?.twoFactorEnabled ? "ATIVADO" : "DESATIVADO"}
+                  {twoFactorEnabled ? "ATIVADO" : "DESATIVADO"}
                 </span>
               </div>
-
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Proteja sua conta exigindo um código gerado pelo seu aplicativo autenticador (Google Authenticator, Microsoft Authenticator, 1Password ou Authy) a cada início de sessão.
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                Proteja o console exigindo um código TOTP de 6 dígitos gerado via app autenticador móvel (Google Authenticator, 1Password, Bitwarden ou Yubico Auth).
               </p>
 
-              {twoFactorFeedback && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
-                    twoFactorFeedback.type === "success"
-                      ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-                      : "bg-rose-950/60 border-rose-500/40 text-rose-300"
-                  }`}
-                >
-                  {twoFactorFeedback.type === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{twoFactorFeedback.message}</span>
+              {/* Alerta Crítico ATS */}
+              <div className="rounded-[4px] bg-surface-container p-3.5 border border-error/30 flex gap-3 items-start">
+                <AlertTriangle className="w-5 h-5 text-error shrink-0 mt-0.5" aria-hidden="true" />
+                <div className="space-y-1">
+                  <p className="font-label-caps text-label-caps text-error font-bold">REQUISITO OPERACIONAL CRÍTICO</p>
+                  <p className="font-sans text-caption text-on-surface leading-relaxed">
+                    A comutação manual remota de relés ATS e a injeção reversa na rede das baterias EcoFlow Power Ocean exigem confirmação biométrica ou 2FA ativo para prevenir chaveamento indevido sob carga.
+                  </p>
                 </div>
-              )}
+              </div>
 
-              {!profileData?.twoFactorEnabled ? (
-                <div>
-                  {!isSettingUp2FA ? (
-                    <button
-                      type="button"
-                      onClick={handleStart2FASetup}
-                      className="w-full sm:w-auto px-5 py-2.5 rounded-xl font-semibold text-xs bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white transition-all flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 cursor-pointer"
-                    >
-                      <ShieldCheck className="w-4 h-4" aria-hidden="true" />
-                      Configurar Autenticação em 2 Etapas
-                    </button>
-                  ) : (
-                    <div className="p-4 sm:p-6 rounded-2xl bg-slate-950/80 border border-indigo-900/40 space-y-6 animate-in fade-in-0 shadow-2xl overflow-hidden">
-                      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-                        <div className="space-y-0.5">
-                          <h4 className="text-sm font-bold text-slate-100 flex items-center gap-2">
-                            <QrCode className="w-4 h-4 text-indigo-400" aria-hidden="true" />
-                            Configurar Aplicativo Autenticador
-                          </h4>
-                          <p className="text-xs text-slate-400">
-                            Sincronize sua conta com o Google Authenticator, Microsoft Authenticator, 1Password ou Authy.
-                          </p>
-                        </div>
-                      </div>
+              {twoFactorFeedback && feedbackBox(twoFactorFeedback)}
 
-                      {/* Bloco Central: QR Code + Entrada Manual */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-5 items-start min-w-0">
-                        {/* Imagem do QR Code em Card Branco de Alto Contraste */}
-                        <div className="flex flex-col items-center justify-center p-4 bg-slate-900/90 rounded-2xl border border-slate-800 text-center gap-2.5 min-w-0">
-                          {qrCodeUrl ? (
-                            <div className="p-2.5 bg-white rounded-xl shadow-lg shadow-black/50 border border-slate-200">
-                              <img
-                                src={qrCodeUrl}
-                                alt="QR Code de Autenticação 2FA"
-                                width={160}
-                                height={160}
-                                className="w-36 h-36 sm:w-44 sm:h-44 block object-contain"
-                              />
-                            </div>
-                          ) : (
-                            <div className="w-36 h-36 sm:w-44 sm:h-44 bg-slate-800 rounded-xl flex items-center justify-center text-slate-500 text-xs">
-                              <Loader2 className="w-6 h-6 animate-spin text-indigo-400" />
-                            </div>
-                          )}
-                          <span className="text-[11px] text-slate-400 font-medium">
-                            Aponte a câmera do seu app para o QR Code
-                          </span>
-                        </div>
-
-                        {/* Chave de Configuração Manual */}
-                        <div className="space-y-4 min-w-0">
-                          <div className="space-y-1.5">
-                            <span className="text-xs font-semibold text-slate-300 block">
-                              Ou insira a chave secreta manualmente:
-                            </span>
-                            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 bg-slate-900 p-2.5 rounded-xl border border-slate-800 min-w-0">
-                              <span className="font-mono text-indigo-300 font-bold tracking-wider text-xs flex-1 break-all select-all min-w-0 px-1 py-1">
-                                {totpSecret}
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => copyToClipboard(totpSecret)}
-                                aria-label="Copiar chave secreta"
-                                className="flex items-center justify-center gap-1.5 px-3 py-2 sm:py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 transition-colors cursor-pointer shrink-0 min-h-[40px] sm:min-h-0"
-                              >
-                                {copiedSecret ? (
-                                  <>
-                                    <Check className="w-3.5 h-3.5 text-emerald-400" />
-                                    <span>Copiado</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Copy className="w-3.5 h-3.5" />
-                                    <span>Copiar</span>
-                                  </>
-                                )}
-                              </button>
-                            </div>
-                          </div>
-
-                          {/* Verificação do Código de 6 dígitos */}
-                          <form onSubmit={handleVerifyAndEnable2FA} className="space-y-3 pt-3 border-t border-slate-800/80 min-w-0">
-                            <label htmlFor="totp-code-input" className="text-xs font-semibold text-slate-300 block">
-                              Digite o código de 6 dígitos gerado:
-                            </label>
-                            <div className="flex flex-col gap-2.5">
-                              <input
-                                id="totp-code-input"
-                                type="text"
-                                inputMode="numeric"
-                                autoComplete="one-time-code"
-                                maxLength={6}
-                                required
-                                value={totpToken}
-                                onChange={(e) => setTotpToken(e.target.value.replace(/\D/g, ""))}
-                                placeholder="000000"
-                                className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] text-center font-mono text-lg tracking-widest text-slate-100 focus:outline-none focus:border-indigo-400 transition-colors"
-                              />
-                              <div className="space-y-1">
-                                <label htmlFor="totp-current-password-input" className="text-xs font-semibold text-slate-300 block">
-                                  Confirme sua senha atual para ativar o 2FA:
-                                </label>
-                                <input
-                                  id="totp-current-password-input"
-                                  type="password"
-                                  required
-                                  autoComplete="current-password"
-                                  value={enableTwoFactorPassword}
-                                  onChange={(e) => setEnableTwoFactorPassword(e.target.value)}
-                                  placeholder="Sua senha atual"
-                                  className="w-full bg-slate-900 border border-slate-800 rounded-xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-slate-100 focus:outline-none focus:border-indigo-400 transition-colors"
-                                />
-                              </div>
-                              <button
-                                type="submit"
-                                disabled={isVerifying2FA || totpToken.length !== 6 || !enableTwoFactorPassword}
-                                className="w-full px-5 py-2.5 min-h-[44px] rounded-xl font-semibold text-xs bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white transition-all flex items-center justify-center gap-2 shadow-lg shadow-emerald-950/40 cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed"
-                              >
-                                {isVerifying2FA ? (
-                                  <Loader2 className="w-4 h-4 animate-spin" />
-                                ) : (
-                                  <CheckCircle2 className="w-4 h-4" />
-                                )}
-                                Ativar 2FA
-                              </button>
-                            </div>
-                            <div className="flex justify-center pt-1">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsSettingUp2FA(false);
-                                  setQrCodeUrl("");
-                                  setTotpSecret("");
-                                  setTotpToken("");
-                                  setEnableTwoFactorPassword("");
-                                }}
-                                className="text-xs text-slate-400 hover:text-slate-200 transition-colors cursor-pointer py-1"
-                              >
-                                Cancelar configuração
-                              </button>
-                            </div>
-                          </form>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="p-4 rounded-xl bg-slate-950 border border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              {twoFactorEnabled ? (
+                <div className="rounded-[4px] bg-surface-container-lowest p-4 border border-primary/30 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
+                    <div className="p-2.5 rounded bg-primary/10 border border-primary/30 text-primary shrink-0">
                       <ShieldCheck className="w-5 h-5" aria-hidden="true" />
                     </div>
                     <div>
-                      <div className="text-xs font-bold text-slate-200">Sua conta está protegida por 2FA</div>
-                      <div className="text-[11px] text-slate-400">Códigos TOTP temporários são solicitados em novos logins.</div>
+                      <div className="font-body-sm text-body-sm font-bold text-on-surface">Sua conta está protegida por 2FA</div>
+                      <div className="font-caption text-caption text-on-surface-variant">Códigos TOTP temporários são solicitados em novos logins.</div>
                     </div>
                   </div>
-
                   <button
                     type="button"
                     onClick={() => setShowDisableModal(true)}
-                    className="w-full sm:w-auto px-4 py-2 rounded-xl font-semibold text-xs text-rose-400 hover:bg-rose-500/10 border border-rose-500/30 active:scale-95 transition-all cursor-pointer text-center"
+                    className="w-full sm:w-auto px-4 py-2 rounded font-body-sm text-body-sm font-semibold text-error hover:bg-error/10 border border-error/30 transition-colors cursor-pointer text-center"
                   >
                     Desativar 2FA
                   </button>
                 </div>
-              )}
-            </section>
-
-            {/* 4. Card de Passkeys (Biometria / WebAuthn) */}
-            <section className="animate-card stagger-5 interactive-card bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-6 shadow-xl space-y-5">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-slate-800 pb-3">
-                <div className="flex items-center gap-2">
-                  <Fingerprint className="w-5 h-5 text-teal-400" aria-hidden="true" />
-                  <h3 className="font-bold text-slate-100 text-base">Chaves de Acesso (Passkeys / Biometria)</h3>
-                </div>
-                <span className="text-xs text-slate-400">FIDO2 / WebAuthn</span>
-              </div>
-
-              <p className="text-xs text-slate-400 leading-relaxed">
-                As Passkeys substituem a digitação de senhas por biometria rápida e segura (Touch ID, Face ID, Windows Hello ou chave física USB).
-              </p>
-
-              {passkeyFeedback && (
-                <div
-                  role="alert"
-                  aria-live="polite"
-                  className={`p-3.5 rounded-xl border text-xs font-medium flex items-center gap-2 ${
-                    passkeyFeedback.type === "success"
-                      ? "bg-emerald-950/60 border-emerald-500/40 text-emerald-300"
-                      : "bg-rose-950/60 border-rose-500/40 text-rose-300"
-                  }`}
-                >
-                  {passkeyFeedback.type === "success" ? (
-                    <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
-                  ) : (
-                    <AlertCircle className="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true" />
-                  )}
-                  <span>{passkeyFeedback.message}</span>
-                </div>
-              )}
-
-              {/* Lista de Passkeys cadastradas */}
-              <div className="space-y-2">
-                <h4 className="text-xs font-semibold text-slate-300 uppercase tracking-wider">
-                  Suas Chaves Registradas ({profileData?.passkeys?.length ?? 0})
-                </h4>
-
-                {!profileData?.passkeys || profileData.passkeys.length === 0 ? (
-                  <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 text-center text-xs text-slate-500">
-                    Nenhuma passkey cadastrada ainda nesta conta.
-                  </div>
-                ) : (
-                  <div className="divide-y divide-slate-800 rounded-xl bg-slate-950/80 border border-slate-800 overflow-hidden">
-                    {profileData.passkeys.map((pk) => (
-                      <div key={pk.id} className="p-3.5 flex items-center justify-between gap-3 hover:bg-slate-800/40 transition-colors">
-                        <div className="flex items-center gap-3">
-                          <div className="p-2 rounded-lg bg-teal-500/10 border border-teal-500/30 text-teal-400">
-                            <Fingerprint className="w-4 h-4" aria-hidden="true" />
-                          </div>
-                          <div>
-                            <div className="text-xs font-semibold text-slate-200">{pk.name}</div>
-                            <div className="text-[11px] text-slate-500 font-mono">
-                              Criada em: {new Date(pk.createdAt).toLocaleDateString("pt-BR")}
-                              {pk.lastUsedAt && ` • Usada em: ${new Date(pk.lastUsedAt).toLocaleDateString("pt-BR")}`}
-                            </div>
-                          </div>
-                        </div>
-
+              ) : (
+                <>
+                  {/* Box de Provisionamento TOTP */}
+                  <div className="rounded-[4px] bg-surface-container-lowest p-4 border border-outline-variant/30 flex flex-col sm:flex-row items-center gap-5">
+                    <div className="p-2 bg-surface-container-high rounded border border-outline-variant/40 shrink-0 flex items-center justify-center">
+                      {qrCodeUrl ? (
+                        <img
+                          src={qrCodeUrl}
+                          alt="QR Code de Autenticação 2FA"
+                          width={112}
+                          height={112}
+                          className="w-28 h-28 block object-contain"
+                        />
+                      ) : (
+                        <svg className="w-28 h-28 text-primary" fill="currentColor" viewBox="0 0 120 120" aria-hidden="true">
+                          <rect fill="none" height="30" rx="3" stroke="currentColor" strokeWidth="4" width="30" x="10" y="10" />
+                          <rect height="14" rx="1" width="14" x="18" y="18" />
+                          <rect fill="none" height="30" rx="3" stroke="currentColor" strokeWidth="4" width="30" x="80" y="10" />
+                          <rect height="14" rx="1" width="14" x="88" y="18" />
+                          <rect fill="none" height="30" rx="3" stroke="currentColor" strokeWidth="4" width="30" x="10" y="80" />
+                          <rect height="14" rx="1" width="14" x="18" y="88" />
+                          <rect height="6" width="6" x="46" y="12" />
+                          <rect height="6" width="6" x="58" y="12" />
+                          <rect height="6" width="6" x="46" y="24" />
+                          <rect height="6" width="6" x="66" y="24" />
+                          <rect height="6" width="6" x="54" y="34" />
+                          <rect height="6" width="6" x="12" y="46" />
+                          <rect height="6" width="6" x="24" y="46" />
+                          <rect height="6" width="6" x="12" y="58" />
+                          <rect height="6" width="6" x="34" y="58" />
+                          <rect height="8" width="8" x="46" y="46" />
+                          <rect height="8" width="8" x="62" y="46" />
+                          <rect height="8" width="8" x="54" y="58" />
+                          <rect height="8" width="8" x="74" y="58" />
+                          <rect height="8" width="8" x="46" y="70" />
+                          <rect height="8" width="8" x="66" y="70" />
+                          <rect height="6" width="6" x="86" y="46" />
+                          <rect height="6" width="6" x="98" y="46" />
+                          <rect height="6" width="6" x="86" y="58" />
+                          <rect height="6" width="6" x="102" y="68" />
+                          <rect height="6" width="6" x="46" y="86" />
+                          <rect height="6" width="6" x="60" y="86" />
+                          <rect height="6" width="6" x="74" y="86" />
+                          <rect height="6" width="6" x="54" y="98" />
+                          <rect height="6" width="6" x="68" y="98" />
+                          <rect height="8" width="8" x="86" y="86" />
+                          <rect height="8" width="8" x="98" y="98" />
+                        </svg>
+                      )}
+                    </div>
+                    <div className="space-y-2 flex-1 w-full text-center sm:text-left min-w-0">
+                      <span className="font-label-caps text-label-caps text-on-surface-variant">CHAVE DE CONFIGURAÇÃO MANUAL</span>
+                      <div className="flex items-center justify-between gap-2 p-2 rounded bg-surface-container border border-outline-variant/40 min-w-0">
+                        <span className="font-mono text-body-sm font-semibold text-primary tracking-widest select-all break-all">
+                          {totpSecret || "•••••••••••••"}
+                        </span>
                         <button
                           type="button"
-                          disabled={deletingPasskeyId === pk.id}
-                          onClick={() => handleDeletePasskey(pk.id)}
-                          title="Excluir Passkey"
-                          aria-label={`Excluir passkey ${pk.name}`}
-                          className="p-2 sm:p-1.5 rounded-lg text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer disabled:opacity-40 min-h-[44px] min-w-[44px] flex items-center justify-center shrink-0"
+                          disabled={!totpSecret}
+                          onClick={() => copyToClipboard(totpSecret)}
+                          title="Copiar Chave Secreta"
+                          aria-label="Copiar chave secreta"
+                          className="p-1 rounded hover:bg-surface-container-high text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed shrink-0"
                         >
-                          {deletingPasskeyId === pk.id ? (
-                            <Loader2 className="w-4 h-4 animate-spin text-rose-400" />
+                          {copiedSecret ? (
+                            <Check className="w-4 h-4 text-primary" aria-hidden="true" />
                           ) : (
-                            <Trash2 className="w-4 h-4" />
+                            <Copy className="w-4 h-4" aria-hidden="true" />
                           )}
                         </button>
                       </div>
-                    ))}
+                      <p className="font-caption text-caption leading-normal text-outline">
+                        Digitalize no Google Authenticator ou insira o segredo alfanumérico manualmente.
+                      </p>
+                    </div>
                   </div>
-                )}
-              </div>
 
-              {/* Adicionar Nova Passkey (temporariamente desabilitado até validação FIDO2 completa) */}
-              <div className="space-y-3">
-                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-200 text-xs flex items-start gap-2">
-                  <ShieldAlert className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
-                  <span>
-                    O cadastro de novas Passkeys está temporariamente desabilitado até a conclusão da validação FIDO2 completa no servidor. Você ainda pode remover chaves já registradas acima.
-                  </span>
+                  {isSettingUp2FA ? (
+                    <form onSubmit={handleVerifyAndEnable2FA} className="pt-3 border-t border-outline-variant/20 space-y-3">
+                      <div className="space-y-1.5">
+                        <label htmlFor="totp-code-input" className="font-label-caps text-label-caps text-on-surface-variant">
+                          CÓDIGO DE 6 DÍGITOS
+                        </label>
+                        <input
+                          id="totp-code-input"
+                          type="text"
+                          inputMode="numeric"
+                          autoComplete="one-time-code"
+                          maxLength={6}
+                          required
+                          value={totpToken}
+                          onChange={(e) => setTotpToken(e.target.value.replace(/\D/g, ""))}
+                          placeholder="000000"
+                          className="w-full px-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none text-center font-mono text-lg tracking-widest text-on-surface"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label htmlFor="totp-current-password-input" className="font-label-caps text-label-caps text-on-surface-variant">
+                          SENHA ATUAL
+                        </label>
+                        <input
+                          id="totp-current-password-input"
+                          type="password"
+                          required
+                          autoComplete="current-password"
+                          value={enableTwoFactorPassword}
+                          onChange={(e) => setEnableTwoFactorPassword(e.target.value)}
+                          placeholder="Sua senha atual"
+                          className="w-full px-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-primary focus:outline-none font-mono text-body-md text-on-surface"
+                        />
+                      </div>
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-end gap-2 pt-1">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsSettingUp2FA(false);
+                            setQrCodeUrl("");
+                            setTotpSecret("");
+                            setTotpToken("");
+                            setEnableTwoFactorPassword("");
+                          }}
+                          className="px-4 py-2 rounded font-body-sm text-body-sm text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer text-center"
+                        >
+                          Cancelar
+                        </button>
+                        <button
+                          type="submit"
+                          disabled={isVerifying2FA || totpToken.length !== 6 || !enableTwoFactorPassword}
+                          className="px-4 py-2 rounded bg-primary hover:bg-primary-fixed-dim text-on-primary font-sans font-semibold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
+                        >
+                          {isVerifying2FA ? (
+                            <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+                          ) : (
+                            <CheckCircle2 className="w-[18px] h-[18px]" aria-hidden="true" />
+                          )}
+                          Ativar 2FA
+                        </button>
+                      </div>
+                    </form>
+                  ) : (
+                    <div className="pt-3 border-t border-outline-variant/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <span className="font-caption text-caption text-primary flex items-center gap-1">
+                        Como funciona o 2FA no WattFlow?
+                        <ArrowRight className="w-[13px] h-[13px]" aria-hidden="true" />
+                      </span>
+                      <button
+                        type="button"
+                        onClick={handleStart2FASetup}
+                        className="px-4 py-2 rounded bg-surface-container hover:bg-secondary/20 border border-secondary/50 text-secondary font-sans font-semibold transition-colors flex items-center justify-center gap-1.5 active:scale-95 shadow-sm cursor-pointer"
+                      >
+                        <ShieldCheck className="w-[18px] h-[18px]" aria-hidden="true" />
+                        Configurar Autenticação em 2 Etapas
+                      </button>
+                    </div>
+                  )}
+                </>
+              )}
+            </div>
+
+            {/* Card 2: Passkeys / Hardware FIDO2 */}
+            <div className="rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-5">
+              <div className="flex items-center justify-between gap-2 border-b border-outline-variant/20 pb-3">
+                <div className="flex items-center gap-2">
+                  <Fingerprint className="w-5 h-5 text-primary" aria-hidden="true" />
+                  <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Chaves de Acesso (Passkeys / Biometria)</h2>
                 </div>
-                <div className="p-3.5 sm:p-4 rounded-xl bg-slate-950 border border-slate-800/90 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 opacity-60">
-                  <input
-                    type="text"
-                    disabled
-                    value={passkeyName}
-                    onChange={(e) => setPasskeyName(e.target.value)}
-                    placeholder="Nome da chave (indisponível temporariamente)"
-                    className="bg-slate-900 border border-slate-800 rounded-xl px-4 py-2 text-base sm:text-xs text-slate-400 focus:outline-none transition-colors flex-1 cursor-not-allowed"
-                  />
+                <span className="font-label-caps text-label-caps px-2 py-0.5 rounded bg-primary/10 text-primary border border-primary/30 whitespace-nowrap">
+                  FIDO2 / WEBAUTHN
+                </span>
+              </div>
+              <p className="font-body-sm text-body-sm text-on-surface-variant">
+                Faça login instantâneo usando Touch ID, Face ID, Windows Hello ou chaves criptográficas físicas de hardware (YubiKey 5 Series / Google Titan).
+              </p>
+
+              {passkeyFeedback && feedbackBox(passkeyFeedback)}
+
+              {passkeys.length === 0 ? (
+                <div className="rounded-[4px] bg-surface-container p-6 border border-dashed border-outline-variant/40 flex flex-col items-center text-center space-y-3">
+                  <div className="w-12 h-12 rounded-full bg-surface-container-high border border-outline-variant/30 flex items-center justify-center text-outline">
+                    <Usb className="w-6 h-6" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1 max-w-sm">
+                    <p className="font-sans text-body-lg font-semibold text-on-surface">Nenhuma chave de acesso vinculada no momento</p>
+                    <p className="font-sans text-caption text-on-surface-variant">
+                      Cadastre seu dispositivo atual ou chave de segurança USB/NFC para dispensar totalmente o uso de senhas mestras.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    disabled
-                    aria-disabled="true"
-                    title="Cadastro de novas Passkeys temporariamente desabilitado até validação FIDO2 completa"
-                    className="w-full sm:w-auto px-4 py-2.5 rounded-xl font-semibold text-xs bg-teal-600 text-white transition-all flex items-center justify-center gap-2 shadow-lg shadow-teal-950/40 disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                    onClick={handleCreatePasskey}
+                    disabled={isCreatingPasskey || !isPasskeySupported}
+                    className="px-4 py-2 rounded bg-primary hover:bg-primary-fixed-dim text-on-primary font-sans font-semibold transition-colors flex items-center gap-1.5 shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                   >
-                    <Plus className="w-4 h-4" aria-hidden="true" />
+                    {isCreatingPasskey ? (
+                      <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Plus className="w-[18px] h-[18px]" aria-hidden="true" />
+                    )}
                     Criar Nova Passkey
                   </button>
                 </div>
+              ) : (
+                <div className="space-y-2">
+                  {passkeys.map((pk) => (
+                    <div
+                      key={pk.id}
+                      className="rounded-[4px] bg-surface-container p-4 border border-outline-variant/30 flex items-center justify-between gap-3"
+                    >
+                      <div className="flex items-center gap-3 min-w-0">
+                        <div className="p-2.5 rounded bg-surface-container-high text-primary border border-primary/20 shrink-0">
+                          <Fingerprint className="w-5 h-5" aria-hidden="true" />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="font-body-md text-body-md font-semibold text-on-surface">{pk.name}</div>
+                          <div className="font-mono text-caption text-on-surface-variant">
+                            Criada em: {new Date(pk.createdAt).toLocaleDateString("pt-BR")}
+                            {pk.lastUsedAt && ` • Usada em: ${new Date(pk.lastUsedAt).toLocaleDateString("pt-BR")}`}
+                          </div>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={deletingPasskeyId === pk.id}
+                        onClick={() => handleDeletePasskey(pk.id)}
+                        title="Excluir Passkey"
+                        aria-label={`Excluir passkey ${pk.name}`}
+                        className="p-2 rounded text-outline hover:text-error hover:bg-error/10 transition-colors cursor-pointer disabled:opacity-40 shrink-0"
+                      >
+                        {deletingPasskeyId === pk.id ? (
+                          <Loader2 className="w-4 h-4 animate-spin text-error" aria-hidden="true" />
+                        ) : (
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        )}
+                      </button>
+                    </div>
+                  ))}
+                  <div className="flex justify-end pt-1">
+                    <button
+                      type="button"
+                      onClick={handleCreatePasskey}
+                      disabled={isCreatingPasskey || !isPasskeySupported}
+                      className="px-4 py-2 rounded bg-surface-container hover:bg-surface-container-high border border-outline-variant/50 text-on-surface font-sans font-semibold transition-colors flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <Plus className="w-[18px] h-[18px] text-primary" aria-hidden="true" />
+                      Criar Nova Passkey
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <div className="pt-2 border-t border-outline-variant/20 flex items-center justify-between">
+                <div className="flex items-center gap-2 text-outline font-caption text-caption leading-normal">
+                  <Info className="w-[14px] h-[14px] shrink-0" aria-hidden="true" />
+                  <span>
+                    Compatível com Chrome, Safari, Edge, Android Keystore, iOS Secure Enclave e hardware Titan Security / YubiKey 5 Series.
+                  </span>
+                </div>
               </div>
-            </section>
+            </div>
           </div>
         </div>
+
+        {/* ========================================== */}
+        {/* 4. SEÇÃO TRANSVERSAL: SESSÕES ATIVAS       */}
+        {/* ========================================== */}
+        <section className="rounded-[8px] bg-surface-container-low border border-outline-variant/30 p-5 md:p-6 shadow-sm space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-outline-variant/20 pb-3">
+            <div className="space-y-0.5 min-w-0">
+              <div className="flex items-center gap-2">
+                <MonitorSmartphone className="w-5 h-5 text-primary" aria-hidden="true" />
+                <h2 className="font-headline-md text-headline-md font-semibold text-on-surface">Sessões Ativas e Dispositivos Autorizados</h2>
+              </div>
+              <p className="font-sans text-caption text-on-surface-variant">
+                Nós e painéis conectados que detêm tokens autorizados para comando e telemetria de microrrede.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleRevokeOtherSessions}
+              disabled={isRevoking || isLoadingSessions}
+              aria-disabled={isRevoking || isLoadingSessions}
+              className="px-3 py-1.5 rounded bg-error/10 border border-error/30 text-error font-sans text-caption font-semibold transition-colors flex items-center gap-1.5 self-start sm:self-auto hover:bg-error/20 disabled:opacity-60 disabled:cursor-not-allowed"
+            >
+              <LogOut className="w-4 h-4" aria-hidden="true" />
+              {isRevoking ? "Encerrando..." : "Encerrar Todas as Outras Sessões"}
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5 pt-1">
+            {isLoadingSessions ? (
+              <>
+                <div className="rounded-[4px] bg-surface-container p-4 border border-outline-variant/30 flex items-start gap-3.5">
+                  <div className="p-2.5 rounded bg-surface-container-high text-on-surface-variant border border-outline-variant/30 shrink-0">
+                    <Laptop className="w-5 h-5" aria-hidden="true" />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <span className="font-body-md text-body-md font-semibold text-on-surface">Carregando sessões...</span>
+                    <p className="font-mono text-caption text-on-surface-variant">IP: —</p>
+                    <p className="font-caption text-caption leading-normal text-outline flex items-center gap-1">
+                      <Clock className="w-[13px] h-[13px]" aria-hidden="true" />
+                      —
+                    </p>
+                  </div>
+                </div>
+              </>
+            ) : sessionsError ? (
+              <div className="md:col-span-2 rounded-[4px] bg-surface-container p-4 border border-outline-variant/30 flex items-center gap-3 text-on-surface-variant">
+                <AlertCircle className="w-5 h-5 shrink-0" aria-hidden="true" />
+                <span className="font-body-md text-body-md">Não foi possível carregar as sessões.</span>
+              </div>
+            ) : (
+              <>
+                {sessions.map((session) => (
+                  <div
+                    key={session.id}
+                    className={`rounded-[4px] bg-surface-container p-4 border flex items-start justify-between gap-3 relative overflow-hidden ${
+                      session.isCurrent ? "border-primary/30" : "border-outline-variant/30"
+                    }`}
+                  >
+                    <div className="flex items-start gap-3.5 min-w-0">
+                      <div
+                        className={`p-2.5 rounded bg-surface-container-high border shrink-0 ${
+                          session.isCurrent
+                            ? "text-primary border-primary/20"
+                            : "text-on-surface-variant border-outline-variant/30"
+                        }`}
+                      >
+                        {session.isCurrent ? (
+                          <Laptop className="w-5 h-5" aria-hidden="true" />
+                        ) : (
+                          <Terminal className="w-5 h-5" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div className="space-y-1 min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-body-md text-body-md font-semibold text-on-surface">
+                            {session.userAgent || "Dispositivo desconhecido"}
+                          </span>
+                          {session.isCurrent && (
+                            <span className="px-1.5 py-0.5 rounded bg-primary/20 text-primary font-label-caps text-label-caps font-bold">
+                              ESTA SESSÃO
+                            </span>
+                          )}
+                        </div>
+                        <p className="font-mono text-caption text-on-surface-variant">IP: {session.ip || "—"}</p>
+                        <p className="font-caption text-caption leading-normal text-outline flex items-center gap-1">
+                          <Clock className="w-[13px] h-[13px]" aria-hidden="true" />
+                          Criada: {formatSessionDate(session.createdAt)} • Visto: {formatSessionDate(session.lastSeenAt)}
+                        </p>
+                        <p className="font-caption text-caption leading-normal text-outline flex items-center gap-1">
+                          <CalendarDays className="w-[13px] h-[13px]" aria-hidden="true" />
+                          Expira: {formatSessionDate(session.expiresAt)}
+                        </p>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRevokeSession(session.id)}
+                      disabled={session.isCurrent || revokingSessionId === session.id}
+                      aria-disabled={session.isCurrent || revokingSessionId === session.id}
+                      title={
+                        session.isCurrent
+                          ? "Você não pode revogar a sessão atual"
+                          : "Revogar esta sessão"
+                      }
+                      aria-label={
+                        session.isCurrent
+                          ? "Sessão atual (não pode ser revogada)"
+                          : "Revogar esta sessão"
+                      }
+                      className="p-1 rounded text-outline transition-colors shrink-0 hover:text-error hover:bg-error/10 disabled:opacity-60 disabled:cursor-not-allowed"
+                    >
+                      {revokingSessionId === session.id ? (
+                        <Loader2 className="w-[18px] h-[18px] animate-spin" aria-hidden="true" />
+                      ) : (
+                        <X className="w-[18px] h-[18px]" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+                ))}
+                {sessions.length <= 1 && (
+                  <div className="rounded-[4px] bg-surface-container p-4 border border-outline-variant/30 flex items-center gap-3 text-on-surface-variant">
+                    <Info className="w-5 h-5 shrink-0" aria-hidden="true" />
+                    <span className="font-body-md text-body-md">Nenhuma outra sessão ativa.</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </section>
       </div>
 
-      {/* Modal de Desativação de 2FA com Confirmação de Senha */}
+      {/* Modal de Desativação de 2FA (lógica preservada) */}
       {showDisableModal && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm"
+          className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-surface-container-lowest/80 backdrop-blur-sm"
         >
-          <div className="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4">
-            <div className="flex items-center gap-3 text-rose-400">
-              <ShieldAlert className="w-6 h-6" />
-              <h3 className="text-base font-bold text-slate-100">Desativar Autenticação em 2 Etapas</h3>
+          <div className="w-full max-w-md bg-surface-container-low border border-outline-variant/30 rounded-[8px] p-5 md:p-6 shadow-2xl space-y-4">
+            <div className="flex items-center gap-3 text-error">
+              <ShieldAlert className="w-6 h-6" aria-hidden="true" />
+              <h3 className="font-headline-md text-headline-md font-semibold text-on-surface">Desativar Autenticação em 2 Etapas</h3>
             </div>
-
-            <p className="text-xs text-slate-300 leading-relaxed">
+            <p className="font-body-sm text-body-sm text-on-surface-variant leading-relaxed">
               Por segurança, digite sua senha atual para confirmar a desativação da proteção 2FA.
             </p>
-
             <form onSubmit={handleDisable2FA} className="space-y-4">
               <input
                 type="password"
@@ -1060,9 +1588,8 @@ export default function ProfilePage() {
                 placeholder="Sua senha atual"
                 value={disablePassword}
                 onChange={(e) => setDisablePassword(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-700 rounded-xl px-4 py-2.5 min-h-[44px] text-base sm:text-sm text-slate-100 focus:outline-none focus:border-rose-400 transition-colors"
+                className="w-full px-3 py-2 rounded bg-surface-container border border-outline-variant/40 focus:border-error focus:outline-none font-mono text-body-md text-on-surface"
               />
-
               <div className="flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-end gap-2 sm:gap-3 pt-2">
                 <button
                   type="button"
@@ -1070,15 +1597,16 @@ export default function ProfilePage() {
                     setShowDisableModal(false);
                     setDisablePassword("");
                   }}
-                  className="w-full sm:w-auto px-4 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold text-slate-400 hover:text-slate-200 transition-colors cursor-pointer text-center flex items-center justify-center"
+                  className="px-4 py-2 rounded font-body-sm text-body-sm font-semibold text-on-surface-variant hover:text-on-surface transition-colors cursor-pointer text-center"
                 >
                   Cancelar
                 </button>
                 <button
                   type="submit"
                   disabled={isDisabling2FA || !disablePassword}
-                  className="w-full sm:w-auto px-5 py-2.5 min-h-[44px] rounded-xl text-xs font-semibold bg-rose-600 hover:bg-rose-500 active:scale-95 text-white transition-all shadow-md cursor-pointer disabled:opacity-40 text-center flex items-center justify-center"
+                  className="px-4 py-2 rounded bg-error hover:bg-error/80 text-on-error font-body-sm text-body-sm font-semibold transition-colors shadow-md cursor-pointer disabled:opacity-40 text-center flex items-center justify-center gap-2"
                 >
+                  {isDisabling2FA && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
                   {isDisabling2FA ? "Desativando..." : "Confirmar e Desativar"}
                 </button>
               </div>

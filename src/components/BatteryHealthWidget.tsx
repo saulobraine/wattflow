@@ -130,7 +130,7 @@ export function BatteryHealthWidget({
   if (isLoading) {
     return (
       <div
-        className={`animate-pulse rounded-2xl bg-slate-800/60 border border-slate-700/50 ${
+        className={`animate-pulse rounded-[8px] bg-slate-800/60 border border-[#222F3E]/50 ${
           compact ? "h-9 w-44" : "h-64 w-full"
         } ${className}`}
         role="status"
@@ -186,7 +186,7 @@ export function BatteryHealthWidget({
           </TooltipTrigger>
           <TooltipContent side="bottom">
             <div className="text-xs space-y-1.5 max-w-[280px] p-1 font-sans">
-              <div className="font-bold text-slate-100 flex items-center justify-between border-b border-slate-800 pb-1">
+              <div className="font-bold text-slate-100 flex items-center justify-between border-b border-[#222F3E] pb-1">
                 <span>BMS &amp; Proteção Integrada</span>
                 <span className="text-[10px] font-mono text-cyan-400">River 2</span>
               </div>
@@ -247,7 +247,7 @@ export function BatteryHealthWidget({
         </TooltipTrigger>
         <TooltipContent side="bottom">
           <div className="text-xs space-y-1.5 max-w-[280px] p-1 font-sans">
-            <div className="font-bold text-slate-100 flex items-center justify-between border-b border-slate-800 pb-1">
+            <div className="font-bold text-slate-100 flex items-center justify-between border-b border-[#222F3E] pb-1">
               <span>BMS &amp; Saúde LiFePO4</span>
               <span className="text-[11px] font-mono text-emerald-400">{soh}% SOH</span>
             </div>
@@ -298,10 +298,10 @@ export function BatteryHealthWidget({
       role="status"
       aria-live="polite"
       aria-label="Módulo de Monitoramento de Saúde da Bateria e Proteção Térmica do BMS"
-      className={`animate-card interactive-card p-4 sm:p-6 rounded-2xl bg-slate-900 border border-slate-800 shadow-xl space-y-5 flex flex-col justify-between ${className}`}
+      className={`animate-card interactive-card p-4 sm:p-6 rounded-[8px] bg-[#11171C] border border-[#222F3E] shadow-xl space-y-5 flex flex-col justify-between ${className}`}
     >
       {/* 1. Topo: Título, Ícone e Badge Térmico em Tempo Real */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-800/80 pb-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#222F3E] pb-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/20 text-cyan-400 flex items-center justify-center shrink-0 shadow-md shadow-cyan-950/30">
             <BatteryCharging className="w-5 h-5" aria-hidden="true" />
@@ -364,7 +364,7 @@ export function BatteryHealthWidget({
 
       {/* 3. Indicador de Temperatura das Células & Régua Térmica Volumétrica OU Card Informativo de Hardware EMS */}
       {currentTemp !== null ? (
-        <div className="p-4 rounded-xl bg-slate-950 border border-slate-800/80 space-y-3">
+        <div className="p-4 rounded-xl bg-[#070A0D] border border-[#222F3E] space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Thermometer className={`w-5 h-5 ${thermalConfig.textClass}`} aria-hidden="true" />
@@ -391,7 +391,7 @@ export function BatteryHealthWidget({
 
           {/* Barra Volumétrica de Temperatura com Gradiente Térmico */}
           <div className="space-y-1.5">
-            <div className="w-full bg-slate-800/90 h-3 rounded-full overflow-hidden p-0.5 border border-slate-700/60 relative">
+            <div className="w-full bg-slate-800/90 h-3 rounded-full overflow-hidden p-0.5 border border-[#222F3E] relative">
               <div
                 className={`h-full rounded-full transition-all duration-700 ease-out bg-gradient-to-r ${thermalConfig.barGradient}`}
                 style={{ width: `${tempGaugePercent}%` }}
@@ -411,7 +411,7 @@ export function BatteryHealthWidget({
           </div>
         </div>
       ) : (
-        <div className="p-4 rounded-xl bg-slate-950 border border-emerald-900/50 space-y-3">
+        <div className="p-4 rounded-xl bg-[#070A0D] border border-emerald-900/50 space-y-3">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-emerald-400" aria-hidden="true" />
@@ -448,7 +448,7 @@ export function BatteryHealthWidget({
       {hasFullNativeCompatibility ? (
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Pilar 1: SOH % (State of Health) com Barra Volumétrica Semântica */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col justify-between space-y-2.5">
+          <div className="p-3.5 rounded-xl bg-[#070A0D] border border-[#222F3E] flex flex-col justify-between space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                 Saúde Química (SOH)
@@ -498,7 +498,7 @@ export function BatteryHealthWidget({
           </div>
 
           {/* Pilar 2: Ciclos LiFePO4 e Projeção de Vida Útil em Anos */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col justify-between space-y-2.5">
+          <div className="p-3.5 rounded-xl bg-[#070A0D] border border-[#222F3E] flex flex-col justify-between space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                 Ciclos &amp; Vida Útil
@@ -526,7 +526,7 @@ export function BatteryHealthWidget({
           </div>
 
           {/* Pilar 3: Tensão e Grandezas Elétricas do BMS */}
-          <div className="p-3.5 rounded-xl bg-slate-950 border border-slate-800/80 flex flex-col justify-between space-y-2.5">
+          <div className="p-3.5 rounded-xl bg-[#070A0D] border border-[#222F3E] flex flex-col justify-between space-y-2.5">
             <div className="flex items-center justify-between">
               <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">
                 Grandezas Elétricas
@@ -557,7 +557,7 @@ export function BatteryHealthWidget({
           </div>
         </div>
       ) : (
-        <div className="p-4 sm:p-5 rounded-xl bg-slate-950/80 border border-slate-800 space-y-3">
+        <div className="p-4 sm:p-5 rounded-xl bg-[#070A0D] border border-[#222F3E] space-y-3">
           <div className="flex items-center gap-2.5">
             <div className="p-2 rounded-lg bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">
               <Cpu className="w-4 h-4" aria-hidden="true" />
@@ -574,7 +574,7 @@ export function BatteryHealthWidget({
           <p className="text-xs text-slate-300 leading-relaxed">
             Para esta estação portátil (família EcoFlow River 2), o balanceamento das células LiFePO4, a curva de descarga e as proteções térmicas operam de forma autônoma pelo firmware de fábrica (sem expor as sondas de células na Open API para desenvolvedores). A telemetria aberta de células é nativa na linha DELTA.
           </p>
-          <div className="p-3 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="p-3 rounded-lg bg-[#11171C] border border-[#222F3E] text-[11px] text-slate-400 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <span className="flex items-center gap-1.5 text-slate-300">
               <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
               <span>Proteção e balanceamento ativo pelo firmware do hardware</span>
@@ -587,7 +587,7 @@ export function BatteryHealthWidget({
       )}
 
       {/* 5. Rodapé: Status da Telemetria & Link Rápido de Configuração */}
-      <div className="pt-2 border-t border-slate-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500 font-mono">
+      <div className="pt-2 border-t border-[#222F3E] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500 font-mono">
         <div className="flex items-center gap-2">
           <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
           <span>Telemetria BMS: EcoFlow MQTT Stream &amp; REST</span>

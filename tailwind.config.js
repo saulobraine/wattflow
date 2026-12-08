@@ -1,5 +1,9 @@
 /** @type {import('tailwindcss').Config} */
+const inter = ['Inter', 'system-ui', '-apple-system', 'sans-serif'];
+const mono = ['"JetBrains Mono"', 'ui-monospace', 'SFMono-Regular', 'monospace'];
+
 module.exports = {
+  darkMode: 'class',
   content: [
     "./src/pages/**/*.{js,ts,jsx,tsx,mdx}",
     "./src/components/**/*.{js,ts,jsx,tsx,mdx}",
@@ -7,17 +11,103 @@ module.exports = {
   theme: {
     extend: {
       fontFamily: {
-        sans: ['"Google Sans"', 'sans-serif'],
+        sans: inter,
+        mono,
+        // Tokens de tipografia Stitch (§2.3): familia por nível
+        'headline-xl': inter,
+        'headline-xl-mobile': inter,
+        'headline-lg': inter,
+        'headline-md': inter,
+        'body-lg': inter,
+        'body-md': inter,
+        'body-sm': inter,
+        caption: inter,
+        'telemetry-xl': mono,
+        'telemetry-lg': mono,
+        'telemetry-md': mono,
+        'label-caps': mono,
+      },
+      fontSize: {
+        // §2.3 — size / line-height / weight / letter-spacing
+        'headline-xl': ['32px', { lineHeight: '40px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'headline-xl-mobile': ['26px', { lineHeight: '32px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-lg': ['22px', { lineHeight: '28px', letterSpacing: '-0.015em', fontWeight: '600' }],
+        'headline-md': ['18px', { lineHeight: '24px', letterSpacing: '-0.01em', fontWeight: '600' }],
+        'body-lg': ['15px', { lineHeight: '22px', fontWeight: '400' }],
+        'body-md': ['13px', { lineHeight: '18px', fontWeight: '400' }],
+        'body-sm': ['12px', { lineHeight: '16px', fontWeight: '400' }],
+        caption: ['11px', { lineHeight: '14px', fontWeight: '400' }],
+        'telemetry-xl': ['30px', { lineHeight: '36px', letterSpacing: '-0.03em', fontWeight: '700' }],
+        'telemetry-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.02em', fontWeight: '600' }],
+        'telemetry-md': ['14px', { lineHeight: '20px', letterSpacing: '0', fontWeight: '500' }],
+        'label-caps': ['11px', { lineHeight: '14px', letterSpacing: '0.08em', fontWeight: '600' }],
+      },
+      spacing: {
+        // §2.4 — spacing scale Stitch
+        'space-xs': '0.25rem',
+        'space-sm': '0.5rem',
+        'space-md': '0.75rem',
+        'space-lg': '1.25rem',
+        'space-xl': '1.75rem',
+        gutter: '1rem',
+        'gutter-desktop': '1.25rem',
+        margin: '1rem',
+        'margin-tablet': '1.5rem',
+        'margin-desktop': '2rem',
       },
       colors: {
+        // §2.1 — Material 3 semântico (telas 02–07)
+        primary: '#4edea3',
+        'on-primary': '#003824',
+        'primary-container': '#10b981',
+        'on-primary-container': '#00422b',
+        'primary-fixed': '#6ffbbe',
+        'primary-fixed-dim': '#4edea3',
+        'surface-tint': '#4edea3',
+        secondary: '#ffb95f',
+        'secondary-container': '#ee9800',
+        'on-secondary': '#472a00',
+        tertiary: '#4cd7f6',
+        'tertiary-container': '#00b2d0',
+        'on-tertiary': '#003640',
+        error: '#ffb4ab',
+        'error-container': '#93000a',
+        'on-error': '#690005',
+        background: '#0e1419',
+        surface: '#0e1419',
+        'surface-dim': '#0e1419',
+        'surface-bright': '#343a3f',
+        'surface-container-lowest': '#090f14',
+        'surface-container-low': '#161c21',
+        'surface-container': '#1a2025',
+        'surface-container-high': '#252b30',
+        'surface-container-highest': '#2f353b',
+        'surface-variant': '#2f353b',
+        'on-surface': '#dde3ea',
+        'on-surface-variant': '#bbcabf',
+        outline: '#86948a',
+        'outline-variant': '#3c4a42',
+        'inverse-surface': '#dde3ea',
+        'inverse-on-surface': '#2b3137',
+        'inverse-primary': '#006c49',
+        obsidian: {
+          950: '#070A0D',
+          900: '#0B0F12',
+          850: '#0E1419',
+          800: '#11171C',
+          750: '#161F26',
+          700: '#1E2933',
+          600: '#222F3E',
+          500: '#2E3E52',
+        },
         brand: {
           50: '#f0fdf4',
           100: '#dcfce7',
-          500: '#22c55e',
-          600: '#16a34a',
-          700: '#15803d',
-          900: '#14532d',
-        }
+          500: '#10b981',
+          600: '#059669',
+          700: '#047857',
+          900: '#064e3b',
+        },
       },
       keyframes: {
         fadeIn: {
@@ -65,10 +155,10 @@ module.exports = {
         'scale-in': 'scaleIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
         'modal-in': 'modalIn 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards',
         'modal-out': 'modalOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards',
-        'alert-in': 'alertIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards',
+        'alert-in': 'alertIn 0.28s cubic-bezier(0.16, 1, 0.3, 1) both',
         'pulse-glow': 'pulseGlow 2.5s ease-in-out infinite',
       },
     },
   },
   plugins: [],
-}
+};

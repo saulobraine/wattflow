@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WattFlow — Modo Kiosk (Wall Panel)</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Inter:wght@300;400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            oled: '#000000',
+            surface: {
+              DEFAULT: '#0a0d10',
+              card: '#080b0e',
+              border: 'rgba(255, 255, 255, 0.08)',
+              glow: 'rgba(16, 185, 129, 0.15)',
+            },
+            watt: {
+              emerald: '#10b981',
+              emeraldBright: '#34d399',
+              amber: '#f59e0b',
+              amberBright: '#fbbf24',
+              cyan: '#06b6d4',
+              cyanBright: '#22d3ee',
+              rose: '#f43f5e',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body {
+      background-color: #000000;
+      color: #f1f5f9;
+      overflow-x: hidden;
+      font-family: 'Inter', sans-serif;
+    }
+    .oled-card {
+      background: linear-gradient(180deg, rgba(12, 17, 23, 0.95) 0%, rgba(5, 8, 11, 0.98) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 0 40px -10px rgba(0, 0, 0, 0.9);
+    }
+    .oled-glow-emerald {
+      box-shadow: 0 0 50px -15px rgba(16, 185, 129, 0.25), inset 0 0 30px -10px rgba(16, 185, 129, 0.08);
+    }
+    .oled-glow-amber {
+      box-shadow: 0 0 50px -15px rgba(245, 158, 11, 0.25), inset 0 0 30px -10px rgba(245, 158, 11, 0.08);
+    }
+    .oled-glow-cyan {
+      box-shadow: 0 0 50px -15px rgba(6, 182, 212, 0.25), inset 0 0 30px -10px rgba(6, 182, 212, 0.08);
+    }
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.5; transform: scale(0.95); }
+    }
+    .pulse-live {
+      animation: pulseSlow 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+    }
+    @keyframes flowAnim {
+      0% { stroke-dashoffset: 40; }
+      100% { stroke-dashoffset: 0; }
+    }
+    .flow-active {
+      stroke-dasharray: 6 6;
+      animation: flowAnim 1.2s linear infinite;
+    }
+  </style>
+</head>
+<body class="min-h-screen bg-black text-slate-100 flex flex-col justify-between p-4 lg:p-6 select-none">
+
+  <!-- FAIXA SUPERIOR: BARRA DE TELEMETRIA COMPACTA -->
+  <header class="w-full bg-[#05080b] border border-white/10 rounded-2xl px-5 py-3.5 flex flex-wrap items-center justify-between gap-4 shadow-2xl">
+    
+    <!-- ESQUERDA: LOGO + WALL PANEL + STATUS -->
+    <div class="flex items-center space-x-3.5">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/40 flex items-center justify-center text-emerald-400 font-bold text-lg shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+          ⚡
+        </div>
+        <div>
+          <span class="text-xl font-extrabold tracking-tight text-white">Watt<span class="text-emerald-400">Flow</span></span>
+          <span class="ml-2 text-[10px] font-mono font-semibold px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 tracking-wider">
+            WALL PANEL
+          </span>
+        </div>
+      </div>
+      
+      <div class="h-5 w-px bg-white/15 hidden sm:block"></div>
+
+      <div class="flex items-center space-x-2 text-xs font-mono font-medium text-emerald-400 bg-emerald-950/40 px-3 py-1 rounded-full border border-emerald-500/30">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-live inline-block shadow-[0_0_8px_#10b981]"></span>
+        <span>Conectado ao Barramento</span>
+      </div>
+    </div>
+
+    <!-- CENTRO: PÍLULAS DE HARDWARE, CLIMA & AO VIVO -->
+    <div class="hidden xl:flex items-center space-x-3">
+      <!-- Pílula de Hardware Telemetria -->
+      <div class="flex items-center space-x-3 px-3.5 py-1.5 rounded-xl bg-black/60 border border-white/10 text-xs font-mono text-slate-300">
+        <div class="flex items-center space-x-1.5">
+          <span class="text-slate-500 text-[11px]">Células:</span>
+          <span class="text-emerald-400 font-semibold">26.5°C</span>
+        </div>
+        <span class="text-white/20">|</span>
+        <div class="flex items-center space-x-1.5">
+          <span class="text-slate-500 text-[11px]">SOH:</span>
+          <span class="text-emerald-400 font-bold">99%</span>
+        </div>
+        <span class="text-white/20">|</span>
+        <div class="flex items-center space-x-1.5">
+          <span class="text-slate-500 text-[11px]">ATS:</span>
+          <span class="text-amber-400 font-semibold">149 / 10.000 ciclos</span>
+        </div>
+      </div>
+
+      <!-- Badge EMS Integrado -->
+      <div class="px-2.5 py-1 rounded-lg bg-white/5 border border-white/10 text-[11px] font-mono text-slate-400 flex items-center space-x-1.5">
+        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+        <span>Hardware EMS Integrado</span>
+      </div>
+
+      <!-- Clima -->
+      <div class="px-3 py-1 rounded-lg bg-white/5 border border-white/10 text-xs font-mono text-slate-300 flex items-center space-x-2">
+        <span class="text-amber-400">☀️ 25°C</span>
+        <span class="text-slate-500">•</span>
+        <span class="text-slate-400">Est. Solar: <strong class="text-slate-200">~2.07 kWh</strong></span>
+      </div>
+
+      <!-- Indicador Ao Vivo -->
+      <div class="flex items-center space-x-1.5 px-2.5 py-1 rounded-md bg-rose-500/10 border border-rose-500/30 text-rose-400 font-mono text-xs font-bold uppercase tracking-wider">
+        <span class="w-2 h-2 rounded-full bg-rose-500 pulse-live"></span>
+        <span>Ao Vivo</span>
+      </div>
+    </div>
+
+    <!-- DIREITA: RELÓGIO DIGITAL, DATA, FULLSCREEN E RETORNO -->
+    <div class="flex items-center space-x-4">
+      <div class="text-right">
+        <div class="font-mono text-2xl lg:text-3xl font-extrabold tracking-wider text-white tabular-nums drop-shadow-[0_0_12px_rgba(255,255,255,0.4)]">
+          14:05:35
+        </div>
+        <div class="text-[11px] font-medium text-slate-400 tracking-tight">
+          Terça-Feira, 01 de Dezembro de 2026
+        </div>
+      </div>
+
+      <div class="h-8 w-px bg-white/15"></div>
+
+      <!-- Botões de Ação -->
+      <div class="flex items-center space-x-2">
+        <button title="Alternar Tela Cheia" class="p-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white border border-white/10 transition-colors">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/></svg>
+        </button>
+        <button class="flex items-center space-x-1.5 px-3 py-2 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold tracking-wide transition-all shadow-[0_0_15px_rgba(16,185,129,0.15)]">
+          <span>← Painel</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+  <!-- ÁREA CENTRAL: 3 COLUNAS SIMÉTRICAS DE ALTO CONTRASTE (OLED) -->
+  <main class="grid grid-cols-1 lg:grid-cols-3 gap-5 lg:gap-6 my-4 flex-1 items-stretch">
+
+    <!-- COLUNA 1: GERAÇÃO SOLAR PV -->
+    <div class="oled-card oled-glow-amber rounded-3xl p-6 lg:p-8 flex flex-col justify-between relative overflow-hidden border border-amber-500/25">
+      <!-- Glow superior de fundo -->
+      <div class="absolute -top-24 -left-24 w-64 h-64 bg-amber-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center space-x-2.5">
+            <div class="w-7 h-7 rounded-lg bg-amber-400/15 border border-amber-400/30 flex items-center justify-center text-amber-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/></svg>
+            </div>
+            <h2 class="text-xs font-mono font-bold tracking-widest text-amber-400/90 uppercase">Geração Solar PV</h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-amber-500/15 text-amber-300 text-xs font-mono font-semibold border border-amber-500/30">
+            Pico: 221 W
+          </span>
+        </div>
+
+        <div class="mt-8 mb-6 text-center lg:text-left">
+          <div class="text-[5.5rem] lg:text-[7rem] leading-none font-mono font-black text-amber-400 tracking-tighter drop-shadow-[0_0_35px_rgba(245,158,11,0.5)]">
+            174<span class="text-3xl lg:text-4xl ml-2 font-bold text-amber-300/80">W</span>
+          </div>
+          <p class="text-sm font-mono text-slate-400 mt-3 flex items-center justify-center lg:justify-start space-x-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping inline-block"></span>
+            <span>MPPT: 41.8 V • 4.16 A • 680 W/m²</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Métricas complementares na base da coluna -->
+      <div class="pt-6 border-t border-white/10 grid grid-cols-2 gap-3 bg-black/40 rounded-2xl p-4">
+        <div>
+          <div class="text-[11px] font-mono text-slate-500 uppercase">Acumulado Hoje</div>
+          <div class="text-lg font-mono font-bold text-white mt-0.5">1,120 <span class="text-xs text-slate-400 font-normal">kWh</span></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-mono text-slate-500 uppercase">Eficiência MPPT</div>
+          <div class="text-lg font-mono font-bold text-emerald-400 mt-0.5">98.4%</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUNA 2 (CENTRAL): GAUGE CIRCULAR SOC + BALANÇO LÍQUIDO -->
+    <div class="oled-card oled-glow-emerald rounded-3xl p-6 lg:p-8 flex flex-col items-center justify-between relative overflow-hidden border border-emerald-500/30 bg-black/80">
+      <div class="absolute -top-32 left-1/2 -translate-x-1/2 w-80 h-80 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div class="w-full flex items-center justify-between mb-2">
+        <div class="flex items-center space-x-2">
+          <div class="w-7 h-7 rounded-lg bg-emerald-400/15 border border-emerald-400/30 flex items-center justify-center text-emerald-400">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </div>
+          <span class="text-xs font-mono font-bold tracking-widest text-emerald-400 uppercase">Nível de Carga (SOC)</span>
+        </div>
+        <span class="text-xs font-mono font-semibold text-slate-400 px-2 py-0.5 rounded bg-white/5 border border-white/10">
+          EcoFlow Delta Pro
+        </span>
+      </div>
+
+      <!-- GAUGE CIRCULAR SVG DE ALTA PRECISÃO -->
+      <div class="relative w-64 h-64 lg:w-72 lg:h-72 my-2 flex items-center justify-center">
+        <svg class="w-full h-full transform -rotate-90" viewBox="0 0 200 200">
+          <!-- Background Track -->
+          <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="14" stroke-linecap="round" />
+          <!-- Range Tick Markers (50% e 85%) -->
+          <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(244,63,94,0.3)" stroke-width="14" stroke-dasharray="2 300" stroke-dashoffset="-257" />
+          <circle cx="100" cy="100" r="82" fill="none" stroke="rgba(16,185,129,0.5)" stroke-width="14" stroke-dasharray="2 300" stroke-dashoffset="-437" />
+          
+          <!-- Valor do SOC (66% = 515.2 * 0.66 = ~340 preenchido) -->
+          <!-- 2 * PI * 82 = 515.22. 66% preenchido => dasharray 340 515 -->
+          <circle cx="100" cy="100" r="82" fill="none" stroke="#10b981" stroke-width="14"
+            stroke-dasharray="340.0 515.2"
+            stroke-linecap="round"
+            class="filter drop-shadow-[0_0_16px_rgba(16,185,129,0.85)]" />
+        </svg>
+
+        <!-- Texto Central do Gauge -->
+        <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+          <div class="text-[4.5rem] lg:text-[5.5rem] font-mono font-black text-emerald-400 tracking-tighter leading-none drop-shadow-[0_0_30px_rgba(16,185,129,0.7)]">
+            66<span class="text-3xl font-bold text-emerald-300">%</span>
+          </div>
+          <div class="text-xs font-mono font-semibold text-slate-300 mt-1">
+            2.376 Wh <span class="text-slate-500 font-normal">/ 3.600 Wh</span>
+          </div>
+          <div class="mt-2 text-[11px] font-mono text-emerald-400 flex items-center space-x-1">
+            <span class="text-emerald-300 font-bold">▲ +42 W</span>
+            <span class="text-slate-500">líquido</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Pílula de Status & Balanço Líquido -->
+      <div class="w-full space-y-2.5">
+        <div class="w-full py-2 px-4 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-center flex items-center justify-center space-x-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 pulse-live"></span>
+          <span class="text-xs font-mono font-bold text-emerald-300 tracking-wide">
+            Geração supera consumo • Carregando
+          </span>
+        </div>
+
+        <div class="w-full py-2.5 px-4 rounded-xl bg-black/70 border border-white/10 text-center">
+          <div class="text-[11px] font-mono text-slate-400 uppercase tracking-wider">Balanço Líquido</div>
+          <div class="text-sm font-mono font-extrabold text-emerald-400 mt-0.5">
+            +174 W <span class="text-slate-400 font-medium">(Superávit Solar)</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- COLUNA 3: CARGA RESIDENCIAL AC -->
+    <div class="oled-card oled-glow-cyan rounded-3xl p-6 lg:p-8 flex flex-col justify-between relative overflow-hidden border border-cyan-500/25">
+      <div class="absolute -top-24 -right-24 w-64 h-64 bg-cyan-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <div>
+        <div class="flex items-center justify-between mb-4">
+          <div class="flex items-center space-x-2.5">
+            <div class="w-7 h-7 rounded-lg bg-cyan-400/15 border border-cyan-400/30 flex items-center justify-center text-cyan-400">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+            </div>
+            <h2 class="text-xs font-mono font-bold tracking-widest text-cyan-400/90 uppercase">Carga Residencial AC</h2>
+          </div>
+          <span class="px-2.5 py-1 rounded-full bg-cyan-500/15 text-cyan-300 text-xs font-mono font-semibold border border-cyan-500/30">
+            Inversor Ativo
+          </span>
+        </div>
+
+        <div class="mt-8 mb-6 text-center lg:text-left">
+          <div class="text-[5.5rem] lg:text-[7rem] leading-none font-mono font-black text-cyan-400 tracking-tighter drop-shadow-[0_0_35px_rgba(6,182,212,0.5)]">
+            0<span class="text-3xl lg:text-4xl ml-2 font-bold text-cyan-300/80">W</span>
+          </div>
+          <p class="text-sm font-mono text-slate-400 mt-3 flex items-center justify-center lg:justify-start space-x-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400 inline-block"></span>
+            <span>Standby Cargas Críticas • 220V 60Hz</span>
+          </p>
+        </div>
+      </div>
+
+      <!-- Métricas complementares na base da coluna -->
+      <div class="pt-6 border-t border-white/10 grid grid-cols-2 gap-3 bg-black/40 rounded-2xl p-4">
+        <div>
+          <div class="text-[11px] font-mono text-slate-500 uppercase">Consumo Diário</div>
+          <div class="text-lg font-mono font-bold text-white mt-0.5">0,960 <span class="text-xs text-slate-400 font-normal">kWh</span></div>
+        </div>
+        <div>
+          <div class="text-[11px] font-mono text-slate-500 uppercase">Autonomia Estimada</div>
+          <div class="text-lg font-mono font-bold text-cyan-300 mt-0.5">&gt; 48 Horas</div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- RODAPÉ SINÓPTICO: FLUXO DE ENERGIA EM TEMPO REAL -->
+  <footer class="w-full bg-[#05080b] border border-white/10 rounded-2xl p-5 shadow-2xl">
+    
+    <!-- BANNER DE STATUS ATS -->
+    <div class="flex flex-wrap items-center justify-between pb-4 border-b border-white/10 gap-2">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-3 h-3 rounded-full bg-amber-400 pulse-live shadow-[0_0_10px_#f59e0b]"></div>
+        <span class="text-xs lg:text-sm font-mono font-bold tracking-wide text-amber-300 uppercase">
+          Fonte Ativa na Chave ATS: Posição A (Rede Concessionária / Bypass)
+        </span>
+      </div>
+      <div class="flex items-center space-x-3 text-xs font-mono text-slate-400">
+        <span>Tempo de Chaveamento: <strong class="text-white">18 ms</strong> (Zero Flicker)</span>
+        <span class="text-white/20">|</span>
+        <span class="text-emerald-400">Proteção Ativa</span>
+      </div>
+    </div>
+
+    <!-- DIAGRAMA SINÓPTICO DE 4 NÓS CONECTADOS -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mt-5 relative">
+
+      <!-- NÓ 1: PAINÉIS PV -->
+      <div class="relative bg-black/70 border border-amber-500/40 rounded-2xl p-4 text-center flex flex-col items-center justify-center group shadow-[0_0_20px_rgba(245,158,11,0.15)]">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg mb-2">
+          ☀️
+        </div>
+        <div class="text-xs font-mono font-semibold text-slate-300 uppercase">Painéis PV</div>
+        <div class="text-xl font-mono font-black text-amber-400 mt-1">174 W</div>
+        <div class="text-[10px] font-mono text-slate-500 mt-0.5">4x Painéis 300W</div>
+
+        <!-- Seta indicativa desktop para o próximo nó -->
+        <div class="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black border border-amber-500/50 text-amber-400 items-center justify-center text-xs font-bold">
+          →
+        </div>
+      </div>
+
+      <!-- NÓ 2: ECOFLOW BMS -->
+      <div class="relative bg-black/70 border border-emerald-500/50 rounded-2xl p-4 text-center flex flex-col items-center justify-center group shadow-[0_0_20px_rgba(16,185,129,0.2)]">
+        <div class="w-10 h-10 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 text-lg mb-2">
+          🔋
+        </div>
+        <div class="text-xs font-mono font-semibold text-slate-300 uppercase">EcoFlow BMS</div>
+        <div class="text-xl font-mono font-black text-emerald-400 mt-1">66% SOC</div>
+        <div class="text-[10px] font-mono text-emerald-300/80 mt-0.5">Absorvendo +174 W</div>
+
+        <!-- Seta indicativa desktop para o próximo nó -->
+        <div class="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black border border-white/20 text-slate-400 items-center justify-center text-xs font-bold">
+          →
+        </div>
+      </div>
+
+      <!-- NÓ 3: CHAVE ATS (REDE ELÉTRICA) -->
+      <div class="relative bg-black/70 border border-amber-500/40 rounded-2xl p-4 text-center flex flex-col items-center justify-center group shadow-[0_0_20px_rgba(245,158,11,0.15)]">
+        <div class="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-400 text-lg mb-2">
+          ⚡
+        </div>
+        <div class="text-xs font-mono font-semibold text-slate-300 uppercase">Chave ATS</div>
+        <div class="text-lg font-mono font-bold text-amber-300 mt-1">Rede Elétrica (220V)</div>
+        <div class="text-[10px] font-mono text-slate-400 mt-0.5">Bypass Ativo (Tomzn 63A)</div>
+
+        <!-- Seta indicativa desktop para o próximo nó -->
+        <div class="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black border border-cyan-500/50 text-cyan-400 items-center justify-center text-xs font-bold">
+          →
+        </div>
+      </div>
+
+      <!-- NÓ 4: RESIDÊNCIA (CARGAS) -->
+      <div class="relative bg-black/70 border border-cyan-500/40 rounded-2xl p-4 text-center flex flex-col items-center justify-center group shadow-[0_0_20px_rgba(6,182,212,0.15)]">
+        <div class="w-10 h-10 rounded-xl bg-cyan-500/10 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-lg mb-2">
+          🏠
+        </div>
+        <div class="text-xs font-mono font-semibold text-slate-300 uppercase">Residência</div>
+        <div class="text-xl font-mono font-black text-cyan-400 mt-1">0 W</div>
+        <div class="text-[10px] font-mono text-slate-500 mt-0.5">Cargas em Standby</div>
+      </div>
+
+    </div>
+  </footer>
+
+</body>
+</html>

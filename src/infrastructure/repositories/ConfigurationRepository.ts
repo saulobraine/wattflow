@@ -38,6 +38,13 @@ export interface RetrievedConfigurationRecord {
   isDaylightOnlyActive?: boolean;
   lastSolarIrradianceMj: number | null;
   lastSolarForecastCheckAt: Date | null;
+  // Previsão solar multi-dia (array de objetos com date, sunrise, sunset, isDaylight)
+  solarForecastData?: Array<{
+    date: string;
+    sunrise: string | null;
+    sunset: string | null;
+    isDaylight: boolean;
+  }> | null;
   thermalWarningThreshold: number;
   thermalShutdownThreshold: number;
   isThermalProtectionActive?: boolean;
@@ -230,14 +237,35 @@ export class ConfigurationRepository {
 
   public async updateSolarForecast(
     configurationId: string,
-    irradianceMj: number
+    irradianceMj: number,
+    forecastData?: Array<{
+      date: string;
+      sunrise: string | null;
+      sunset: string | null;
+      isDaylight: boolean;
+    }>
   ): Promise<void> {
+    const updateData: {
+      lastSolarIrradianceMj: number;
+      lastSolarForecastCheckAt: Date;
+      solarForecastData?: Array<{
+        date: string;
+        sunrise: string | null;
+        sunset: string | null;
+        isDaylight: boolean;
+      }>;
+    } = {
+      lastSolarIrradianceMj: irradianceMj,
+      lastSolarForecastCheckAt: new Date(),
+    };
+
+    if (forecastData && forecastData.length > 0) {
+      updateData.solarForecastData = forecastData;
+    }
+
     await this.databaseClient.userConfiguration.update({
       where: { id: configurationId },
-      data: {
-        lastSolarIrradianceMj: irradianceMj,
-        lastSolarForecastCheckAt: new Date(),
-      },
+      data: updateData,
     });
   }
 
@@ -461,6 +489,14 @@ export class ConfigurationRepository {
       isDaylightOnlyActive: rawRecord.isDaylightOnlyActive ?? false,
       lastSolarIrradianceMj: rawRecord.lastSolarIrradianceMj ?? null,
       lastSolarForecastCheckAt: rawRecord.lastSolarForecastCheckAt ?? null,
+      solarForecastData: (rawRecord.solarForecastData as
+        | Array<{
+            date: string;
+            sunrise: string | null;
+            sunset: string | null;
+            isDaylight: boolean;
+          }>
+        | null) ?? null,
       thermalWarningThreshold: rawRecord.thermalThrottleTempThreshold ?? rawRecord.thermalWarningThreshold ?? 42.0,
       thermalShutdownThreshold: rawRecord.thermalCutoffTempThreshold ?? rawRecord.thermalShutdownThreshold ?? 48.0,
       isThermalProtectionActive: rawRecord.isThermalProtectionActive ?? true,
