@@ -399,4 +399,41 @@ describe("CT POST /api/devices/discover (contrato real, pre-condicao M5)", () =>
     expect(mockConstructorCalls).toHaveLength(0);
     expect(mockFetchBoundDevices).not.toHaveBeenCalled();
   });
+
+  it("W-1 (F8A): shape raiz consumido pela tela web — devices/count na raiz sem data; erro tipado na raiz", async () => {
+    // A tela (settings.tsx) le json.devices na raiz: sucesso traz devices/count
+    // no topo e NUNCA um campo data (o bug W-1 lia json.data.devices).
+    const ok = createMockReqRes({
+      headers: { authorization: mobileBearerHeader() },
+      body: { accessKey: "ak-body-test", accessSecret: "[REDACTED]" },
+    });
+
+    await handleDiscoverDevices(ok.req, ok.res);
+
+    expect(ok.res.statusCode).toBe(200);
+    const okBody = ok.res.responseData as { data?: unknown; devices?: unknown[]; count?: number };
+    expect(okBody.count).toBe(2);
+    expect(Array.isArray(okBody.devices)).toBe(true);
+    expect(okBody.data).toBeUndefined();
+
+    const bad = createMockReqRes({
+      headers: { authorization: mobileBearerHeader() },
+      body: {
+        accessKey: "ak-body-test",
+        accessSecret: "[REDACTED]",
+        baseUrl: "https://evil.example.com",
+      },
+    });
+
+    await handleDiscoverDevices(bad.req, bad.res);
+
+    expect(bad.res.statusCode).toBe(400);
+    expect(bad.res.responseData).toMatchObject({
+      success: false,
+      error: "invalid_endpoint_region",
+      devices: [],
+      count: 0,
+    });
+    expect((bad.res.responseData as { data?: unknown }).data).toBeUndefined();
+  });
 });

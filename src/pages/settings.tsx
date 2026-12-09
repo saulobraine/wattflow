@@ -342,7 +342,7 @@ export default function SettingsPage() {
     setIsDiscoveringDevices(true);
     setDiscoveryMessage(null);
     try {
-      const response = await fetch("/api/ecoflow/discover-devices", {
+      const response = await fetch("/api/devices/discover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -352,8 +352,10 @@ export default function SettingsPage() {
         }),
       });
       const json = await response.json();
-      if (json.success && json.data) {
-        const devices: DiscoveredDeviceItem[] = json.data.devices || [];
+      // W-1 (F8A): o handler responde devices/count na RAIZ (sem campo data) —
+      // ler json.data.devices escondia todo sucesso como erro nesta tela.
+      const devices: DiscoveredDeviceItem[] = Array.isArray(json.devices) ? json.devices : [];
+      if (json.success) {
         setDiscoveredDevices(devices);
         if (devices.length > 0) {
           const first = devices[0];
