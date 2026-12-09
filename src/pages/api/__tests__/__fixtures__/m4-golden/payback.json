@@ -1,0 +1,318 @@
+{
+  "success": true,
+  "data": {
+    "isConfigured": true,
+    "totalCapexBrl": 4500,
+    "installationDateIso": "2026-05-23T21:00:00.000Z",
+    "daysInOperation": 200,
+    "activeDaysInOperation": 35,
+    "totalAccumulatedSavingsBrl": 263.46,
+    "amortizedAmountBrl": 263.46,
+    "remainingBalanceBrl": 4236.54,
+    "amortizationPercentage": 5.9,
+    "accumulatedRoiPercentage": -94.1,
+    "isBreakEvenAchieved": false,
+    "actualBreakEvenDateIso": null,
+    "dailyAverageSavingsBrl": 7.53,
+    "monthlyProjectedSavingsBrl": 229.12,
+    "annualProjectedSavingsBrl": 2749.39,
+    "simplePayback": {
+      "estimatedBreakEvenDateIso": "2028-06-24T21:00:00.000Z",
+      "remainingDaysEstimate": 563,
+      "remainingMonthsEstimate": 18.5,
+      "remainingYearsEstimate": 1.5
+    },
+    "discountedPayback": {
+      "annualEnergyInflationRate": 6.5,
+      "estimatedBreakEvenDateIso": "2028-07-10T04:30:00.000Z",
+      "remainingYearsEstimate": 1.6
+    },
+    "tenYearProjection": {
+      "lifetimeGrossSavingsBrl": 37101.43,
+      "lifetimeNetProfitBrl": 32601.43,
+      "lifetimeRoiPercentage": 724.5
+    },
+    "amortizationCurvePoints": [
+      {
+        "monthIndex": 0,
+        "label": "Mai/26",
+        "dateIso": "2026-05-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 0,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 1,
+        "label": "Jun/26",
+        "dateIso": "2026-06-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 37.64,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 2,
+        "label": "Jul/26",
+        "dateIso": "2026-07-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 75.27,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 3,
+        "label": "Ago/26",
+        "dateIso": "2026-08-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 112.91,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 4,
+        "label": "Set/26",
+        "dateIso": "2026-09-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 150.55,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 5,
+        "label": "Out/26",
+        "dateIso": "2026-10-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 188.19,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 6,
+        "label": "Nov/26",
+        "dateIso": "2026-11-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 225.82,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 7,
+        "label": "Dez/26",
+        "dateIso": "2026-12-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 263.46,
+        "isProjected": false
+      },
+      {
+        "monthIndex": 8,
+        "label": "Jan/27",
+        "dateIso": "2027-01-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 492.58,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 9,
+        "label": "Fev/27",
+        "dateIso": "2027-02-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 721.69,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 10,
+        "label": "Mar/27",
+        "dateIso": "2027-03-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 950.81,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 11,
+        "label": "Abr/27",
+        "dateIso": "2027-04-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 1179.92,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 12,
+        "label": "Mai/27",
+        "dateIso": "2027-05-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 1409.04,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 13,
+        "label": "Jun/27",
+        "dateIso": "2027-06-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 1638.16,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 14,
+        "label": "Jul/27",
+        "dateIso": "2027-07-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 1867.27,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 15,
+        "label": "Ago/27",
+        "dateIso": "2027-08-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 2096.39,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 16,
+        "label": "Set/27",
+        "dateIso": "2027-09-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 2325.5,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 17,
+        "label": "Out/27",
+        "dateIso": "2027-10-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 2554.62,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 18,
+        "label": "Nov/27",
+        "dateIso": "2027-11-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 2783.74,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 19,
+        "label": "Dez/27",
+        "dateIso": "2027-12-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 3027.75,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 20,
+        "label": "Jan/28",
+        "dateIso": "2028-01-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 3271.75,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 21,
+        "label": "Fev/28",
+        "dateIso": "2028-02-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 3515.76,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 22,
+        "label": "Mar/28",
+        "dateIso": "2028-03-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 3759.77,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 23,
+        "label": "Abr/28",
+        "dateIso": "2028-04-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 4003.78,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 24,
+        "label": "Mai/28",
+        "dateIso": "2028-05-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 4247.79,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 25,
+        "label": "Jun/28",
+        "dateIso": "2028-06-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 4491.8,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 26,
+        "label": "Jul/28",
+        "dateIso": "2028-07-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 4735.81,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 27,
+        "label": "Ago/28",
+        "dateIso": "2028-08-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 4979.82,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 28,
+        "label": "Set/28",
+        "dateIso": "2028-09-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 5223.82,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 29,
+        "label": "Out/28",
+        "dateIso": "2028-10-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 5467.83,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 30,
+        "label": "Nov/28",
+        "dateIso": "2028-11-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 5711.84,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 31,
+        "label": "Dez/28",
+        "dateIso": "2028-12-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 5971.71,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 32,
+        "label": "Jan/29",
+        "dateIso": "2029-01-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 6231.58,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 33,
+        "label": "Fev/29",
+        "dateIso": "2029-02-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 6491.45,
+        "isProjected": true
+      },
+      {
+        "monthIndex": 34,
+        "label": "Mar/29",
+        "dateIso": "2029-03-01T03:00:00.000Z",
+        "capexThresholdBrl": 4500,
+        "accumulatedSavingsBrl": 6751.32,
+        "isProjected": true
+      }
+    ]
+  }
+}

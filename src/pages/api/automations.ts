@@ -13,6 +13,8 @@ import {
   extractSessionWithMetaFromRequest,
 } from "../../infrastructure/auth/sessionHelper";
 import { automationsPostBodySchema } from "../../infrastructure/security/apiSchemas";
+import { clearStatisticsCache } from "./statistics";
+import { clearPaybackCache } from "./finance/payback";
 
 interface AutomationsApiResponse {
   success: boolean;
@@ -181,6 +183,9 @@ export default async function handleAutomations(
             hysteresisWindowMinutes: hysteresisWindowMinutes ?? 5,
           },
         });
+        // SEN-24 (F6A) + N2 (F6E): sucesso invalida statistics e payback na hora.
+        clearStatisticsCache();
+        clearPaybackCache();
         response.status(200).json({
           success: true,
           message: "Automations saved successfully.",
@@ -277,6 +282,11 @@ export default async function handleAutomations(
           where: { id: current.id },
         });
       }
+
+      // SEN-24 (F6A) + N2 (F6E): sucesso invalida statistics e payback na hora
+      // (a secao advanced escreve tarifas que entram no calculo do payback).
+      clearStatisticsCache();
+      clearPaybackCache();
 
       response.status(200).json({
         success: true,

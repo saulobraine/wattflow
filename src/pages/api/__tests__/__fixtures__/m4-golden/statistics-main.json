@@ -1,0 +1,552 @@
+{
+  "success": true,
+  "data": {
+    "currentWatts": 0,
+    "currentOutputWatts": 575,
+    "netWatts": -575,
+    "peakWatts": 1014,
+    "averageWatts": 336,
+    "averageOutputWatts": 307,
+    "estimatedEnergyWattHours": 3110,
+    "estimatedEnergyKwh": 3.11,
+    "estimatedConsumedWattHours": 2840,
+    "estimatedConsumedKwh": 2.84,
+    "netEnergyWattHours": 270,
+    "netEnergyKwh": 0.27,
+    "totalReadingsCount": 37,
+    "chartPoints": [
+      {
+        "time": "17:35",
+        "watts": 98,
+        "outputWatts": 148,
+        "netWatts": -50,
+        "battery": 59
+      },
+      {
+        "time": "18:00",
+        "watts": 0,
+        "outputWatts": 575,
+        "netWatts": -575,
+        "battery": 58
+      }
+    ],
+    "recentLogs": [
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 58,
+        "solarInputWatts": 0,
+        "outputWatts": 575,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T21:00:00.000Z",
+        "batteryTempCelsius": 25.3,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 59,
+        "solarInputWatts": 98,
+        "outputWatts": 148,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T20:30:00.000Z",
+        "batteryTempCelsius": 24.8,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 60,
+        "solarInputWatts": 187,
+        "outputWatts": 400,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T20:00:00.000Z",
+        "batteryTempCelsius": 25.3,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 64,
+        "solarInputWatts": 296,
+        "outputWatts": 455,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T19:30:00.000Z",
+        "batteryTempCelsius": 25.9,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 65,
+        "solarInputWatts": 434,
+        "outputWatts": 372,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T19:00:00.000Z",
+        "batteryTempCelsius": 26.1,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 69,
+        "solarInputWatts": 433,
+        "outputWatts": 331,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T18:30:00.000Z",
+        "batteryTempCelsius": 25.4,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 69,
+        "solarInputWatts": 581,
+        "outputWatts": 353,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T18:00:00.000Z",
+        "batteryTempCelsius": 26.6,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 70,
+        "solarInputWatts": 533,
+        "outputWatts": 462,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T17:30:00.000Z",
+        "batteryTempCelsius": 27.3,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 72,
+        "solarInputWatts": 565,
+        "outputWatts": 147,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T17:00:00.000Z",
+        "batteryTempCelsius": 25.8,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 76,
+        "solarInputWatts": 746,
+        "outputWatts": 166,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T16:30:00.000Z",
+        "batteryTempCelsius": 26.7,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 77,
+        "solarInputWatts": 619,
+        "outputWatts": 365,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T16:00:00.000Z",
+        "batteryTempCelsius": 26.9,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 78,
+        "solarInputWatts": 726,
+        "outputWatts": 497,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T15:30:00.000Z",
+        "batteryTempCelsius": 26.5,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 79,
+        "solarInputWatts": 858,
+        "outputWatts": 209,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T15:00:00.000Z",
+        "batteryTempCelsius": 26.9,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 80,
+        "solarInputWatts": 655,
+        "outputWatts": 131,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T14:30:00.000Z",
+        "batteryTempCelsius": 27.7,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 83,
+        "solarInputWatts": 1014,
+        "outputWatts": 158,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T14:00:00.000Z",
+        "batteryTempCelsius": 26.7,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 83,
+        "solarInputWatts": 726,
+        "outputWatts": 374,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T13:30:00.000Z",
+        "batteryTempCelsius": 27.5,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 83,
+        "solarInputWatts": 785,
+        "outputWatts": 451,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T13:00:00.000Z",
+        "batteryTempCelsius": 28.1,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 84,
+        "solarInputWatts": 645,
+        "outputWatts": 217,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T12:30:00.000Z",
+        "batteryTempCelsius": 27.4,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 86,
+        "solarInputWatts": 740,
+        "outputWatts": 478,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T12:00:00.000Z",
+        "batteryTempCelsius": 27.3,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 87,
+        "solarInputWatts": 558,
+        "outputWatts": 168,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T11:30:00.000Z",
+        "batteryTempCelsius": 27.2,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 87,
+        "solarInputWatts": 470,
+        "outputWatts": 191,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T11:00:00.000Z",
+        "batteryTempCelsius": 26.9,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 88,
+        "solarInputWatts": 400,
+        "outputWatts": 419,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T10:30:00.000Z",
+        "batteryTempCelsius": 28.1,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 88,
+        "solarInputWatts": 271,
+        "outputWatts": 138,
+        "actionTriggered": "CHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T10:00:00.000Z",
+        "batteryTempCelsius": 28.8,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 86,
+        "solarInputWatts": 88,
+        "outputWatts": 348,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T09:30:00.000Z",
+        "batteryTempCelsius": 28.3,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 86,
+        "solarInputWatts": 0,
+        "outputWatts": 367,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T09:00:00.000Z",
+        "batteryTempCelsius": 27.9,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 88,
+        "solarInputWatts": 0,
+        "outputWatts": 393,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T08:30:00.000Z",
+        "batteryTempCelsius": 28.7,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 87,
+        "solarInputWatts": 0,
+        "outputWatts": 216,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T08:00:00.000Z",
+        "batteryTempCelsius": 28.9,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 89,
+        "solarInputWatts": 0,
+        "outputWatts": 466,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T07:30:00.000Z",
+        "batteryTempCelsius": 27.4,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 87,
+        "solarInputWatts": 0,
+        "outputWatts": 149,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T07:00:00.000Z",
+        "batteryTempCelsius": 27,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      },
+      {
+        "id": "<uuid>",
+        "batteryPercentage": 85,
+        "solarInputWatts": 0,
+        "outputWatts": 223,
+        "actionTriggered": "DISCHARGING",
+        "executionDetails": null,
+        "executedAt": "2026-12-09T06:30:00.000Z",
+        "batteryTempCelsius": 28.3,
+        "batterySoh": 98,
+        "batteryCycles": 103
+      }
+    ],
+    "atsHealth": {
+      "lifespanCycles": 10000,
+      "currentCycles": 0,
+      "remainingCycles": 10000,
+      "healthPercentage": 100,
+      "estimatedYearsRemaining": 13.7,
+      "dailyRate": 2,
+      "atsLastSwitchedAt": null,
+      "status": "EXCELLENT",
+      "isProratedEstimate": true
+    },
+    "financialSavings": {
+      "todayKwh": 3.11,
+      "todaySavings": 2.86,
+      "monthKwh": 58.38,
+      "monthSavings": 53.71,
+      "totalKwh": 233.52,
+      "totalSavings": 214.84,
+      "energyCostPerKwh": 0.92,
+      "currencySymbol": "R$",
+      "isDynamicTariffActive": false,
+      "currentTariffPeriod": "OFF_PEAK",
+      "currentTariffRate": 0.92,
+      "peakSavingsToday": 0,
+      "offPeakSavingsToday": 2.86
+    },
+    "autonomyEstimate": {
+      "runtimeMinutes": 124,
+      "formattedRuntime": "2h 04m",
+      "isRecharging": false,
+      "isIdle": false,
+      "netDrainWatts": 575,
+      "remainingWh": 1188,
+      "status": "DISCHARGING"
+    },
+    "solarForecast": {
+      "isAdaptiveActive": false,
+      "radiationMj": null,
+      "expectation": null,
+      "effectiveTurnOffThreshold": 20,
+      "forecastSummary": "Coordenadas geográficas não configuradas. Previsão solar desativada.",
+      "lastForecastCheckAt": "<volatile>",
+      "peakSunHours": null,
+      "irradianceKwhM2": null,
+      "estimatedDailyGenerationKwh": null,
+      "isDaylightOnlyActive": false,
+      "sunrise": null,
+      "sunset": null,
+      "isDaylight": true
+    },
+    "bmsAnalytics": {
+      "temperatureCelsius": 26.5,
+      "maxRecordedTemp": 31.2,
+      "sohPercentage": 98,
+      "bmsCycles": 132,
+      "thermalStatus": "NORMAL",
+      "thermalWarningThreshold": 42,
+      "thermalShutdownThreshold": 48,
+      "voltageVolts": 52.6,
+      "amperageAmps": null,
+      "recentThermalTrend": [
+        {
+          "time": "08:30",
+          "temperatureCelsius": 27.2
+        },
+        {
+          "time": "09:00",
+          "temperatureCelsius": 27.3
+        },
+        {
+          "time": "09:30",
+          "temperatureCelsius": 27.4
+        },
+        {
+          "time": "10:00",
+          "temperatureCelsius": 28.1
+        },
+        {
+          "time": "10:30",
+          "temperatureCelsius": 27.5
+        },
+        {
+          "time": "11:00",
+          "temperatureCelsius": 26.7
+        },
+        {
+          "time": "11:30",
+          "temperatureCelsius": 27.7
+        },
+        {
+          "time": "12:00",
+          "temperatureCelsius": 26.9
+        },
+        {
+          "time": "12:30",
+          "temperatureCelsius": 26.5
+        },
+        {
+          "time": "13:00",
+          "temperatureCelsius": 26.9
+        },
+        {
+          "time": "13:30",
+          "temperatureCelsius": 26.7
+        },
+        {
+          "time": "14:00",
+          "temperatureCelsius": 25.8
+        },
+        {
+          "time": "14:30",
+          "temperatureCelsius": 27.3
+        },
+        {
+          "time": "15:00",
+          "temperatureCelsius": 26.6
+        },
+        {
+          "time": "15:30",
+          "temperatureCelsius": 25.4
+        },
+        {
+          "time": "16:00",
+          "temperatureCelsius": 26.1
+        },
+        {
+          "time": "16:30",
+          "temperatureCelsius": 25.9
+        },
+        {
+          "time": "17:00",
+          "temperatureCelsius": 25.3
+        },
+        {
+          "time": "17:30",
+          "temperatureCelsius": 24.8
+        },
+        {
+          "time": "18:00",
+          "temperatureCelsius": 25.3
+        }
+      ],
+      "hardwareStatus": "Sensores Térmicos Físicos Conectados",
+      "isAnalyticalBms": true,
+      "isVoltageEstimated": true
+    },
+    "applianceSimulation": {
+      "totalSimulatedWatts": 0,
+      "simulatedRuntimeMinutes": 0,
+      "formattedSimulatedRuntime": "0m",
+      "baselineRuntimeMinutes": 124,
+      "formattedBaselineRuntime": "2h 04m",
+      "runtimeDeltaMinutes": null,
+      "activeAppliancesCount": 0,
+      "totalAppliancesCount": 0
+    }
+  }
+}

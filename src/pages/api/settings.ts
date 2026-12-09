@@ -29,6 +29,8 @@ import {
   type EcoFlowHandshakeStatus,
 } from "../../infrastructure/services/EcoFlowStatusTracker";
 import { settingsPostBodySchema } from "../../infrastructure/security/apiSchemas";
+import { clearStatisticsCache } from "./statistics";
+import { clearPaybackCache } from "./finance/payback";
 
 export interface SettingsResponseData {
   ecoflowEndpointRegion: string;
@@ -1020,6 +1022,11 @@ export default async function handleSettings(
         });
         savedUpdatedAt = savedRow.updatedAt?.toISOString() ?? null;
       }
+
+      // SEN-24/P0-9a (F6A): escrita com sucesso invalida os caches derivados
+      // (statistics 10min + payback 5min) NA HORA — nunca apos 409/400/500.
+      clearStatisticsCache();
+      clearPaybackCache();
 
       EcoFlowMqttStreamService.getInstance().stopStream(extractedUserId);
 

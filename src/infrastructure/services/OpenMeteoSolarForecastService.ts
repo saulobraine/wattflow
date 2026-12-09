@@ -206,11 +206,27 @@ interface LocalDateParts {
   day: number;
 }
 
+// SEN-37 (F6A): formatadores parametrizados por fuso sao caros por chamada;
+// cache por (perfil|fuso) preserva opcoes identicas reutilizando a instancia.
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+function cachedFormatter(
+  key: string,
+  locale: string,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  let formatter = formatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { timeZone, ...options });
+    formatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** Components YYYY-MM-DD de `now` no fuso informado (independe do TZ do processo). */
 function partsOfInstant(date: Date, timeZone: string): LocalDateParts {
   try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
+    const parts = cachedFormatter(`ymd|${timeZone}`, "en-CA", timeZone, {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -286,8 +302,7 @@ function parseHm(value: string): number | null {
  */
 function offsetAt(instant: Date, timeZone: string): number {
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
+    const parts = cachedFormatter(`offset|${timeZone}`, "en-US", timeZone, {
       hour12: false,
       year: "numeric",
       month: "2-digit",
@@ -339,8 +354,7 @@ function isWithinLocalDay(
 }
 
 function localMinutesOfDay(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  const parts = cachedFormatter(`hm|${timeZone}`, "en-US", timeZone, {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",
@@ -354,8 +368,7 @@ function localMinutesOfDay(instant: Date, timeZone: string): number {
  * parede do instante (independe do fuso do processo).
  */
 function localMillisOfDay(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  const parts = cachedFormatter(`hms|${timeZone}`, "en-US", timeZone, {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",
