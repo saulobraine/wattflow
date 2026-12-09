@@ -4,8 +4,14 @@ import app.wattflow.android.core.network.TelemetrySseClient
 import app.wattflow.android.core.security.TokenStore
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
+import app.wattflow.android.data.remote.api.ControlApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.remote.dto.DashboardStatusResponseDto
+import app.wattflow.android.data.remote.dto.StormModeDataDto
+import app.wattflow.android.data.remote.dto.StormModeRequest
+import app.wattflow.android.data.remote.dto.StormModeResponseDto
+import app.wattflow.android.data.remote.dto.TestControlRequest
+import app.wattflow.android.data.remote.dto.TestControlResponseDto
 import app.wattflow.android.data.remote.dto.LoginRequest
 import app.wattflow.android.data.remote.dto.LoginResponse
 import app.wattflow.android.data.remote.dto.LoginTwoFactorRequest
@@ -148,6 +154,53 @@ class FakeTelemetryApi : TelemetryApi {
     override suspend fun dashboardStatus(): DashboardStatusResponseDto {
         dashboardCalls.incrementAndGet()
         return handler()
+    }
+}
+
+/**
+ * ControlApi falsa com contadores de POST e registro de chaves de
+ * idempotencia: o oraculo dos testes do M2 e a contagem de chamadas/chaves.
+ */
+class FakeControlApi : ControlApi {
+    val testCalls = AtomicInteger(0)
+    val stormCalls = AtomicInteger(0)
+    val testKeys = mutableListOf<String>()
+    val stormKeys = mutableListOf<String>()
+    val stormDesired = mutableListOf<Boolean>()
+
+    var testHandler: suspend (TestControlRequest, String) -> TestControlResponseDto = { _, _ ->
+        TestControlResponseDto(success = true, message = "ok")
+    }
+    var stormHandler: suspend (StormModeRequest, String) -> StormModeResponseDto = { request, _ ->
+        StormModeResponseDto(
+            success = true,
+            message = "ok",
+            data = StormModeDataDto(
+                isStormModeActive = request.isStormModeActive,
+                acSwitchedToGrid = false
+            )
+        )
+    }
+
+    override suspend fun testControl(
+        request: TestControlRequest,
+        idempotencyKey: String
+    ): TestControlResponseDto {
+        testCalls.incrementAndGet()
+        synchronized(testKeys) { testKeys.add(idempotencyKey) }
+        return testHandler(request, idempotencyKey)
+    }
+
+    override suspend fun stormMode(
+        request: StormModeRequest,
+        idempotencyKey: String
+    ): StormModeResponseDto {
+        stormCalls.incrementAndGet()
+        synchronized(stormKeys) {
+            stormKeys.add(idempotencyKey)
+            stormDesired.add(request.isStormModeActive)
+        }
+        return stormHandler(request, idempotencyKey)
     }
 }
 

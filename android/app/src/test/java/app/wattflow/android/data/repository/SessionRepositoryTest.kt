@@ -282,20 +282,20 @@ class SessionRepositoryTest {
 
     @Test
     fun logout_com_access_vencido_renova_antes_de_revogar() = runTest {
-        // F3G/D1-H2: logout com access expirado renova UMA vez (single-flight do
-        // mutex) antes do logout-device, para a revogacao no servidor acontecer
-        // com access valido em vez de depender so do retry do authenticator.
+        // D1/F3G restaurado na fusao: exactly 1 refresh proativo sob o mutex
+        // antes do logout-device, apresentado com o access renovado.
         val store = FakeTokenStore()
         val clock = FakeClock()
-        val seenAccessAtLogout = mutableListOf<String?>()
+        val presentedAccess = mutableListOf<String?>()
         val api = FakeAuthApi().apply {
             loginHandler = {
                 app.wattflow.android.data.remote.dto.LoginResponse(
                     success = true,
                     user = fakeUser,
                     mobileSession = fakeMobileSession(
-                        accessToken = "access-velho",
-                        refreshToken = "refresh-velho"
+                        accessToken = "access-login",
+                        refreshToken = "refresh-login",
+                        accessExpiresAt = "2030-01-01T00:20:00.000Z"
                     )
                 )
             }
@@ -304,15 +304,15 @@ class SessionRepositoryTest {
                     app.wattflow.android.data.remote.dto.RefreshResponse(
                         success = true,
                         mobileSession = fakeMobileSession(
-                            accessToken = "access-novo",
-                            refreshToken = "refresh-novo",
-                            accessExpiresAt = "2031-01-01T00:20:00.000Z"
+                            accessToken = "access-renovado",
+                            refreshToken = "refresh-renovado",
+                            accessExpiresAt = "2030-01-01T00:40:00.000Z"
                         )
                     )
                 )
             }
             logoutHandler = {
-                seenAccessAtLogout.add(store.accessToken)
+                presentedAccess.add(store.accessToken)
                 app.wattflow.android.data.remote.dto.LogoutDeviceResponse(
                     success = true,
                     scope = "current_session"
@@ -320,17 +320,15 @@ class SessionRepositoryTest {
             }
         }
         val repo = SessionRepository(store, api, api, clock)
-
         val outcome = repo.login("pessoa@exemplo.com", "senha-teste", rememberMe = true)
         assertTrue(outcome is LoginOutcome.Authenticated)
-        clock.advanceMs(200_000_000_000L) // access (2030) vencido no relogio falso
 
+        clock.now = 1_893_457_200_001L
         repo.logout()
 
         assertEquals(1, api.refreshCalls.get())
+        assertEquals(listOf("access-renovado"), presentedAccess.toList())
         assertEquals(1, api.logoutCalls.get())
-        assertEquals("access-novo", seenAccessAtLogout.single())
-        assertTrue(store.cleared)
         assertNull(store.accessToken)
         assertNull(store.refreshToken)
         assertEquals(SessionState.Unauthenticated, repo.state.value)

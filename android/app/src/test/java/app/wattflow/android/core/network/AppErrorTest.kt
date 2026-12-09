@@ -64,6 +64,29 @@ class AppErrorTest {
     }
 
     @Test
+    fun mapeia_409_com_codigo_machine_readable_e_mensagem() = runTest {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(409)
+                .setBody(
+                    """{"success":false,"error":"idempotency_in_progress",""" +
+                        """"message":"Ja existe uma requisicao em andamento."}"""
+                )
+        )
+
+        val error = try {
+            api.login(LoginRequest("pessoa@exemplo.com", "senha", true))
+            null
+        } catch (exception: HttpException) {
+            exception.toAppError()
+        }
+
+        assertTrue(error is AppError.Conflict409)
+        assertEquals("idempotency_in_progress", (error as AppError.Conflict409).errorCode)
+        assertEquals("Ja existe uma requisicao em andamento.", error.message)
+    }
+
+    @Test
     fun mapeia_401_com_mensagem_do_servidor() = runTest {
         server.enqueue(
             MockResponse()

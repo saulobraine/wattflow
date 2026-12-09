@@ -251,31 +251,29 @@ class SessionRepository @Inject constructor(
      * Logout DESTE aparelho: revoga so esta sessao no servidor
      * (`logout-device`) e limpa o armazenamento local em qualquer caso.
      * Single-flight: segundo toque durante o voo nao emite um segundo POST.
-     *
-     * F3G/D1-H2: com o access vencido (ou na margem de renovacao), renova UMA
-     * vez antes, sob o mesmo mutex single-flight do restore/refresh, para a
-     * revogacao acontecer com access valido. Retry unico, sem loop: se a
-     * renovacao for terminal (refresh recusado), a sessao ja caiu e nao ha o
-     * que revogar; se for transiente (rede/5xx/429), segue para o logout-device
-     * mesmo assim, com o TokenAuthenticator como backstop de um retry. Sem
-     * access em memoria, quem detem a renovacao e o restore/refresh em voo:
-     * o logout nao disputa o mutex e o authenticator cobre o 401 resultante.
      */
     suspend fun logout() {
         if (!logoutInFlight.compareAndSet(false, true)) return
         val myEpoch = epoch.incrementAndGet()
+        var skipLogoutDevice = false
         try {
-            val hasAccessInMemory = !tokenStore.accessToken.isNullOrBlank()
-            val proactiveRefresh = if (hasAccessInMemory && !isAccessFresh() && mutex.tryLock()) {
+            // D1/F3G (fundido apos copia paralela): renovacao proativa unica sob
+            // o MESMO mutex quando o access esta vencido/na margem e o mutex
+            // esta livre AGORA (tryLock nunca bloqueia o logout nem disputa com
+            // restore em voo). Terminal -> sessao ja caiu no servidor, nao chama
+            // logout-device. Transiente -> segue com o authenticator de backstop.
+            val hasAccessToken = !tokenStore.accessToken.isNullOrBlank()
+            if (hasAccessToken && !isAccessFresh() && mutex.tryLock()) {
                 try {
-                    refreshInternalLocked(myEpoch)
+                    val result = refreshInternalLocked(myEpoch)
+                    if (result == RefreshAccessResult.TerminalFailure) {
+                        skipLogoutDevice = true
+                    }
                 } finally {
                     mutex.unlock()
                 }
-            } else {
-                null
             }
-            if (proactiveRefresh != RefreshAccessResult.TerminalFailure) {
+            if (!skipLogoutDevice) {
                 authedApi.logoutDevice()
             }
         } catch (cancellation: CancellationException) {

@@ -11,6 +11,7 @@ import app.wattflow.android.core.security.TokenStore
 import app.wattflow.android.core.time.SystemWattFlowClock
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
+import app.wattflow.android.data.remote.api.ControlApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.repository.SessionRepository
 import android.content.Context
@@ -19,6 +20,7 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import javax.inject.Named
 import javax.inject.Provider
@@ -159,6 +161,22 @@ object NetworkModule {
     @Singleton
     fun provideTelemetryApi(client: OkHttpClient): TelemetryApi {
         return buildRetrofit(BuildConfig.BASE_URL, client).create(TelemetryApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideControlApi(client: OkHttpClient): ControlApi {
+        return buildRetrofit(BuildConfig.BASE_URL, client).create(ControlApi::class.java)
+    }
+
+    /**
+     * Gerador de chave de idempotencia por intencao (M2/SEN-06): o ViewModel
+     * chama uma vez por intencao nova; em testes, um contador deterministico.
+     */
+    @Provides
+    @Singleton
+    fun provideIntentIdGenerator(): () -> String {
+        return { UUID.randomUUID().toString() }
     }
 
     @Provides

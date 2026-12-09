@@ -31,8 +31,8 @@ sealed class AppError(
     /** Validacao de formulario/servidor (400/422). */
     class Validation(message: String) : AppError(message)
 
-    /** Conflito de versao (409) - optimistic locking (SS4). */
-    class Conflict409(message: String) : AppError(message)
+    /** Conflito de versao (409) - optimistic locking (SS4). `errorCode` e o campo `error` machine-readable do corpo, quando presente (N3). */
+    class Conflict409(message: String, val errorCode: String? = null) : AppError(message)
 
     /** HTTP 200 com `success:false` ou outro erro de negocio do servidor. */
     class BusinessFailure(message: String) : AppError(message)
@@ -61,27 +61,31 @@ fun Throwable.toAppError(): AppError {
 
 private fun httpExceptionToAppError(error: HttpException): AppError {
     val httpResponse = error.response()
-    val serverMessage = readErrorBodyMessage(error)
+    // O errorBody so e lido uma vez: mensagem e codigo saem da mesma string.
+    val body = error.response()?.errorBody()?.string().orEmpty()
+    val serverMessage = extractJsonStringField(body, "message")
     return when (val code = error.code()) {
         401 -> AppError.Unauthorized(serverMessage ?: "Credencial invalida ou expirada.", error)
         429 -> AppError.RateLimited(
             retryAfterSeconds = httpResponse?.headers()?.get("Retry-After")?.let(::parseRetryAfterSeconds),
             message = serverMessage ?: "Muitas tentativas. Aguarde antes de tentar novamente."
         )
-        409 -> AppError.Conflict409(serverMessage ?: "Conflito com o estado atual do servidor.")
+        409 -> AppError.Conflict409(
+            serverMessage ?: "Conflito com o estado atual do servidor.",
+            errorCode = extractJsonStringField(body, "error")
+        )
         400, 422 -> AppError.Validation(serverMessage ?: "Dados inválidos.")
         in 500..599 -> AppError.Server(serverMessage ?: "Erro interno do servidor (HTTP $code).")
         else -> AppError.BusinessFailure(serverMessage ?: "Erro HTTP $code.")
     }
 }
 
-private fun readErrorBodyMessage(error: HttpException): String? {
-    val body = error.response()?.errorBody()?.string().orEmpty()
+private fun extractJsonStringField(body: String, field: String): String? {
     if (body.isBlank()) {
         return null
     }
-    // Fundacao: extrai um campo "message" simples sem criar parser de erro dedicado.
-    val match = Regex(""""message"\s*:\s*"((?:\\.|[^"\\])*)"""").find(body) ?: return null
+    // Fundacao: extrai um campo string simples sem criar parser de erro dedicado.
+    val match = Regex(""""$field"\s*:\s*"((?:\\.|[^"\\])*)"""").find(body) ?: return null
     return match.groupValues[1]
         .replace("\\\"", "\"")
         .replace("\\n", "\n")

@@ -62,7 +62,11 @@ data class TelemetryUiData(
     val status: ConnectionStatus = ConnectionStatus.CONNECTING,
     val snapshot: TelemetrySnapshot? = null,
     val isConfigured: Boolean? = null,
-    val lastError: AppError? = null
+    val lastError: AppError? = null,
+    /** Estado do Modo Tempestade lido do ultimo `dashboard-status` (M2; SSE nao carrega). */
+    val isStormModeActive: Boolean? = null,
+    /** Sequencia de polls bem-sucedidos: readback do M2 exige poll posterior ao comando. */
+    val dashboardPollCount: Long = 0
 )
 
 /**
@@ -151,6 +155,20 @@ class TelemetryRepository @Inject constructor(
         reconnectJob?.cancel()
         reconnectJob = null
         _state.update { it.copy(status = ConnectionStatus.OFFLINE) }
+    }
+
+    /**
+     * Poll de leitura imediato, independente do modo LIVE/polling (M2-B2):
+     * usado pelo readback do storm logo apos o HTTP 200, porque em LIVE o
+     * loop periodico nao polla e o contador nunca andaria. Epoch nova
+     * invalida qualquer voo anterior; a janela de 429 do polling continua
+     * valendo dentro de [pollOnce].
+     */
+    fun pollNow() {
+        if (!started) return
+        pollEpoch.incrementAndGet()
+        pollInFlight.set(false)
+        scope.launch { pollOnce() }
     }
 
     /** Retry manual (botao de erro): invalida o voo anterior e recarrega ja. */
@@ -380,6 +398,8 @@ class TelemetryRepository @Inject constructor(
             _state.update { current ->
                 current.copy(
                     isConfigured = data.isConfigured,
+                    isStormModeActive = data.isStormModeActive,
+                    dashboardPollCount = current.dashboardPollCount + 1,
                     lastError = null,
                     status = if (current.status == ConnectionStatus.LIVE) {
                         ConnectionStatus.LIVE

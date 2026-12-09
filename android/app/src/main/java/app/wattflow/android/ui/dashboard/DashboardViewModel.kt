@@ -23,6 +23,7 @@ data class DashboardUiState(
     val isConfigured: Boolean? = null,
     val errorMessage: String? = null,
     val userEmail: String? = null,
+    val isStormModeActive: Boolean? = null,
     val nowMs: Long = 0
 ) {
     /** Carregando essencial: nada para mostrar e nenhum erro para exibir. */
@@ -67,6 +68,7 @@ class DashboardViewModel @Inject constructor(
                         status = data.status,
                         snapshot = data.snapshot,
                         isConfigured = data.isConfigured,
+                        isStormModeActive = data.isStormModeActive,
                         errorMessage = data.lastError?.message
                     )
                 }
