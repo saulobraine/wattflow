@@ -1,0 +1,51 @@
+branch=feat/android-native @ 55beab5 (working tree M4+F6M+F6P nao commitado)
+fix F6P no APK: tag WattFlowStats + metodo logExportFailure presentes no dex; helper com use{} (api.exportCsv(...).use{bytes()} / exportReportHtml(...).use{string()})
+PREFLIGHT host=127.0.0.1 port=55443 db=wattflow_f6r_test allowlist=True porta_livre=True
+GATE postgresql://wattflow@127.0.0.1:55443/wattflow_f6r_test (redigido)
+schema migrate diff->psql (11 tabelas); backend chave aleatoria 32B; SEM proxy (reverse 3000 direto)
+SEED receita F6I/F6O: 11 logs + 4 hourly + 3 daily + config/capex via POST payback; probes: payback savings=6.05 curve=38; export24h direto 200 BOM=True 6668B; baselines backend: statistics/export=1 reports/export=0
+
+--- regressao chips ---
+24h resumo=24 horas pontos=96 | 30d resumo=30 dias pontos=180 pico=1.250W | volta 24h pontos=96
+
+--- R5b CSV (logcat -c antes de cada toque; coleta filtrada WattFlowStats) ---
+tap1: gets 1->2 delta=1 chooser=False exportError=True
+tap2: gets 2->3 delta=1 chooser=False exportError=True
+tap3: gets 3->4 delta=1 chooser=False exportError=True
+sequencia R5b: [F,F,F] classe em todos: NetworkOnMainThreadException (ver r5b-tapN-wattflowstats.log)
+
+--- R6b PDF ---
+tap1: gets 0->1 delta=1 exportError=True
+tap2: gets 1->2 delta=1 exportError=True
+tap3: gets 2->3 delta=1 exportError=True
+sequencia R6b: [F,F,F] classe em todos: NetworkOnMainThreadException (ver r6b-tapN-wattflowstats.log); preview/PrintManager nao alcancados
+
+--- linhas WattFlowStats (verbatim dos recortes) ---
+[r5b-tap1]
+12-09 11:13:39.196 13563 13563 W WattFlowStats: export csv falhou: NetworkOnMainThreadException: null
+[r5b-tap2]
+12-09 11:13:53.549 13563 13563 W WattFlowStats: export csv falhou: NetworkOnMainThreadException: null
+[r5b-tap3]
+12-09 11:14:08.003 13563 13563 W WattFlowStats: export csv falhou: NetworkOnMainThreadException: null
+[r6b-tap1]
+12-09 11:14:53.504 13563 13563 W WattFlowStats: export pdf falhou: NetworkOnMainThreadException: null
+[r6b-tap2]
+12-09 11:15:05.044 13563 13563 W WattFlowStats: export pdf falhou: NetworkOnMainThreadException: null
+[r6b-tap3]
+12-09 11:15:16.779 13563 13563 W WattFlowStats: export pdf falhou: NetworkOnMainThreadException: null
+
+--- backend GET reports/export ---
+GET /api/reports/export?period=24h&format=pdf 200 in 213ms
+GET /api/reports/export?period=24h&format=pdf 200 in 22ms
+GET /api/reports/export?period=24h&format=pdf 200 in 21ms
+--- backend GET statistics/export (app taps = linhas apos a probe direta) ---
+GET /api/statistics/export?range=24h 200 in 249ms
+GET /api/statistics/export?range=24h&format=csv 200 in 141ms
+GET /api/statistics/export?range=24h&format=csv 200 in 23ms
+GET /api/statistics/export?range=24h&format=csv 200 in 23ms
+
+contagens finais backend: statistics/export=4 reports/export=3
+
+classificacao: NetworkOnMainThreadException (RuntimeException, mensagem null) em 6/6 toques falhos; retry F6M (so IOException) nunca dispara (delta=1 sempre). Hipotese fundamentada: leitura bytes()/string() do ResponseBody roda na thread do chamador (viewModelScope=Main) apesar do use{} do F6P; StrictMode barra o acesso a rede na main thread (sucessos intermitentes de F6I/F6O = leituras sem bloqueio detectavel). Direcao de fix (fora de escopo): mover a leitura para Dispatchers.IO no repositorio/helper. Mensagem null explica os fallbacks sem detalhe de F6I/F6O.
+
+teardown: backend encerrado pelo pidfile; reverse tcp:3000 removido; container wattflow-f6r-pg + volume removidos; %TEMP% f6r-evidence apagado; portas 3000/55443 livres conferidas; 55432 paralela e emulador intocados.
