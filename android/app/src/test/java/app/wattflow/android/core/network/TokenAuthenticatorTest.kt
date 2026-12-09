@@ -89,6 +89,11 @@ private class FakeAuthApi : AuthApi {
     override suspend fun logoutAll(): LogoutDeviceResponse =
         throw UnsupportedOperationException("não usado neste teste")
 
+    override suspend fun register(
+        request: app.wattflow.android.data.remote.dto.RegisterRequestDto
+    ): app.wattflow.android.data.remote.dto.RegisterResponseDto =
+        throw UnsupportedOperationException("não usado neste teste")
+
     override suspend fun me(): MeResponse =
         throw UnsupportedOperationException("não usado neste teste")
 

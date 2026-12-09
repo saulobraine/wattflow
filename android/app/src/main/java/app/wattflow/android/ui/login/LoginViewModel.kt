@@ -32,7 +32,9 @@ data class LoginUiState(
     val isSubmitting: Boolean = false,
     val errorMessage: String? = null,
     val rateLimitedUntilMs: Long? = null,
-    val nowMs: Long = 0
+    val nowMs: Long = 0,
+    /** Aviso pos-cadastro M7: "conta criada" volta do registro sem sessao. */
+    val registeredNotice: Boolean = false
 ) {
     val cooldownSeconds: Int
         get() {
@@ -88,6 +90,15 @@ class LoginViewModel @Inject constructor(
             }
             _uiState.update { it.copy(nowMs = clock.nowMs()) }
         }
+    }
+
+    /** Pos-cadastro (M7): a tela semeia aviso + e-mail vindo da rota. */
+    fun showRegisteredNotice() {
+        _uiState.update { it.copy(registeredNotice = true) }
+    }
+
+    fun dismissRegisteredNotice() {
+        _uiState.update { it.copy(registeredNotice = false) }
     }
 
     fun onEmailChange(value: String) {

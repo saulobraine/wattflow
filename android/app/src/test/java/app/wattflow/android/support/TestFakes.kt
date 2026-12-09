@@ -7,7 +7,10 @@ import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.AppliancesApi
 import app.wattflow.android.data.remote.api.ControlApi
+import app.wattflow.android.core.push.PushInstallStore
+import app.wattflow.android.core.push.PushTokenProvider
 import app.wattflow.android.data.remote.api.ProfileApi
+import app.wattflow.android.data.remote.api.PushApi
 import app.wattflow.android.data.remote.api.SettingsApi
 import app.wattflow.android.data.remote.api.StatisticsApi
 import app.wattflow.android.data.remote.api.SyncApi
@@ -58,6 +61,11 @@ import app.wattflow.android.data.remote.dto.LoginTwoFactorRequest
 import app.wattflow.android.data.remote.dto.LogoutDeviceResponse
 import app.wattflow.android.data.remote.dto.ProfileGetResponseDto
 import app.wattflow.android.data.remote.dto.ProfilePatchRequestDto
+import app.wattflow.android.data.remote.dto.PushTokenDeleteRequestDto
+import app.wattflow.android.data.remote.dto.PushTokenRegisterRequestDto
+import app.wattflow.android.data.remote.dto.PushTokenResponseDto
+import app.wattflow.android.data.remote.dto.RegisterRequestDto
+import app.wattflow.android.data.remote.dto.RegisterResponseDto
 import app.wattflow.android.data.remote.dto.ProfilePatchResponseDto
 import app.wattflow.android.data.remote.dto.RevokeSessionsDataDto
 import app.wattflow.android.data.remote.dto.RevokeSessionsResponseDto
@@ -146,12 +154,20 @@ class FakeAuthApi : AuthApi {
     val meCalls = AtomicInteger(0)
     val logoutCalls = AtomicInteger(0)
     val logoutAllCalls = AtomicInteger(0)
+    val registerCalls = AtomicInteger(0)
+
+    /** Log ordenado compartilhado com os fakes de push (ordem de logout). */
+    @Volatile
+    var eventLog: MutableList<String>? = null
 
     @Volatile
     var lastLoginRequest: LoginRequest? = null
 
     @Volatile
     var lastTotpRequest: LoginTwoFactorRequest? = null
+
+    @Volatile
+    var lastRegisterRequest: RegisterRequestDto? = null
 
     var loginHandler: suspend (LoginRequest) -> LoginResponse = {
         throw IOException("login nao configurado")
@@ -173,6 +189,9 @@ class FakeAuthApi : AuthApi {
     var logoutAllHandler: suspend () -> LogoutDeviceResponse = {
         LogoutDeviceResponse(success = true, scope = "all_sessions")
     }
+    var registerHandler: suspend (RegisterRequestDto) -> RegisterResponseDto = {
+        throw IOException("register nao configurado")
+    }
 
     override suspend fun login(request: LoginRequest): LoginResponse {
         loginCalls.incrementAndGet()
@@ -193,12 +212,20 @@ class FakeAuthApi : AuthApi {
 
     override suspend fun logoutDevice(): LogoutDeviceResponse {
         logoutCalls.incrementAndGet()
+        eventLog?.add("auth-logout-device")
         return logoutHandler()
     }
 
     override suspend fun logoutAll(): LogoutDeviceResponse {
         logoutAllCalls.incrementAndGet()
+        eventLog?.add("auth-logout-all")
         return logoutAllHandler()
+    }
+
+    override suspend fun register(request: RegisterRequestDto): RegisterResponseDto {
+        registerCalls.incrementAndGet()
+        lastRegisterRequest = request
+        return registerHandler(request)
     }
 
     override suspend fun me(): MeResponse {
@@ -846,4 +873,70 @@ object ProfileDataDtoFixture {
             isCurrent = false
         )
     )
+}
+
+/** PushApi falsa (M7): contadores + pedidos capturados + log ordenado. */
+class FakePushApi : PushApi {
+    val registerCalls = AtomicInteger(0)
+    val unregisterCalls = AtomicInteger(0)
+    val registerRequests = mutableListOf<PushTokenRegisterRequestDto>()
+    val unregisterRequests = mutableListOf<PushTokenDeleteRequestDto>()
+
+    @Volatile
+    var eventLog: MutableList<String>? = null
+
+    var registerHandler: suspend (PushTokenRegisterRequestDto) -> PushTokenResponseDto = {
+        PushTokenResponseDto(success = true)
+    }
+    var unregisterHandler: suspend (PushTokenDeleteRequestDto) -> PushTokenResponseDto = {
+        PushTokenResponseDto(success = true)
+    }
+
+    override suspend fun registerPushToken(
+        request: PushTokenRegisterRequestDto
+    ): PushTokenResponseDto {
+        registerCalls.incrementAndGet()
+        synchronized(registerRequests) { registerRequests.add(request) }
+        eventLog?.add("push-register")
+        return registerHandler(request)
+    }
+
+    override suspend fun unregisterPushToken(
+        request: PushTokenDeleteRequestDto
+    ): PushTokenResponseDto {
+        unregisterCalls.incrementAndGet()
+        synchronized(unregisterRequests) { unregisterRequests.add(request) }
+        eventLog?.add("push-unregister")
+        return unregisterHandler(request)
+    }
+}
+
+/** Fonte de token falsa (M7): configuracao/token controlados pelo teste. */
+class FakePushTokenProvider : PushTokenProvider {
+    @Volatile
+    var configured: Boolean = true
+
+    @Volatile
+    var token: String? = "token-fcm-teste"
+
+    override val isFirebaseConfigured: Boolean get() = configured
+
+    override suspend fun fetchToken(): String? = if (configured) token else null
+}
+
+/** Store de instalacao em memoria (M7): deviceId fixo e flag de priming. */
+class FakePushInstallStore : PushInstallStore {
+    @Volatile
+    var deviceIdValue: String = "install-teste"
+
+    @Volatile
+    var priming: Boolean = false
+
+    override suspend fun deviceId(): String = deviceIdValue
+
+    override suspend fun primingShown(): Boolean = priming
+
+    override suspend fun setPrimingShown() {
+        priming = true
+    }
 }

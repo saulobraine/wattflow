@@ -27,6 +27,11 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +40,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
@@ -43,9 +49,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.core.content.ContextCompat
 import app.wattflow.android.data.repository.ConnectionStatus
 import app.wattflow.android.data.repository.SessionState
 import app.wattflow.android.ui.components.ConnectionStatusIndicator
+import app.wattflow.android.ui.push.AlertDetailCard
+import app.wattflow.android.ui.push.PushViewModel
 import kotlin.math.abs
 
 /**
@@ -63,6 +72,7 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel(),
     controlViewModel: ControlViewModel = hiltViewModel(),
+    pushViewModel: PushViewModel = hiltViewModel(),
     onOpenAutomations: () -> Unit = {},
     onOpenStatistics: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
@@ -81,6 +91,72 @@ fun DashboardScreen(
     // F7O: ao (re)entrar, um poll imediato — o card BYOK nao fica stale.
     LaunchedEffect(Unit) {
         viewModel.onScreenEntered()
+    }
+
+    // Push M7: priming de POST_NOTIFICATIONS uma vez por instalacao, so com
+    // sessao valida e FCM configurado — rationale nomeado antes do pedido;
+    // recusar vira estado desativado sem repetir o pedido sozinho.
+    val pushState by pushViewModel.uiState.collectAsStateWithLifecycle()
+    val pushContext = LocalContext.current
+    var showPriming by remember { mutableStateOf(false) }
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        pushViewModel.markPrimingShown()
+        pushViewModel.onPermissionResult(granted)
+    }
+    LaunchedEffect(sessionState, pushState.firebaseConfigured, pushState.primingShown) {
+        if (sessionState !is SessionState.Authenticated) return@LaunchedEffect
+        if (!pushState.firebaseConfigured || pushState.primingShown) return@LaunchedEffect
+        if (Build.VERSION.SDK_INT < 33) {
+            pushViewModel.onPermissionResult(true)
+            return@LaunchedEffect
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            pushContext, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+        if (granted) {
+            pushViewModel.onPermissionResult(true)
+        } else {
+            showPriming = true
+        }
+    }
+    if (showPriming) {
+        AlertDialog(
+            onDismissRequest = {
+                showPriming = false
+                pushViewModel.markPrimingShown()
+            },
+            title = { Text("Ativar notificações?") },
+            text = {
+                Text(
+                    "Alertas do WattFlow (tempestade, bateria e saúde do sistema) " +
+                        "aparecem como notificações neste aparelho."
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showPriming = false
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Ativar")
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showPriming = false
+                        pushViewModel.markPrimingShown()
+                    },
+                    modifier = Modifier.heightIn(min = 48.dp)
+                ) {
+                    Text("Agora não")
+                }
+            }
+        )
     }
 
     Scaffold(
@@ -118,6 +194,8 @@ fun DashboardScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
+
+            AlertDetailCard(viewModel = pushViewModel)
 
             OutlinedButton(
                 onClick = onOpenAutomations,

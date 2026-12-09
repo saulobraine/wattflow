@@ -10,6 +10,14 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
     alias(libs.plugins.jacoco)
+    alias(libs.plugins.google.services) apply false
+}
+
+// Push FCM (Fase 2): o plugin google-services so entra quando o json existe
+// (injetado por CI/entorno, nunca commitado — ver android/.gitignore). Sem o
+// arquivo o app compila e roda; em runtime o push fica Indisponivel honesto.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
 }
 
 /** Validador de origem herdado do build TWA: HTTPS, sem credenciais/caminho/query/fragmento. */
@@ -167,6 +175,11 @@ dependencies {
     implementation(libs.retrofit.kotlinx.serialization.converter)
     implementation(libs.okhttp)
     implementation(libs.okhttp.sse)
+    // Push FCM Fase 2: BoM sempre presente (compila sem json); configuracao
+    // real so com google-services.json. DataStore: deviceId de instalacao.
+    implementation(platform(libs.firebase.bom))
+    implementation(libs.firebase.messaging)
+    implementation(libs.androidx.datastore.preferences)
 
     testImplementation(libs.junit)
     testImplementation(libs.mockwebserver)

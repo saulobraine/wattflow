@@ -78,6 +78,26 @@ data class LogoutDeviceResponse(
     val error: String? = null
 )
 
+/** Registro M7 (freeze F9A §5): fullName opcional; senha 12-128 no servidor. */
+@Serializable
+data class RegisterRequestDto(
+    val email: String,
+    val password: String,
+    val fullName: String? = null
+)
+
+/**
+ * 201 do registro: `mobileSession` SO quando a familia mobile persiste
+ * (fail-closed `null` no servidor) — nunca presumir sessao sem o par.
+ */
+@Serializable
+data class RegisterResponseDto(
+    val success: Boolean = false,
+    val message: String? = null,
+    val user: WattFlowUserDto? = null,
+    val mobileSession: MobileSessionDto? = null
+)
+
 @Serializable
 data class MeResponse(
     val isAuthenticated: Boolean = false,

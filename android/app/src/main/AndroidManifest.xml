@@ -2,6 +2,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Push FCM Fase 2: pedido em runtime so na API 33+ com priming (M7). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".app.WattFlowApplication"
@@ -19,6 +21,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Push FCM Fase 2: mensagens data do servidor (titulo generico,
+             detalhe so dentro do app). Sem google-services.json o servico
+             nunca recebe nada — nenhum crash, push Indisponivel honesto. -->
+        <service
+            android:name=".core.push.WattflowMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- Export M4: compartilhar CSV apenas do cache de exportacao. -->
         <provider
             android:name="androidx.core.content.FileProvider"

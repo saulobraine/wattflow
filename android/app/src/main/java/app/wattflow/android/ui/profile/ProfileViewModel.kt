@@ -3,6 +3,7 @@ package app.wattflow.android.ui.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import app.wattflow.android.core.network.AppError
+import app.wattflow.android.core.push.PushRepository
 import app.wattflow.android.core.network.toAppError
 import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.ProfileApi
@@ -132,7 +133,9 @@ sealed interface ProfileUiState {
 class ProfileViewModel @Inject constructor(
     private val profileApi: ProfileApi,
     private val authApi: AuthApi,
-    private val sessionRepository: SessionRepository
+    private val sessionRepository: SessionRepository,
+    // Push M7: opcional nos harnesses JVM herdados (sem registro nos CTs antigos).
+    private val pushRepository: PushRepository? = null
 ) : ViewModel() {
 
     val sessionState: StateFlow<SessionState> = sessionRepository.state
@@ -870,6 +873,8 @@ class ProfileViewModel @Inject constructor(
         }
         viewModelScope.launch {
             try {
+                // Push M7: desregistra ANTES do logout global; falha nao bloqueia.
+                pushRepository?.unregisterBeforeLogout()
                 val response = authApi.logoutAll()
                 if (!response.success) {
                     _uiState.update {

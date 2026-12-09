@@ -13,6 +13,11 @@ import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.AppliancesApi
 import app.wattflow.android.data.remote.api.ProfileApi
+import app.wattflow.android.core.push.DataStorePushInstallStore
+import app.wattflow.android.core.push.FirebasePushTokenProvider
+import app.wattflow.android.core.push.PushInstallStore
+import app.wattflow.android.core.push.PushTokenProvider
+import app.wattflow.android.data.remote.api.PushApi
 import app.wattflow.android.data.remote.api.SyncApi
 import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.ControlApi
@@ -212,6 +217,30 @@ object NetworkModule {
     @Singleton
     fun provideSyncApi(client: OkHttpClient): SyncApi {
         return buildRetrofit(BuildConfig.BASE_URL, client).create(SyncApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun providePushApi(client: OkHttpClient): PushApi {
+        return buildRetrofit(BuildConfig.BASE_URL, client).create(PushApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun providePushInstallStore(@ApplicationContext context: Context): PushInstallStore {
+        return DataStorePushInstallStore(context)
+    }
+
+    @Provides
+    @Singleton
+    fun providePushTokenProvider(@ApplicationContext context: Context): PushTokenProvider {
+        return FirebasePushTokenProvider(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAppVersion(): String {
+        return BuildConfig.VERSION_NAME
     }
 
     /**

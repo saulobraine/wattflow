@@ -7,6 +7,8 @@ import app.wattflow.android.data.remote.dto.LogoutDeviceResponse
 import app.wattflow.android.data.remote.dto.MeResponse
 import app.wattflow.android.data.remote.dto.RefreshRequest
 import app.wattflow.android.data.remote.dto.RefreshResponse
+import app.wattflow.android.data.remote.dto.RegisterRequestDto
+import app.wattflow.android.data.remote.dto.RegisterResponseDto
 import kotlinx.serialization.json.JsonObject
 import retrofit2.Response
 import retrofit2.http.Body
@@ -32,6 +34,14 @@ interface AuthApi {
 
     @POST("api/auth/login-2fa")
     suspend fun loginTwoFactor(@Body request: LoginTwoFactorRequest): LoginResponse
+
+    /**
+     * Registro M7 (freeze F9A §5) no cliente PUBLICO (sem Bearer): 403 flag
+     * desligada / 409 email duplicado / 400 senha-e-formato viram
+     * HttpException tipados; 201 pode ou nao trazer `mobileSession`.
+     */
+    @POST("api/auth/register")
+    suspend fun register(@Body request: RegisterRequestDto): RegisterResponseDto
 
     @POST("api/auth/refresh")
     suspend fun refresh(@Body request: RefreshRequest): Response<RefreshResponse>

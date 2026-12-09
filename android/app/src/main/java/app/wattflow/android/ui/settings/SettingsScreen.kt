@@ -49,6 +49,8 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import app.wattflow.android.data.remote.dto.DiscoverDeviceDto
 import app.wattflow.android.data.repository.SessionState
+import app.wattflow.android.ui.push.AlertDetailCard
+import app.wattflow.android.ui.push.PushViewModel
 import app.wattflow.android.ui.statistics.PtBrFormatters
 import kotlinx.coroutines.delay
 
@@ -67,7 +69,8 @@ fun SettingsScreen(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenAppliances: () -> Unit = {},
-    viewModel: SettingsViewModel = hiltViewModel()
+    viewModel: SettingsViewModel = hiltViewModel(),
+    pushViewModel: PushViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
@@ -169,6 +172,7 @@ fun SettingsScreen(
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            AlertDetailCard(viewModel = pushViewModel)
             when (val state = uiState) {
                 SettingsUiState.Loading -> SettingsSkeleton()
                 is SettingsUiState.LoadError -> LoadErrorCard(

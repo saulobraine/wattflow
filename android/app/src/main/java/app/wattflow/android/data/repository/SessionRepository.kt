@@ -5,6 +5,7 @@ import app.wattflow.android.core.network.AppError.Unauthorized
 import app.wattflow.android.core.network.parseRetryAfterSeconds
 import app.wattflow.android.core.network.toAppError
 import app.wattflow.android.core.security.TokenStore
+import app.wattflow.android.core.push.PushRepository
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.dto.LoginResponse
@@ -47,6 +48,14 @@ sealed interface LoginOutcome {
     data class Failure(val error: AppError) : LoginOutcome
 }
 
+/** Desfecho do cadastro M7: sessao so existe se o 201 trouxer o par mobile. */
+sealed interface RegisterOutcome {
+    /** Conta criada sem par mobile: volta ao Login com e-mail pre-preenchido. */
+    data class Created(val email: String) : RegisterOutcome
+    data class SessionEstablished(val user: WattFlowUser) : RegisterOutcome
+    data class Failure(val error: AppError, val httpCode: Int?) : RegisterOutcome
+}
+
 enum class RefreshAccessResult {
     Refreshed,
     AlreadyFresh,
@@ -67,7 +76,9 @@ class SessionRepository @Inject constructor(
     private val tokenStore: TokenStore,
     @Named("refresh") private val publicApi: AuthApi,
     private val authedApi: AuthApi,
-    private val clock: WattFlowClock
+    private val clock: WattFlowClock,
+    // Push M7: opcional para os harnesses JVM legados (sem push nos CTs antigos).
+    private val pushRepository: PushRepository? = null
 ) {
 
     private val _state = MutableStateFlow<SessionState>(SessionState.Unknown)
@@ -133,6 +144,11 @@ class SessionRepository @Inject constructor(
                 }
             }
             applyMeResult(myEpoch)
+            // Push M7: sessao restaurada valida registra o token (idempotente).
+            val authenticated = _state.value as? SessionState.Authenticated
+            if (authenticated != null) {
+                pushRepository?.onSessionEstablished(authenticated.user.id)
+            }
             return _state.value
         } finally {
             mutex.unlock()
@@ -274,6 +290,9 @@ class SessionRepository @Inject constructor(
                 }
             }
             if (!skipLogoutDevice) {
+                // Push M7: desregistra ANTES de concluir o logout (com o
+                // Bearer ainda valido); falha nao bloqueia o logout.
+                pushRepository?.unregisterBeforeLogout()
                 authedApi.logoutDevice()
             }
         } catch (cancellation: CancellationException) {
@@ -376,7 +395,53 @@ class SessionRepository @Inject constructor(
         return RefreshAccessResult.Refreshed
     }
 
-    private fun finishLogin(response: LoginResponse): LoginOutcome {
+    /**
+     * Cadastro M7 (freeze F9A §5) no cliente publico. Sucesso 201 SEM par
+     * mobile volta ao Login (Created); COM o par, estabelece a sessao como
+     * no login normal. Erros HTTP (403/409/400/429) viram Failure tipado.
+     */
+    suspend fun register(
+        email: String,
+        password: String,
+        fullName: String?
+    ): RegisterOutcome {
+        val response = try {
+            publicApi.register(
+                app.wattflow.android.data.remote.dto.RegisterRequestDto(
+                    email = email,
+                    password = password,
+                    fullName = fullName
+                )
+            )
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (error: Exception) {
+            return RegisterOutcome.Failure(
+                error.toAppError(),
+                (error as? HttpException)?.code()
+            )
+        }
+        if (!response.success) {
+            return RegisterOutcome.Failure(
+                AppError.BusinessFailure(response.message ?: "O servidor recusou o cadastro."),
+                null
+            )
+        }
+        val mobileSession = response.mobileSession
+        val user = response.user
+        if (mobileSession == null || user == null) {
+            return RegisterOutcome.Created(email)
+        }
+        epoch.incrementAndGet()
+        persistMobileSession(mobileSession)
+        lastRevalidatedAtMs = clock.nowMs()
+        val domainUser = user.toDomain()
+        _state.value = SessionState.Authenticated(domainUser)
+        pushRepository?.onSessionEstablished(domainUser.id)
+        return RegisterOutcome.SessionEstablished(domainUser)
+    }
+
+    private suspend fun finishLogin(response: LoginResponse): LoginOutcome {
         val mobileSession = response.mobileSession
             ?: return LoginOutcome.Failure(
                 AppError.BusinessFailure(
@@ -393,6 +458,8 @@ class SessionRepository @Inject constructor(
         lastRevalidatedAtMs = clock.nowMs()
         val domainUser = user.toDomain()
         _state.value = SessionState.Authenticated(domainUser)
+        // Push M7: sessao nova registra o token FCM (falha nomeada, nunca derruba o login).
+        pushRepository?.onSessionEstablished(domainUser.id)
         return LoginOutcome.Authenticated(domainUser)
     }
 

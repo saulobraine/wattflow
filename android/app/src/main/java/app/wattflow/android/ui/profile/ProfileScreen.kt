@@ -1,7 +1,17 @@
 package app.wattflow.android.ui.profile
 
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
 import android.util.Base64
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -39,6 +49,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
@@ -47,8 +58,11 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import app.wattflow.android.core.push.PushDisplayStatus
+import app.wattflow.android.core.push.PushRegisterError
 import app.wattflow.android.data.remote.dto.SessionItemDto
 import app.wattflow.android.data.repository.SessionState
+import app.wattflow.android.ui.push.PushViewModel
 import app.wattflow.android.ui.statistics.PtBrFormatters
 
 /**
@@ -64,7 +78,8 @@ fun ProfileScreen(
     onBack: () -> Unit,
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: ProfileViewModel = hiltViewModel()
+    viewModel: ProfileViewModel = hiltViewModel(),
+    pushViewModel: PushViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
@@ -147,17 +162,22 @@ fun ProfileScreen(
                         }
                     }
                 }
-                is ProfileUiState.Loaded -> ProfileLoaded(state, viewModel)
+                is ProfileUiState.Loaded -> ProfileLoaded(state, viewModel, pushViewModel)
             }
         }
     }
 }
 
 @Composable
-private fun ProfileLoaded(state: ProfileUiState.Loaded, viewModel: ProfileViewModel) {
+private fun ProfileLoaded(
+    state: ProfileUiState.Loaded,
+    viewModel: ProfileViewModel,
+    pushViewModel: PushViewModel
+) {
     DataSection(state, viewModel)
     PasswordSection(state, viewModel)
     TwoFactorSection(state, viewModel)
+    NotificationsSection(pushViewModel)
     SessionsSection(state, viewModel)
     LogoutAllSection(state, viewModel)
     Dialogs(state, viewModel)
@@ -482,6 +502,118 @@ private fun rememberQrBitmap(dataUrl: String?) =
             null
         }
     }
+
+/**
+ * Perfil › Notificacoes (M7): status honesto sem prometer entrega ponta a
+ * ponta. Re-pedir a permissao so pelo botao explicito; negacao permanente
+ * (“nao perguntar de novo”) cai para os Ajustes do sistema.
+ */
+@Composable
+private fun NotificationsSection(pushViewModel: PushViewModel) {
+    val pushState by pushViewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val activity = context as? Activity
+    val systemGranted = Build.VERSION.SDK_INT < 33 ||
+        ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+
+    LaunchedEffect(systemGranted) {
+        if (systemGranted && pushState.permissionGranted != true) {
+            pushViewModel.onPermissionResult(true)
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        pushViewModel.markPrimingShown()
+        pushViewModel.onPermissionResult(granted)
+    }
+
+    val status = pushState.displayStatus(Build.VERSION.SDK_INT)
+    SectionCard("Notificações") {
+        val statusText = when (status) {
+            PushDisplayStatus.Unavailable ->
+                "Indisponíveis neste aparelho (configuração FCM ausente)."
+            PushDisplayStatus.PermissionDenied ->
+                "Desativadas (permissão do sistema negada)."
+            PushDisplayStatus.Active ->
+                "Ativas: este aparelho está registrado para alertas do WattFlow."
+            PushDisplayStatus.NotDetermined ->
+                "Não ativadas neste aparelho ainda."
+            PushDisplayStatus.RegisterError -> when (val error = pushState.registerError) {
+                PushRegisterError.DeviceLimit ->
+                    "Limite de aparelhos atingido (10). Remova o registro de outro aparelho e tente de novo."
+                is PushRegisterError.RateLimited ->
+                    "Muitas tentativas de registro. Tente novamente em instantes."
+                is PushRegisterError.Failed -> error.message
+                null -> "Erro no registro de notificações."
+            }
+        }
+        Text(
+            text = statusText,
+            style = MaterialTheme.typography.bodyMedium,
+            color = if (status == PushDisplayStatus.RegisterError ||
+                status == PushDisplayStatus.PermissionDenied
+            ) {
+                MaterialTheme.colorScheme.error
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            modifier = Modifier.padding(top = 4.dp)
+        )
+        when (status) {
+            PushDisplayStatus.PermissionDenied, PushDisplayStatus.NotDetermined -> {
+                Spacer(modifier = Modifier.height(8.dp))
+                Button(
+                    onClick = {
+                        if (systemGranted) {
+                            pushViewModel.onPermissionResult(true)
+                        } else if (Build.VERSION.SDK_INT >= 33) {
+                            val permanentlyDenied =
+                                pushState.permissionGranted == false &&
+                                    !(activity?.shouldShowRequestPermissionRationale(
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) ?: true)
+                            if (permanentlyDenied) {
+                                context.startActivity(
+                                    Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null)
+                                    )
+                                )
+                            } else {
+                                permissionLauncher.launch(
+                                    Manifest.permission.POST_NOTIFICATIONS
+                                )
+                            }
+                        }
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Ativar notificações" }
+                ) {
+                    Text("Ativar notificações")
+                }
+            }
+            PushDisplayStatus.RegisterError -> {
+                Spacer(modifier = Modifier.height(8.dp))
+                OutlinedButton(
+                    onClick = pushViewModel::retryRegistration,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp)
+                        .semantics { contentDescription = "Tentar registrar de novo as notificações" }
+                ) {
+                    Text("Tentar registrar de novo")
+                }
+            }
+            else -> Unit
+        }
+    }
+}
 
 @Composable
 private fun SessionsSection(state: ProfileUiState.Loaded, viewModel: ProfileViewModel) {

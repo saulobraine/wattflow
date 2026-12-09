@@ -59,7 +59,10 @@ import app.wattflow.android.data.repository.SessionState
 fun LoginScreen(
     onAuthenticated: () -> Unit,
     modifier: Modifier = Modifier,
-    viewModel: LoginViewModel = hiltViewModel()
+    viewModel: LoginViewModel = hiltViewModel(),
+    onOpenRegister: () -> Unit = {},
+    prefillEmail: String = "",
+    registeredNotice: Boolean = false
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var passwordVisible by remember { mutableStateOf(false) }
@@ -79,6 +82,16 @@ fun LoginScreen(
             if (session is SessionState.Authenticated) {
                 onAuthenticated()
             }
+        }
+    }
+
+    // Pos-cadastro M7: volta do registro sem sessao com e-mail + aviso.
+    LaunchedEffect(prefillEmail, registeredNotice) {
+        if (prefillEmail.isNotBlank()) {
+            viewModel.onEmailChange(prefillEmail)
+        }
+        if (registeredNotice) {
+            viewModel.showRegisteredNotice()
         }
     }
 
@@ -104,6 +117,20 @@ fun LoginScreen(
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(modifier = Modifier.padding(20.dp)) {
+                if (uiState.registeredNotice) {
+                    Text(
+                        text = "Conta criada. Entre com a sua senha.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    TextButton(
+                        onClick = viewModel::dismissRegisteredNotice,
+                        modifier = Modifier.heightIn(min = 48.dp)
+                    ) {
+                        Text("Dispensar")
+                    }
+                }
                 if (uiState.step == LoginStep.Credentials) {
                     OutlinedTextField(
                         value = uiState.email,
@@ -264,6 +291,16 @@ fun LoginScreen(
                         } else {
                             Text("Entrar")
                         }
+                    }
+                    TextButton(
+                        onClick = onOpenRegister,
+                        enabled = !uiState.isSubmitting,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp)
+                            .semantics { contentDescription = "Criar uma nova conta" }
+                    ) {
+                        Text("Criar conta")
                     }
                 } else {
                     Button(
