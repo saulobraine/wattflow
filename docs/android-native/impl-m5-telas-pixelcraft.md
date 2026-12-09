@@ -174,3 +174,29 @@ lintDevDebug: 0 errors, 33 warnings
 ```
 
 Sem commits, sem backend/web.
+
+---
+
+## Apêndice F8B — fatia `AdvancedDto` (R-M5-1): escrita advanced não some mais do fio
+
+Branch `feat/android-native` reconfirmada (topo `98f63f9`); staging diff-zero vs real antes de editar; cópia arquivo a arquivo (2 arquivos); reconferidos no destino: M3T-B1, M4T-1, confinamento IO do export, D1 e o fio do toggle (F7L) — suíte verde, arquivos intocados além do delta.
+
+**Desenho escolhido: Opção A.** `@EncodeDefault(EncodeDefault.Mode.ALWAYS)` seletivo nos **21** campos com default não-nulo de `AdvancedDto` (`AutomationsDtos.kt:71-118`, contagem conferida no destino: 21 anotações), com `@OptIn(ExperimentalSerializationApi::class)` na classe. Os 2 campos anuláveis (`intermediateStartTime`/`intermediateEndTime`, default null) ficaram intocados. Preserva intactos os defaults de **decode** do GET (espelho N4: campo ausente continua aplicando o default do servidor) e força a presença de qualquer valor submetido deliberadamente igual ao default no corpo do POST — sem `encodeDefaults=true` global (lição B-1). Justificativa de não usar a Opção B: A não esbarrou em limitação do kotlinx nesta versão e é o diff menor (anotações num arquivo só, construção do VM intocada).
+
+**CTs:**
+- `advanced_campo_igual_ao_default_presente_no_fio` (novo, nível de fio): serializa `AutomationsPostRequest(..., advanced = AdvancedDto())` com a mesma config de `Json` do app (replicada com comentário de acoplamento, mesmo padrão do CT de fio do toggle F7L) e assevera a presença de `"peakStartTime":"17:30"`, `"autoStormReserveThreshold":85`, `"isAutoStormActive":false`, `"minAcChargingWatts":200` e `"maxAdaptiveThreshold":60` — exatamente os valores que sumiam.
+- `advanced_decode_ausente_aplica_default_espelhado` (novo): `{"peakStartTime":"18:00","autoStormReserveThreshold":70}` decodifica com os valores presentes e os defaults espelhados nos ausentes (N4 intacto).
+- Semântica de save intacta: os 9 CTs anteriores do `AutomationsViewModelTest` (M3T-B1: chave por payload — determinística com `ALWAYS` porque mesmo form ⇒ mesmo corpo —, 409 sem sobrescrever, `forceNewKey` pós-409, dirty guard) seguem verdes **sem nenhuma expectativa alterada**.
+
+**Números reais da fatia F8B:**
+
+```
+.\gradlew.bat :app:testDevDebugUnitTest :app:assembleDevDebug :app:lintDevDebug
+BUILD SUCCESSFUL in 51s
+
+AutomationsViewModelTest ........ 11 tests (9 + 2 novos)
+TOTAL ........................... 111 tests, 0 failures/errors/skipped (antes: 109)
+lintDevDebug: 0 errors, 33 warnings
+```
+
+Sem commits, sem backend/web. O commit entra no lote M6 (ou fatia própria, à certificação).
