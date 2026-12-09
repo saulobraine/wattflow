@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = 'WattFlow'
-include ':app'
+rootProject.name = "WattFlow"
+include(":app")

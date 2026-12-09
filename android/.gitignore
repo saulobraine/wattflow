@@ -2,3 +2,7 @@
 /build/
 **/build/
 /local.properties
+*.jks
+*.keystore
+key.properties
+google-services.json

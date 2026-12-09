@@ -1,0 +1,67 @@
+package app.wattflow.android.app
+
+import androidx.compose.runtime.Composable
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.rememberNavController
+import app.wattflow.android.ui.dashboard.DashboardScreen
+import app.wattflow.android.ui.login.LoginScreen
+import app.wattflow.android.ui.splash.SplashScreen
+
+/**
+ * Navegacao do M1: splash decide pela sessao (restauracao Keystore pura),
+ * login/TOTP e o glance somente-leitura. Sem rotas de escrita nem abas sem
+ * destino (shell de 5 abas entra quando os destinos existirem - nada de
+ * botao morto). 401 derruba a sessao no repositorio e volta ao login aqui.
+ */
+object WattFlowRoutes {
+    const val SPLASH = "splash"
+    const val LOGIN = "login"
+    const val DASHBOARD = "dashboard"
+}
+
+@Composable
+fun WattFlowNavHost() {
+    val navController = rememberNavController()
+    NavHost(
+        navController = navController,
+        startDestination = WattFlowRoutes.SPLASH
+    ) {
+        composable(WattFlowRoutes.SPLASH) {
+            SplashScreen(
+                onAuthenticated = {
+                    navController.navigate(WattFlowRoutes.DASHBOARD) {
+                        popUpTo(WattFlowRoutes.SPLASH) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onUnauthenticated = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(WattFlowRoutes.SPLASH) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.LOGIN) {
+            LoginScreen(
+                onAuthenticated = {
+                    navController.navigate(WattFlowRoutes.DASHBOARD) {
+                        popUpTo(WattFlowRoutes.LOGIN) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.DASHBOARD) {
+            DashboardScreen(
+                onSessionExpired = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(WattFlowRoutes.DASHBOARD) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+    }
+}

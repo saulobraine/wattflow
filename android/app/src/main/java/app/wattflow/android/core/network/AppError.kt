@@ -1,0 +1,102 @@
+package app.wattflow.android.core.network
+
+import java.io.IOException
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import retrofit2.HttpException
+
+/**
+ * Erros tipados consumidos pela UI (plano SS3.8). A fundacao so mapeia; telas/repositorios
+ * dos marcos decidem exibicao, retry e reconciliacao.
+ * M1: `Unauthorized` e `RateLimited` carregam a mensagem do servidor quando ela existe
+ * (um 401 de login invalido nao pode dizer "sessao expirada").
+ */
+sealed class AppError(
+    message: String?,
+    cause: Throwable? = null
+) : Exception(message, cause) {
+
+    /** 401 apos tentativa de refresh (ou sem refresh disponivel), ou credencial recusada. */
+    class Unauthorized(
+        message: String = "Não foi possível autenticar. Verifique suas credenciais.",
+        cause: Throwable? = null
+    ) : AppError(message, cause)
+
+    /** 429 com espera derivada de `Retry-After` (segundos ou data HTTP), quando presente. */
+    class RateLimited(
+        val retryAfterSeconds: Int?,
+        message: String = "Muitas tentativas. Aguarde antes de tentar novamente."
+    ) : AppError(message)
+
+    /** Validacao de formulario/servidor (400/422). */
+    class Validation(message: String) : AppError(message)
+
+    /** Conflito de versao (409) - optimistic locking (SS4). */
+    class Conflict409(message: String) : AppError(message)
+
+    /** HTTP 200 com `success:false` ou outro erro de negocio do servidor. */
+    class BusinessFailure(message: String) : AppError(message)
+
+    /** Falha de IO/rede - UI mostra Offline + idade do ultimo dado (SS3.5). */
+    class Offline(cause: Throwable? = null) : AppError("Sem conexão com o servidor.", cause)
+
+    /** Timeout ambiguo em escrita: reconciliar por leitura, nunca reenviar as cegas (SS4). */
+    class UnknownRetryable(cause: Throwable? = null) :
+        AppError("Resultado desconhecido. Verifique o estado atual.", cause)
+
+    /** 5xx inesperado. Nunca desloga (SS3.5). */
+    class Server(message: String, val supportId: String? = null) : AppError(message)
+
+    class Unknown(cause: Throwable? = null) : AppError("Erro inesperado.", cause)
+}
+
+fun Throwable.toAppError(): AppError {
+    return when (this) {
+        is HttpException -> httpExceptionToAppError(this)
+        is IOException -> AppError.Offline(this)
+        is AppError -> this
+        else -> AppError.Unknown(this)
+    }
+}
+
+private fun httpExceptionToAppError(error: HttpException): AppError {
+    val httpResponse = error.response()
+    val serverMessage = readErrorBodyMessage(error)
+    return when (val code = error.code()) {
+        401 -> AppError.Unauthorized(serverMessage ?: "Credencial invalida ou expirada.", error)
+        429 -> AppError.RateLimited(
+            retryAfterSeconds = httpResponse?.headers()?.get("Retry-After")?.let(::parseRetryAfterSeconds),
+            message = serverMessage ?: "Muitas tentativas. Aguarde antes de tentar novamente."
+        )
+        409 -> AppError.Conflict409(serverMessage ?: "Conflito com o estado atual do servidor.")
+        400, 422 -> AppError.Validation(serverMessage ?: "Dados inválidos.")
+        in 500..599 -> AppError.Server(serverMessage ?: "Erro interno do servidor (HTTP $code).")
+        else -> AppError.BusinessFailure(serverMessage ?: "Erro HTTP $code.")
+    }
+}
+
+private fun readErrorBodyMessage(error: HttpException): String? {
+    val body = error.response()?.errorBody()?.string().orEmpty()
+    if (body.isBlank()) {
+        return null
+    }
+    // Fundacao: extrai um campo "message" simples sem criar parser de erro dedicado.
+    val match = Regex(""""message"\s*:\s*"((?:\\.|[^"\\])*)"""").find(body) ?: return null
+    return match.groupValues[1]
+        .replace("\\\"", "\"")
+        .replace("\\n", "\n")
+        .replace("\\\\", "\\")
+}
+
+internal fun parseRetryAfterSeconds(value: String): Int? {
+    value.trim().toIntOrNull()?.let { seconds ->
+        return seconds.coerceAtLeast(0)
+    }
+    return try {
+        val retryAt = ZonedDateTime.parse(value, DateTimeFormatter.RFC_1123_DATE_TIME)
+        val seconds = retryAt.toEpochSecond() - ZonedDateTime.now(retryAt.zone).toEpochSecond()
+        seconds.coerceAtLeast(0).toInt()
+    } catch (parseError: Exception) {
+        null
+    }
+}
