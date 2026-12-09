@@ -63,7 +63,7 @@ export default function KioskPage() {
   const [isWakeLockActive, setIsWakeLockActive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const wakeLockRef = useRef<any>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 1. Relógio Digital de Alta Precisão (HH:mm:ss) e Data
@@ -89,7 +89,7 @@ export default function KioskPage() {
   const requestWakeLock = useCallback(async () => {
     if (typeof window !== "undefined" && "wakeLock" in navigator) {
       try {
-        wakeLockRef.current = await (navigator as any).wakeLock.request("screen");
+        wakeLockRef.current = await navigator.wakeLock.request("screen");
         setIsWakeLockActive(true);
         wakeLockRef.current.addEventListener("release", () => {
           setIsWakeLockActive(false);

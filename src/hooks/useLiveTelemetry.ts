@@ -33,7 +33,7 @@ export interface UseLiveTelemetryOptions {
   streamUrl?: string;
   fallbackUrl?: string;
   fetchFn?: typeof fetch;
-  eventSourceClass?: any;
+  eventSourceClass?: typeof EventSource | null;
   onTelemetry?: (snapshot: LiveTelemetrySnapshot) => void;
   onConnectionChange?: (status: ConnectionStatus) => void;
 }
@@ -65,7 +65,7 @@ export class LiveTelemetryController {
   private readonly fallbackIntervalMs: number;
   private readonly enabled: boolean;
   private readonly fetchFn?: typeof fetch;
-  private readonly eventSourceClass: any;
+  private readonly eventSourceClass: typeof EventSource | null;
   private readonly onTelemetryCallback?: (snapshot: LiveTelemetrySnapshot) => void;
   private readonly onConnectionChangeCallback?: (status: ConnectionStatus) => void;
   private readonly onStateUpdate?: (

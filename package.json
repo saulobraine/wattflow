@@ -7,7 +7,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
+    "lint": "eslint .",
     "test": "vitest run",
     "prepare": "git rev-parse --git-dir 2>/dev/null && git config core.hooksPath .githooks || echo 'prepare: not in git repo, skipping hooks config'",
     "test:coverage": "vitest run --coverage",
@@ -29,6 +29,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@eslint/eslintrc": "^3.3.7",
     "@playwright/test": "^1.65.1",
     "@types/cookie": "^0.6.0",
     "@types/node": "^22.13.9",
@@ -38,6 +39,8 @@
     "@types/web-push": "^3.6.4",
     "@vitest/coverage-v8": "^5.1.2",
     "autoprefixer": "^10.4.20",
+    "eslint": "^9.39.5",
+    "eslint-config-next": "^15.5.29",
     "postcss": "^8.5.3",
     "prisma": "^6.4.1",
     "tailwindcss": "^3.4.17",

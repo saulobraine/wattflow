@@ -473,7 +473,7 @@ export default function SettingsPage() {
 
       const keyResponse = await fetch("/api/push/public-key");
       const keyContentType = keyResponse.headers.get("content-type") || "";
-      let keyJson: any = null;
+      let keyJson: { publicKey?: string; message?: string } | null = null;
       if (keyContentType.includes("application/json")) {
         keyJson = await keyResponse.json();
       } else {
@@ -512,7 +512,7 @@ export default function SettingsPage() {
       });
 
       const saveContentType = saveResponse.headers.get("content-type") || "";
-      let saveJson: any = null;
+      let saveJson: { success?: boolean; message?: string } | null = null;
       if (saveContentType.includes("application/json")) {
         saveJson = await saveResponse.json();
       } else {
@@ -559,7 +559,7 @@ export default function SettingsPage() {
       });
 
       const contentType = response.headers.get("content-type") || "";
-      let json: any = null;
+      let json: { success?: boolean; message?: string } | null = null;
       if (contentType.includes("application/json")) {
         json = await response.json();
       } else {

@@ -91,7 +91,7 @@ describe("LiveTelemetryController (SSE & Fallback Polling State Machine)", () =>
 
     const controller = new LiveTelemetryController(
       {
-        eventSourceClass: MockEventSource,
+        eventSourceClass: MockEventSource as unknown as typeof EventSource,
       },
       (telemetry, status) => {
         updates.push(status);
@@ -184,7 +184,7 @@ describe("LiveTelemetryController (SSE & Fallback Polling State Machine)", () =>
     }
 
     const controller = new LiveTelemetryController({
-      eventSourceClass: FailingEventSource,
+      eventSourceClass: FailingEventSource as unknown as typeof EventSource,
       fallbackPollingIntervalMs: 5000,
       fetchFn: vi.fn().mockResolvedValue({ ok: true, json: async () => ({ data: {} }) }) as any,
     });
