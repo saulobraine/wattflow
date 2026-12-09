@@ -63,7 +63,8 @@ fun DashboardScreen(
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel(),
     controlViewModel: ControlViewModel = hiltViewModel(),
-    onOpenAutomations: () -> Unit = {}
+    onOpenAutomations: () -> Unit = {},
+    onOpenStatistics: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
@@ -119,6 +120,16 @@ fun DashboardScreen(
                     .semantics { contentDescription = "Abrir tela de Automações" }
             ) {
                 Text("Automações")
+            }
+
+            OutlinedButton(
+                onClick = onOpenStatistics,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Abrir tela de Estatísticas" }
+            ) {
+                Text("Estatísticas")
             }
 
             if (uiState.isConfigured == false) {

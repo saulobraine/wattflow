@@ -6,6 +6,7 @@ import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.ControlApi
+import app.wattflow.android.data.remote.api.StatisticsApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.remote.dto.AutomationsDataDto
 import app.wattflow.android.data.remote.dto.AutomationsPostRequest
@@ -14,6 +15,15 @@ import app.wattflow.android.data.remote.dto.AutomationsResponseDto
 import app.wattflow.android.data.remote.dto.DashboardStatusResponseDto
 import app.wattflow.android.data.remote.dto.SettingsAdvancedDataDto
 import app.wattflow.android.data.remote.dto.SettingsAdvancedResponseDto
+import app.wattflow.android.data.remote.dto.HistoryPointDto
+import app.wattflow.android.data.remote.dto.HistoryResponseDto
+import app.wattflow.android.data.remote.dto.HistorySummaryDto
+import app.wattflow.android.data.remote.dto.FinancialSavingsDto
+import app.wattflow.android.data.remote.dto.PaybackDataDto
+import app.wattflow.android.data.remote.dto.PaybackResponseDto
+import app.wattflow.android.data.remote.dto.SimplePaybackDto
+import app.wattflow.android.data.remote.dto.StatisticsDataDto
+import app.wattflow.android.data.remote.dto.StatisticsResponseDto
 import app.wattflow.android.data.remote.dto.StormModeDataDto
 import app.wattflow.android.data.remote.dto.StormModeRequest
 import app.wattflow.android.data.remote.dto.StormModeResponseDto
@@ -30,6 +40,9 @@ import app.wattflow.android.data.remote.dto.WattFlowUserDto
 import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.serialization.json.JsonObject
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.ResponseBody
+import okhttp3.ResponseBody.Companion.toResponseBody
 import retrofit2.Response as RetrofitResponse
 
 /** TokenStore em memoria para JVM: mesma semantica do Keystore (access + refresh separados). */
@@ -278,6 +291,126 @@ class FakeAutomationsApi : AutomationsApi {
             saveRequests.add(request)
         }
         return saveHandler(request, idempotencyKey)
+    }
+}
+
+/** Estatisticas M4: handlers reconfiguraveis + contadores por endpoint. */
+class FakeStatisticsApi : StatisticsApi {
+    val historyCalls = AtomicInteger(0)
+    val statisticsCalls = AtomicInteger(0)
+    val paybackCalls = AtomicInteger(0)
+    val exportCsvCalls = AtomicInteger(0)
+    val exportReportCalls = AtomicInteger(0)
+    val historyRanges = mutableListOf<String>()
+    val exportCsvRanges = mutableListOf<String>()
+    val exportReportPeriods = mutableListOf<String>()
+
+    var historyHandler: suspend (String) -> HistoryResponseDto = { range ->
+        HistoryResponseDto(
+            range = range,
+            summary = HistorySummaryDto(
+                totalSolarGeneratedKwh = 3.11,
+                totalConsumedKwh = 2.84,
+                netEnergyKwh = 0.27,
+                peakSolarWatts = 1014.0,
+                peakOutputWatts = 575.0,
+                averageBatteryPercentage = 79.0,
+                estimatedSavingsBrl = 2.86,
+                gridAvoidancePercentage = 100.0
+            ),
+            points = listOf(
+                HistoryPointDto(
+                    timestamp = "2026-12-09T03:00:00.000Z",
+                    label = "00:00",
+                    solarWatts = 0.0,
+                    outputWatts = 360.0,
+                    netWatts = -360.0,
+                    batteryPercentage = 80.0
+                ),
+                HistoryPointDto(
+                    timestamp = "2026-12-09T20:35:00.000Z",
+                    label = "17:35",
+                    solarWatts = 900.0,
+                    outputWatts = 575.0,
+                    netWatts = 325.0,
+                    batteryPercentage = 59.0
+                )
+            )
+        )
+    }
+
+    var statisticsHandler: suspend () -> StatisticsResponseDto = {
+        StatisticsResponseDto(
+            success = true,
+            data = StatisticsDataDto(
+                estimatedEnergyKwh = 3.11,
+                financialSavings = FinancialSavingsDto(
+                    todayKwh = 3.11,
+                    todaySavings = 2.86,
+                    monthKwh = 58.38,
+                    monthSavings = 53.71,
+                    totalKwh = 233.52,
+                    totalSavings = 214.84
+                )
+            )
+        )
+    }
+
+    var paybackHandler: suspend () -> PaybackResponseDto = {
+        PaybackResponseDto(
+            success = true,
+            data = PaybackDataDto(
+                isConfigured = true,
+                totalAccumulatedSavingsBrl = 214.84,
+                amortizationPercentage = 4.8,
+                remainingBalanceBrl = 4285.16,
+                isBreakEvenAchieved = false,
+                simplePayback = SimplePaybackDto(
+                    estimatedBreakEvenDateIso = "2028-06-24T21:00:00.000Z",
+                    remainingMonthsEstimate = 18.5
+                )
+            )
+        )
+    }
+
+    var exportCsvHandler: suspend (String) -> ResponseBody = { range ->
+        "\uFEFFhora,solarWatts\n00:00,0\nrange,$range\n"
+            .toByteArray(Charsets.UTF_8)
+            .toResponseBody("text/csv".toMediaType())
+    }
+
+    var exportReportHandler: suspend (String) -> ResponseBody = { period ->
+        "<html><title>Relatório Analítico</title><body>periodo=$period</body></html>"
+            .toByteArray(Charsets.UTF_8)
+            .toResponseBody("text/html; charset=utf-8".toMediaType())
+    }
+
+    override suspend fun getStatistics(): StatisticsResponseDto {
+        statisticsCalls.incrementAndGet()
+        return statisticsHandler()
+    }
+
+    override suspend fun getHistory(range: String): HistoryResponseDto {
+        historyCalls.incrementAndGet()
+        synchronized(historyRanges) { historyRanges.add(range) }
+        return historyHandler(range)
+    }
+
+    override suspend fun getPayback(): PaybackResponseDto {
+        paybackCalls.incrementAndGet()
+        return paybackHandler()
+    }
+
+    override suspend fun exportCsv(range: String, format: String): ResponseBody {
+        exportCsvCalls.incrementAndGet()
+        synchronized(exportCsvRanges) { exportCsvRanges.add(range) }
+        return exportCsvHandler(range)
+    }
+
+    override suspend fun exportReportHtml(period: String, format: String): ResponseBody {
+        exportReportCalls.incrementAndGet()
+        synchronized(exportReportPeriods) { exportReportPeriods.add(period) }
+        return exportReportHandler(period)
     }
 }
 

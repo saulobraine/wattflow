@@ -8,6 +8,7 @@ import app.wattflow.android.ui.automations.AutomationsScreen
 import app.wattflow.android.ui.dashboard.DashboardScreen
 import app.wattflow.android.ui.login.LoginScreen
 import app.wattflow.android.ui.splash.SplashScreen
+import app.wattflow.android.ui.statistics.StatisticsScreen
 
 /**
  * Navegacao do M1: splash decide pela sessao (restauracao Keystore pura),
@@ -20,6 +21,7 @@ object WattFlowRoutes {
     const val LOGIN = "login"
     const val DASHBOARD = "dashboard"
     const val AUTOMATIONS = "automations"
+    const val STATISTICS = "statistics"
 }
 
 @Composable
@@ -65,6 +67,22 @@ fun WattFlowNavHost() {
                 },
                 onOpenAutomations = {
                     navController.navigate(WattFlowRoutes.AUTOMATIONS) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenStatistics = {
+                    navController.navigate(WattFlowRoutes.STATISTICS) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.STATISTICS) {
+            StatisticsScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

@@ -13,6 +13,7 @@ import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.ControlApi
+import app.wattflow.android.data.remote.api.StatisticsApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.repository.SessionRepository
 import android.content.Context
@@ -177,6 +178,12 @@ object NetworkModule {
     @Singleton
     fun provideControlApi(client: OkHttpClient): ControlApi {
         return buildRetrofit(BuildConfig.BASE_URL, client).create(ControlApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideStatisticsApi(client: OkHttpClient): StatisticsApi {
+        return buildRetrofit(BuildConfig.BASE_URL, client).create(StatisticsApi::class.java)
     }
 
     /**
