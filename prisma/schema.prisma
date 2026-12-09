@@ -26,6 +26,7 @@ model User {
   webPushSubscriptions    WebPushSubscription[]
   sessions                Session[]
   mobileSessionFamilies   MobileSessionFamily[]
+  idempotencyKeys         IdempotencyKey[]
 
   @@map("users")
 }
@@ -71,6 +72,28 @@ model MobileSessionFamily {
 
   @@index([userId, revokedAt])
   @@map("mobile_session_families")
+}
+
+/// Deduplicacao de POSTs de controle por Idempotency-Key (SEN-06/P0-8):
+/// uma linha por usuario+acao+chave; replay devolve o resultado gravado sem
+/// segundo efeito fisico. Retencao de 24h (expiresAt); limpeza ao acessar.
+model IdempotencyKey {
+  id             String   @id @default(uuid())
+  userId         String
+  action         String   @db.VarChar(64)
+  key            String   @db.VarChar(128)
+  requestHash    String
+  status         String   @db.VarChar(16)
+  responseStatus Int?
+  responseBody   Json?
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, action, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }
 
 model UserPasskey {

@@ -391,17 +391,33 @@ export class OrchestratorSyncUseCase {
       let actionName = "MONITORAMENTO";
 
       if (hasThermalShutdown) {
+        // SEN-02: ciclo ATS e estado honesto so com desligamento CONFIRMADO.
+        // EcoFlowHttpClient sinaliza falha pela string de retorno, sem lancar.
+        let thermalAcConfirmed = isAcOutputEnabled === false;
         if (isAcOutputEnabled !== false) {
-          await ecoflowClient.setAcOutputState(ecoflowDevice, false);
-          if (typeof this.repository.incrementAtsCycle === "function") {
-            await this.repository.incrementAtsCycle(databaseRecordId);
+          const thermalFeedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
+          if (OrchestratorSyncUseCase.isAcCommandFailure(thermalFeedback)) {
+            console.warn(
+              `[OrchestratorSyncUseCase] Corte termico: desligamento AC NAO confirmado pela EcoFlow: ${thermalFeedback}`
+            );
+          } else {
+            thermalAcConfirmed = true;
+            if (typeof this.repository.incrementAtsCycle === "function") {
+              await this.repository.incrementAtsCycle(databaseRecordId);
+            }
           }
         }
         if (typeof ecoflowClient.setAcChargingSpeed === "function") {
           try {
-            await ecoflowClient.setAcChargingSpeed(ecoflowDevice, 0);
-            if (typeof this.repository.updateCurrentAcChargingWatts === "function") {
-              await this.repository.updateCurrentAcChargingWatts(databaseRecordId, 0);
+            const speedResult = await ecoflowClient.setAcChargingSpeed(ecoflowDevice, 0);
+            if (
+              speedResult?.isSuccess !== false &&
+              typeof this.repository.updateCurrentAcChargingWatts === "function"
+            ) {
+              await this.repository.updateCurrentAcChargingWatts(
+                databaseRecordId,
+                speedResult?.appliedWatts ?? 0
+              );
             }
           } catch (speedErr) {
             console.warn(
@@ -415,13 +431,17 @@ export class OrchestratorSyncUseCase {
             isThermalCutoffActive: true,
             isThermalThrottleActive: false,
             lastThermalEventAt: new Date(),
-            lastThermalActionMessage: `Corte térmico de emergência ativado (${batteryTempCelsius!.toFixed(1)}°C >= ${thermalShutdown.toFixed(1)}°C).`,
+            lastThermalActionMessage: thermalAcConfirmed
+              ? `Corte térmico de emergência ativado (${batteryTempCelsius!.toFixed(1)}°C >= ${thermalShutdown.toFixed(1)}°C).`
+              : `Corte térmico de emergência ativado (${batteryTempCelsius!.toFixed(1)}°C >= ${thermalShutdown.toFixed(1)}°C). ATENÇÃO: desligamento AC NÃO confirmado pela EcoFlow.`,
           });
         }
         this.dispatchSafeAlert(
           {
             title: "🚨 CORTE TÉRMICO DE EMERGÊNCIA BMS",
-            message: `Temperatura crítica das células atingiu ${batteryTempCelsius!.toFixed(1)}°C (limite ${thermalShutdown.toFixed(1)}°C). Saída AC desligada, recarga suspensa (0W) e cargas transferidas para a concessionária.`,
+            message: thermalAcConfirmed
+              ? `Temperatura crítica das células atingiu ${batteryTempCelsius!.toFixed(1)}°C (limite ${thermalShutdown.toFixed(1)}°C). Saída AC desligada, recarga suspensa (0W) e cargas transferidas para a concessionária.`
+              : `Temperatura crítica das células atingiu ${batteryTempCelsius!.toFixed(1)}°C (limite ${thermalShutdown.toFixed(1)}°C). ATENÇÃO: o comando de desligamento da saída AC NÃO foi confirmado pela EcoFlow; verifique o equipamento. Recarga AC foi comandada a 0W.`,
             batteryPercentage: numericBattery,
             solarWatts: numericSolarWatts,
             actionState: "GRID",
@@ -429,14 +449,22 @@ export class OrchestratorSyncUseCase {
           notificationConfig
         );
         actionName = "THERMAL_PROTECTION_DISARM";
-        actionResult = `Proteção térmica acionada: células atingiram ${batteryTempCelsius!.toFixed(1)}°C (limiar de corte: ${thermalShutdown.toFixed(1)}°C). Saída AC desligada preventivamente e cargas transferidas para a concessionária.`;
+        actionResult = thermalAcConfirmed
+          ? `Proteção térmica acionada: células atingiram ${batteryTempCelsius!.toFixed(1)}°C (limiar de corte: ${thermalShutdown.toFixed(1)}°C). Saída AC desligada preventivamente e cargas transferidas para a concessionária.`
+          : `Proteção térmica acionada: células atingiram ${batteryTempCelsius!.toFixed(1)}°C (limiar de corte: ${thermalShutdown.toFixed(1)}°C). ATENÇÃO: desligamento AC NÃO confirmado pela EcoFlow; ciclo ATS nao contado.`;
       } else {
         if (hasThermalThrottle) {
           if (typeof ecoflowClient.setAcChargingSpeed === "function") {
             try {
-              await ecoflowClient.setAcChargingSpeed(ecoflowDevice, throttleSpeed);
-              if (typeof this.repository.updateCurrentAcChargingWatts === "function") {
-                await this.repository.updateCurrentAcChargingWatts(databaseRecordId, throttleSpeed);
+              const speedResult = await ecoflowClient.setAcChargingSpeed(ecoflowDevice, throttleSpeed);
+              if (
+                speedResult?.isSuccess !== false &&
+                typeof this.repository.updateCurrentAcChargingWatts === "function"
+              ) {
+                await this.repository.updateCurrentAcChargingWatts(
+                  databaseRecordId,
+                  speedResult?.appliedWatts ?? throttleSpeed
+                );
               }
             } catch (speedErr) {
               console.warn(
@@ -562,21 +590,28 @@ export class OrchestratorSyncUseCase {
 
         if (isStormMode) {
           if (isAcOutputEnabled === true) {
-            await ecoflowClient.setAcOutputState(ecoflowDevice, false);
-            if (typeof this.repository.incrementAtsCycle === "function") {
-              await this.repository.incrementAtsCycle(databaseRecordId);
+            const stormFeedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
+            if (OrchestratorSyncUseCase.isAcCommandFailure(stormFeedback)) {
+              // SEN-02: sem confirmacao nao conta ciclo nem alerta sucesso.
+              console.warn(
+                `[OrchestratorSyncUseCase] Modo Tempestade: desligamento AC NAO confirmado pela EcoFlow: ${stormFeedback}`
+              );
+            } else {
+              if (typeof this.repository.incrementAtsCycle === "function") {
+                await this.repository.incrementAtsCycle(databaseRecordId);
+              }
+              this.dispatchSafeAlert(
+                {
+                  title: "Modo Tempestade Ativo",
+                  message:
+                    "Saída AC desligada. Cargas comutadas para a Concessionária para preservar 100% de reserva na bateria.",
+                  batteryPercentage: numericBattery,
+                  solarWatts: numericSolarWatts,
+                  actionState: "GRID",
+                },
+                notificationConfig
+              );
             }
-            this.dispatchSafeAlert(
-              {
-                title: "Modo Tempestade Ativo",
-                message:
-                  "Saída AC desligada. Cargas comutadas para a Concessionária para preservar 100% de reserva na bateria.",
-                batteryPercentage: numericBattery,
-                solarWatts: numericSolarWatts,
-                actionState: "GRID",
-              },
-              notificationConfig
-            );
           }
           actionResult =
             "Modo Tempestade / Alerta de Apagão Ativo: comutação suspensa, bateria preservada em reserva máxima.";
@@ -594,9 +629,15 @@ export class OrchestratorSyncUseCase {
             if (configurationRecord.blockAcChargingDuringPeak ?? true) {
               if (typeof ecoflowClient.setAcChargingSpeed === "function") {
                 try {
-                  await ecoflowClient.setAcChargingSpeed(ecoflowDevice, 0);
-                  if (typeof this.repository.updateCurrentAcChargingWatts === "function") {
-                    await this.repository.updateCurrentAcChargingWatts(databaseRecordId, 0);
+                  const speedResult = await ecoflowClient.setAcChargingSpeed(ecoflowDevice, 0);
+                  if (
+                    speedResult?.isSuccess !== false &&
+                    typeof this.repository.updateCurrentAcChargingWatts === "function"
+                  ) {
+                    await this.repository.updateCurrentAcChargingWatts(
+                      databaseRecordId,
+                      speedResult?.appliedWatts ?? 0
+                    );
                   }
                 } catch (chargeSpeedErr) {
                   console.warn(
@@ -609,7 +650,13 @@ export class OrchestratorSyncUseCase {
 
             if (numericBattery > peakReserve) {
               if (isAcOutputEnabled !== true) {
-                await ecoflowClient.setAcOutputState(ecoflowDevice, true);
+                const peakOnFeedback = await ecoflowClient.setAcOutputState(ecoflowDevice, true);
+                if (OrchestratorSyncUseCase.isAcCommandFailure(peakOnFeedback)) {
+                  // SEN-02: ligamento nao confirmado nao conta ciclo.
+                  console.warn(
+                    `[OrchestratorSyncUseCase] Ponta: ligamento AC NAO confirmado pela EcoFlow: ${peakOnFeedback}`
+                  );
+                } else {
                 if (typeof this.repository.incrementAtsCycle === "function") {
                   await this.repository.incrementAtsCycle(databaseRecordId);
                 }
@@ -628,13 +675,20 @@ export class OrchestratorSyncUseCase {
                 );
                 actionName = "ENABLE_ECOFLOW_AC";
                 actionResult = `Horário de Ponta Ativo: Saída AC ligada para consumo prioritário da bateria (tarifa máxima ${tariffStatus.currencySymbol} ${tariffStatus.currentRate.toFixed(2)}/kWh). ATS transferida para Bateria/Solar.`;
+                }
               } else {
                 actionName = "HOLD_CURRENT_STATE";
                 actionResult = `Horário de Ponta Ativo: Bateria em ${numericBattery}% preservando economia na ponta (acima da reserva de ${peakReserve}%). Saída AC mantida ligada.`;
               }
             } else {
               if (isAcOutputEnabled !== false) {
-                await ecoflowClient.setAcOutputState(ecoflowDevice, false);
+                const peakOffFeedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
+                if (OrchestratorSyncUseCase.isAcCommandFailure(peakOffFeedback)) {
+                  // SEN-02: desligamento nao confirmado nao conta ciclo.
+                  console.warn(
+                    `[OrchestratorSyncUseCase] Ponta: desligamento AC NAO confirmado pela EcoFlow: ${peakOffFeedback}`
+                  );
+                } else {
                 if (typeof this.repository.incrementAtsCycle === "function") {
                   await this.repository.incrementAtsCycle(databaseRecordId);
                 }
@@ -650,6 +704,7 @@ export class OrchestratorSyncUseCase {
                 );
                 actionName = "DISABLE_ECOFLOW_AC";
                 actionResult = `Reserva de Ponta Atingida (${numericBattery}% <= ${peakReserve}%): Saída AC desligada para evitar descarga profunda. Cargas transferidas para a Concessionária.`;
+                }
               } else {
                 actionName = "HOLD_CURRENT_STATE";
                 actionResult = `Reserva de Ponta Mantida: Bateria em ${numericBattery}% (limite ${peakReserve}%). Saída AC mantida desligada na Concessionária.`;
@@ -664,7 +719,13 @@ export class OrchestratorSyncUseCase {
                 : configuredReserve;
 
             if (isAcOutputEnabled === true) {
-              await ecoflowClient.setAcOutputState(ecoflowDevice, false);
+              const autoStormFeedback = await ecoflowClient.setAcOutputState(ecoflowDevice, false);
+              if (OrchestratorSyncUseCase.isAcCommandFailure(autoStormFeedback)) {
+                // SEN-02: sem confirmacao nao conta ciclo nem alerta sucesso.
+                console.warn(
+                  `[OrchestratorSyncUseCase] Auto-Storm: desligamento AC NAO confirmado pela EcoFlow: ${autoStormFeedback}`
+                );
+              } else {
               if (typeof this.repository.incrementAtsCycle === "function") {
                 await this.repository.incrementAtsCycle(databaseRecordId);
               }
@@ -678,6 +739,7 @@ export class OrchestratorSyncUseCase {
                 },
                 notificationConfig
               );
+              }
             }
 
             if (
@@ -686,9 +748,15 @@ export class OrchestratorSyncUseCase {
             ) {
               try {
                 const maxChargeSpeed = configurationRecord.maxAcChargingWatts ?? 1200;
-                await ecoflowClient.setAcChargingSpeed(ecoflowDevice, maxChargeSpeed);
-                if (typeof this.repository.updateCurrentAcChargingWatts === "function") {
-                  await this.repository.updateCurrentAcChargingWatts(databaseRecordId, maxChargeSpeed);
+                const speedResult = await ecoflowClient.setAcChargingSpeed(ecoflowDevice, maxChargeSpeed);
+                if (
+                  speedResult?.isSuccess !== false &&
+                  typeof this.repository.updateCurrentAcChargingWatts === "function"
+                ) {
+                  await this.repository.updateCurrentAcChargingWatts(
+                    databaseRecordId,
+                    speedResult?.appliedWatts ?? maxChargeSpeed
+                  );
                 }
               } catch (chargeErr) {
                 console.warn(
@@ -837,14 +905,17 @@ export class OrchestratorSyncUseCase {
           (hasThermalThrottle && smartChargeResult.targetWatts > throttleSpeed)
         ) {
           try {
-            await ecoflowClient.setAcChargingSpeed(
+            const speedResult = await ecoflowClient.setAcChargingSpeed(
               ecoflowDevice,
               finalTargetWatts
             );
-            if (typeof this.repository.updateCurrentAcChargingWatts === "function") {
+            if (
+              speedResult?.isSuccess !== false &&
+              typeof this.repository.updateCurrentAcChargingWatts === "function"
+            ) {
               await this.repository.updateCurrentAcChargingWatts(
                 databaseRecordId,
-                finalTargetWatts
+                speedResult?.appliedWatts ?? finalTargetWatts
               );
             }
           } catch (speedError: unknown) {

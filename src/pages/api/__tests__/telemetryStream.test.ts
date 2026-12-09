@@ -12,12 +12,15 @@ const liveTelemetryFixture = {
   batteryCycles: 50,
 };
 
-const { mockExtractUser } = vi.hoisted(() => ({
+const { mockExtractUser, mockExtractSessionMeta } = vi.hoisted(() => ({
   mockExtractUser: vi.fn(),
+  mockExtractSessionMeta: vi.fn(),
 }));
 
 vi.mock("../../../infrastructure/auth/sessionHelper", () => ({
   extractUserFromRequest: mockExtractUser,
+  // SEN-12/F4A: o handler SSE passou a extrair com meta (revalidacao periodica).
+  extractSessionWithMetaFromRequest: mockExtractSessionMeta,
 }));
 
 vi.mock("../../../infrastructure/database/prismaClient", () => ({
@@ -98,6 +101,15 @@ describe("Endpoint SSE (GET /api/telemetry/stream)", () => {
     mockExtractUser.mockResolvedValue({
       provideIdentity: (fn: (id: string) => void) => fn("user-sse-test"),
     });
+    mockExtractSessionMeta.mockResolvedValue({
+      identity: {
+        provideIdentity: (fn: (id: string) => void) => fn("user-sse-test"),
+      },
+      expiresAt: Date.now() + 3600_000,
+      tokenVersion: 0,
+      jti: null,
+      transport: "cookie",
+    });
   });
 
   afterEach(() => {
@@ -114,7 +126,7 @@ describe("Endpoint SSE (GET /api/telemetry/stream)", () => {
   });
 
   it("rejeita requisição não autenticada com 401", async () => {
-    mockExtractUser.mockResolvedValueOnce(null);
+    mockExtractSessionMeta.mockResolvedValueOnce(null);
 
     const { req, res } = createMockSseReqRes("GET");
     await handleTelemetryStream(req, res);
@@ -166,12 +178,12 @@ describe("Endpoint SSE (GET /api/telemetry/stream)", () => {
 
     expect(res.chunks).toHaveLength(1); // snapshot inicial
 
-    // Avança 15s
-    vi.advanceTimersByTime(15000);
+    // Avança 15s (async: o heartbeat revalida a sessao antes de escrever — SEN-12)
+    await vi.advanceTimersByTimeAsync(15000);
     expect(res.chunks).toContain(": keep-alive\n\n");
 
     // Avança mais 15s
-    vi.advanceTimersByTime(15000);
+    await vi.advanceTimersByTimeAsync(15000);
     const keepAlives = res.chunks.filter((c) => c === ": keep-alive\n\n");
     expect(keepAlives).toHaveLength(2);
   });
