@@ -1,0 +1,19 @@
+F7Q micro re-smoke M5 - contagens do backend-out.log (descartavel, loopback)
+gerado: 2026-12-09 13:31:38
+Formato: n  METODO rota status
+ 10  GET /api/appliances 200
+  2  GET /api/battery/health 200
+  5  GET /api/dashboard-status 200
+  1  GET /api/finance/payback 200
+  1  GET /api/health 200
+  4  GET /api/settings 200
+  1  GET /api/statistics 200
+  1  GET /api/statistics/history?range=24h 200
+  1  GET /api/telemetry/stream 200
+  1  POST /api/appliances 200
+  1  POST /api/appliances 201
+  1  POST /api/appliances 409
+  2  POST /api/auth/login 200
+  1  POST /api/auth/logout-device 200
+  1  POST /api/auth/register 201
+  1  POST /api/settings 200

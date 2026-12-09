@@ -1,0 +1,25 @@
+✓ Compiled /api/settings in 223ms (255 modules)
+GET /api/settings 200 in 724ms
+GET /api/settings 200 in 13ms
+GET /api/dashboard-status 200 in 327ms
+GET /api/dashboard-status 200 in 585ms
+POST /api/settings 200 in 134ms
+GET /api/dashboard-status 200 in 38ms
+✓ Compiled /api/appliances in 175ms (262 modules)
+GET /api/appliances 200 in 413ms
+GET /api/settings 200 in 52ms
+GET /api/dashboard-status 200 in 37ms
+GET /api/appliances 200 in 40ms
+GET /api/settings 200 in 56ms
+GET /api/appliances 200 in 40ms
+GET /api/appliances 200 in 30ms
+GET /api/appliances 200 in 22ms
+GET /api/appliances 200 in 75ms
+POST /api/appliances 409 in 67ms
+GET /api/appliances 200 in 26ms
+POST /api/appliances 201 in 23ms
+GET /api/appliances 200 in 24ms
+GET /api/appliances 200 in 24ms
+POST /api/appliances 200 in 40ms
+GET /api/appliances 200 in 29ms
+GET /api/dashboard-status 200 in 54ms
