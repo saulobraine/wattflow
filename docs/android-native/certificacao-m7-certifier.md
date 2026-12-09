@@ -1,0 +1,72 @@
+# Certificação Final do Marco M7 (Push FCM + Registro) — Certifier
+
+**Data:** 2026-12-09 · **Branch:** `feat/android-native` (confirmada; HEAD `b319244` — lote M7 ainda não commitado; 26 commits à frente de `origin/main` segundo o inventário F9H) · **Natureza:** certificação documental somente leitura + este documento. Nenhum código alterado, nenhum commit, nenhum push/PR. Nenhuma credencial de produção ou `.env` real usada; contagens do smoke lidas sem valores de token (sintéticos, hasheados no banco do smoke).
+
+**Fontes:** `prep-certificacao-m7.md` (§3 reconciliação R-M6-5, §4 rascunho R-M7-1..8, §5 DoD proposto); `smoke-m7-result.md` (F9F) + `smoke-m7-evidence/counts.txt` (conferido linha a linha); `review-m7deltas-sentinel.md` (F9E), `review-m7backend-sentinel.md` (F9B), `impl-m7-backend.md` (F9A/F9C), `impl-m7-telas-pixelcraft.md` (F9D); `prep-commits-m7-inventario.md` (F9H). Verificações próprias: `git status -- e2e` **vazio** (smoke usou `adb reverse` direto — fatia e2e inexistente); `google-services.json` ausente e gitignored; contagens do `counts.txt` batem com a prosa do smoke (sequência limpa do S2 nas linhas 22–32, descartada a rodada corrompida 11–21; register 400/409/201×2 nas linhas 33–36; flag-off 403×2 + login 401 nas linhas 40–42; test-notification 400/200 nas linhas 43–44).
+
+## VEREDITO: CERTIFICADO COM RESSALVAS
+
+**Escopo certificado:** cliente push + registro ponta a ponta **no que é observável sem FCM real** — startup limpo sem `google-services.json` com estado honesto “Indisponível”, contrato push-token provado no fio (posse B-10, transferência, delete escopado, 401), registro de conta nos dois ramos da flag com sessão usada apenas quando retornada pela API (decisão S3 abaixo), fan-out **não-configurado honesto** (nunca entrega afirmada), regressão curta limpa. Backend Fase 0 + fan-out F9C e cliente F9D seguem aprovados nas reviews F9B/F9E (zero bloqueios; contagens web 775+14 e JVM 167/167 reexecutadas pelo Sentinel).
+
+**Não certificado (N/A nomeado, nunca PASS por ausência):** entrega FCM real fg/bg/killed e clique de notificação/deep link tocável — impossíveis sem credencial FCM e sem `google-services.json` neste ambiente (R-M7-1).
+
+### Decisão sobre o desvio S3 (ponto central — uma decisão explícita)
+
+**Desvio de roteiro ACEITO; comportamento consistente API↔app, sem ressalva própria.** Fundamento: o freeze F9A/F9B (anterior às telas) definiu `register` emitindo `mobileSession` de propósito e fail-closed (`impl-m7-backend.md:105-119`; review F9B §7), e o cliente consome **só** a sessão retornada — com par vai ao Dashboard, sem par volta ao Login pré-preenchido sem presumir sessão (`impl-m7-telas-pixelcraft.md:66-74`, CTs JVM). O smoke corroborou o contrato por API direta (201 com chaves `success,message,mobileSession,user` — `smoke-m7-result.md:65-68`; linhas de log `register 201` ×2 no `counts.txt:35-36`). A expectativa do roteiro F9F (“volta ao Login pré-preenchido”) é a parte defasada, não o produto: “sem assumir sessão” (M1) sempre significou *não presumir existência quando o servidor não a devolve* — nunca *recusar a sessão devolvida*. O ramo exercitado em runtime foi o **com par**; o ramo sem par segue provado em JVM (registrado na matriz, sem promoção indevida a runtime).
+
+### Tabela DoD (prep §5, itens 1–6) × evidência
+
+| Item DoD proposto | Situação | Evidência (com o que é runtime × CT) |
+|---|---|---|
+| 1. S1 PASS: abre sem `google-services.json`, sem crash, Notificações = Indisponível c/ dump, 0 POST push-token | **Atendido (runtime)** | `smoke-m7-result.md:23-32`: único `FirebaseApp` = WARNING sem config, sem FATAL do app, Login→Dashboard, texto exato “Indisponíveis neste aparelho (configuração FCM ausente)” c/ screenshot nomeado, nenhum prompt espúrio. Fecha o M7-R3 do F9E. Suporte documental: build condicional + guarda sem `FirebaseApp` (prep §1/S1) |
+| 2. S2 tallies a–f PASS (linhas conferidas; rotação; delete-antes-logout; 409/429 nomeados) | **Atendido com reclassificação** | **Runtime (fio, contagens+DB) provou**: upsert idempotente 200/200, `userId` 400 c/ DB=0 p/ o hash, transferência por posse (dono B no DB), DELETE 200→404, DELETE alheio 404 c/ linha ativa do dono, 401 sem auth nos dois verbos (`smoke:40-48`; `counts.txt:22-32` sequência limpa). **Segue só CT/JVM/gated** (não promovido): rotação `onNewToken` e rotação-sem-sessão→login (JVM), idempotência **local** de 0 POST extra (JVM; o smoke repetiu o POST por API), delete-antes-do-logout como **ordem** (JVM log compartilhado), 409 de limite no 11º aparelho e teto concorrente sob lock (gated 2/2 ×2 executores) → R-M7-8 |
+| 3. S3 PASS num ramo declarado; S4 PASS (403, 0 usuários) | **Atendido** | S3: senha curta (contador local + 400 do servidor nomeado), duplicado 409 c/ dump, válido 201 → **Dashboard via `mobileSession` retornada** (decisão acima; Δ=1 POST por ação, `counts.txt:33-36`). S4: backend reiniciado c/ flag off ⇒ API 403 c/ DB=0 antes/depois + login 401 negativo; tela = 1 POST 403 nomeado c/ formulário retido (`smoke:70-82`, `counts.txt:40-42`). Artefato de harness do restart (URL errada → 500 Prisma → corrigido relendo o contêiner) registrado no smoke, sem defeito de produto |
+| 4. S5: não-configurado honesto provado; entrega real = N/A nomeado | **Atendido como N/A parcial honesto** | Runtime observou `test-notification` 400 nomeado (sem canal) e 200 `WEB_PUSH` — canal web-push, **explicitamente não-FCM** (`smoke:93-98`, `counts.txt:43-44`). Prova do gate/`configured:false` segue JVM-only (F9E §1) e é citada como tal. Nenhuma entrega afirmada; nenhuma ausência tratada como PASS → R-M7-1 |
+| 5. S6 PASS; S7 = N/A nomeado (intent manual não conta) | **Atendido / N/A conforme** | S6: Dashboard/Stats/Perfil abrem, logout limpo, force-stop+relaunch persiste no login (`smoke:104-110`). Toggle **N/A aceito**: o ambiente não expõe estação (0 switches é o estado honesto) e o contrato de 1 POST foi provado em runtime nos M5/M6 com o mesmo `ControlViewModel`/endpoint intocados pelo M7 — reprová-lo aqui puniria o ambiente, não o produto; fica coberto pela evidência herdada, sem ressalva própria. S7: **N/A documentado** (mapa de rotas só JVM/CT, F9E §8) |
+| 6. Gates do recorte (G3/G5 fora por ressalva) | **Atendido no recorte** | G1/G2: contagens reexecutadas pelo Sentinel (web 775+14/`tsc` 0; JVM 167/167; assemble sem json) + install/smoke em emulador. G6: F9F com tallies literais. G7: varredura 0 hits declarada no smoke (tokens sintéticos). G8: mudanças aditivas (posse/409/500 nomeados sem quebrar legado; suíte completa verde). G9: transferência/delete escopados provados no fio; corrida de teto em gated. G3/G5/R4/R5 → R-M7-7 |
+
+### Reconciliação R-M6-5 (perna export): FECHADA
+
+Confiro e **fecho** a perna export da R-M6-5 (origem R-M4-1), nos termos da prep §3: F6R diagnosticou `NetworkOnMainThreadException` 6/6 → F6S confinou chamada+consumo+retry a `Dispatchers.IO` (F6T aprovou com CT de thread genuíno) → **F6U limpo no 1º toque dos dois exports, Δ=1 GET/toque, zero linhas `WattFlowStats` de falha** (`resmoke3-exports-result.md`). Nenhuma evidência nova reabre o tema (M6/M7 não tocaram o caminho de leitura). O resíduo IO-P3 (polling `Thread.sleep` no helper de teste) é higiene P3 e vai para a R-M7-8 — não reabre o export. O restante da R-M6-5 (enforcement/baselines) migra para a **R-M7-6**.
+
+---
+
+## 1. Ressalvas finais R-M7-* (dono e condição de fechamento)
+
+| ID | Ressalva | Dono → condição de fechamento / bloqueia |
+|---|---|---|
+| R-M7-1 | **FCM real não provado**: sem `FCM_SERVICE_ACCOUNT_JSON` (servidor) nem `google-services.json` (build), entrega fg/bg/killed e clique/deep link são N/A — provados só startup honesto (S1), não-configurado (S5) e o gate/`configured:false` em JVM. Corresponde ao M7-R2 do F9E | ApexDev+PixelCraft (provisionamento, **nunca no repo**) → credenciais no entorno de teste/release + entrega observada fg/bg/killed sem vazamento entre usuários + deep link tocável; bloqueia declarar **push ponta a ponta** e a perna push do (d), não o commit do M7 |
+| R-M7-2 | **Biometria adiada** (perna do plano §5.6 sem execução): exige infra instrumentada + casos A11 verdes (enrol, cancelar, fallback PIN/senha, gating 26–27 × 28+, lockout, morte de processo), **ou** sai do plano por escrito (decisão CPO registrada) — herda R-M6-1 | PixelCraft+PipelineForge (+CPO p/ a saída formal) → job instrumentado + A11, ou registro de saída; bloqueia só a alegação de biometria |
+| R-M7-3 | **Kiosk só com device real ≥1h** (WakeLock correto, sem dreno anormal); emulador não substitui. O M7 não entregou kiosk nesta fatia (glance de telefone já existe desde o M1) | PixelCraft+E2EGuardian → fatia kiosk própria + sessão ≥1h em device real registrada; bloqueia a alegação wall-panel |
+| R-M7-4 | **Widget pós-release** (fora do caminho crítico do (e) — B2): quando entrar, casos próprios com IDs (cadência declarada, frame stale/offline âmbar, tap navega, zero comando) + dono/device nomeados (G5/G6 próprios) | PixelCraft (fatia própria pós-release) → casos verdes antes de qualquer alegação de widget |
+| R-M7-5 | **D-1 (deploy)**: dedupe `(userConfigurationId, name)` obrigatório **antes** da migration SEN-44 em banco populado (provada só em descartável vazio) | ApexDev/PipelineForge → passo de deploy com contagem de duplicadas registrada; bloqueia **deploy**, não commit |
+| R-M7-6 | **Enforcement CI/baselines**: workflows nunca rodados no GitHub (sem push); golden M4 fora do escopo do job `real-pg` (`ci.yml:202` só `realPgM2Proof`); JaCoCo fora do `verify` (0 hits) e sem re-medição M6/M7 (167 testes sem %); BT-1 do runbook (kill por árvore de PID no teardown) | PipelineForge/GitOps → na 1ª janela push/PR: jobs verdes + golden no escopo gated + `jacocoDevDebugUnitTestReport` no `verify` com ratchet nos baselines do M3; bloqueia alegar regressão contínua |
+| R-M7-7 | **R4 release assinado e R5 instrumentado/API 36/device físico inalterados** (job `release` pronto e nunca despachado com sucesso; `verify` sem emulador) | PipelineForge+E2EGuardian → dispatch de homologação + job instrumentado; bloqueiam só **(d)/(e)** |
+| R-M7-8 | **Evidência fina + residuais P3**: pernas de cliente do S2 (rotação `onNewToken`, idempotência local, ordem delete-antes-logout, teto 409-limit) provadas só em JVM/CT/gated; ramo sem-par do registro só em JVM; F9-P3c/M7-R1 (catch de auth ecoa `authError.message` no 500 — ApexDev), corrida register×unregister sem mutex comum (M7-R4 — PixelCraft), idempotência-pela-memória (M7-R5 — persistir só o hash se quiser eliminar o re-POST), rota `health`→Ajustes inatingível p/ `actionState` reais (M7-R6 cosmético), IO-P3 (`Thread.sleep` no helper de teste — PixelCraft/UnitTest) | Donos por item → hardening pós-M7 / smoke com FCM provisionado (R-M7-1 cobre as pernas de cliente em runtime); nenhum bloqueia este commit |
+
+## 2. Liberação dos commits locais por fatia (inventário F9H reconferido)
+
+**Liberados (locais, sem push/PR/release, sem `--no-verify`), conforme `prep-commits-m7-inventario.md`:**
+
+1. **Fatia api (11 arquivos)** — schema+migration `MobileDevice`, `apiSchemas`, `push-token.ts`, `NotificationDispatcher`/`FcmPushService`, testes (incl. gated) e o teste web tocado. A migration é de tabela nova: **sem D-1** nesta fatia (o dedupe da R-M7-5 é do deploy da SEN-44, lote anterior). Gate1 satisfeito com os testes no mesmo commit.
+2. **Fatia android (32 arquivos)** — build condicional Firebase, `core/push/*`, registro, Perfil/Notificações, fakes/testes. Condição de stage: **`google-services.json` fora** (ausente e gitignored — reconferir a ausência no ato do `add`); plugin condicional não pode exigir o arquivo no CI.
+3. **Fatia e2e: VAZIA — sem commit.** Conferi `git status -- e2e` vazio: o F9F usou `adb reverse` direto ao backend descartável, sem tocar o fixture. Se o GitOps quiser promover algo do harness do F9F, nasce como fatia própria reconferida — não presumir diff.
+4. **Fatia docs** — logs F9A/F9D, reviews F9B/F9E, smoke F9F **textual** (`smoke-m7-result.md` + `counts.txt` varrido — conferido por mim: só corpos sintéticos/contagens) + esta certificação + a prep + `impl-gitops-commits-m6.md` pendente; este inventário F9H entra só se o GitOps decidir versioná-lo (precedente: logs de ciclo entram no ciclo seguinte). **PNGs brutos do smoke fora.**
+
+Condições gerais: recompor por path sobre `b319244` (nada staged, conferido pelo F9H e por mim); fora: `.kotlin/`, `build/`/`coverage/`, staging de role, qualquer material com token/segredo; repetir a varredura de segredos (contagens) sobre o lote final pós-F9F antes do stage (o F9H varreu o lote pré-smoke: 0 segredos reais; a frase fake de chave em `fcmDispatcher.test.ts` é fixture sintética classificada).
+
+## 3. O que falta para declarar push ponta a ponta (e a próxima janela)
+
+Falta exatamente a R-M7-1: **provisionar FCM fora do repo** — `FCM_SERVICE_ACCOUNT_JSON` no ambiente do servidor (nunca commitado) e `google-services.json` no build de teste/release (gitignored) — e observar entrega fg/bg/killed + clique com deep link consumido só autenticado, sem vazamento entre usuários. Sem isso, o enunciado honesto é o desta certificação: *contrato, cliente e dispatcher provados; entrega N/A*.
+
+Próxima janela (aguarda confirmação do usuário, como nos lotes anteriores): (i) commits locais do M7 nas fatias da §2; (ii) push/PR quando autorizado — é aí que os workflows rodam pela 1ª vez (R-M7-6) e o `release` pode ser despachado (R-M7-7); (iii) fatia de provisionamento FCM + smoke de entrega; (iv) hardening R-M7-8 e instrumentado R5 na sequência. Nenhum push/PR/release está liberado por esta certificação.
+
+## 4. Assinatura
+
+| Campo | Valor |
+|---|---|
+| Marco certificado | M7 no observável sem FCM real (startup honesto, push-token no fio, registro flag on/off, fan-out não-configurado, regressão), exclusões da §“Veredito” |
+| Evidência-chave | Smoke F9F S1/S2/S4/S6 PASS (contagens conferidas em `counts.txt`), S3 PASS c/ decisão registrada, S5 N/A parcial honesto, S7 N/A; web 775+14 gated reexecutada (F9E), JVM 167/167 reexecutada |
+| Parecer Certifier | **CERTIFICADO COM RESSALVAS** (R-M7-1..R-M7-8; R-M6-5 export FECHADA) |
+| Commits GitOps | **Liberados** nas fatias api/android/docs da §2 (e2e vazia — sem commit); locais, sem push/PR/release, sem `--no-verify` |
+| Assinatura/data | _Certifier — Analista de QA · 2026-12-09_ |
