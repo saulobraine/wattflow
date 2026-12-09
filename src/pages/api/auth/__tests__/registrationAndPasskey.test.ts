@@ -171,6 +171,31 @@ describe("Registration gate & Passkey 501 (SEC-07)", () => {
       expect(res.statusCode).toBe(400);
       expect(mockTransaction).not.toHaveBeenCalled();
     });
+
+    it("rejects duplicate email with 409 without creating a user (F9A freeze)", async () => {
+      process.env.ALLOW_PUBLIC_REGISTRATION = "true";
+      mockUserFindUnique.mockResolvedValue({
+        id: "usr-existing",
+        email: "newuser@wattflow.local",
+        tokenVersion: 0,
+      });
+
+      const req = {
+        method: "POST",
+        headers: {},
+        body: {
+          email: "newuser@wattflow.local",
+          password: "ValidPassword123!",
+          fullName: "New User",
+        },
+      } as unknown as NextApiRequest;
+      const res = createMockApiResponse();
+
+      await handleRegister(req, res);
+
+      expect(res.statusCode).toBe(409);
+      expect(mockTransaction).not.toHaveBeenCalled();
+    });
   });
 
   describe("/api/auth/passkey", () => {

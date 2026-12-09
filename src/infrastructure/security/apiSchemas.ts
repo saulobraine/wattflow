@@ -85,6 +85,36 @@ export const passkeyPostBodySchema = z.object({
   passkeyId: z.string().trim().max(128, "ID de passkey excede 128 caracteres.").optional(),
 });
 
+// F9A/M7 Fase 0: registro de aparelho para push FCM. `userId` NUNCA vem do
+// corpo (derivado do Bearer — B-10); campo `userId` presente e rejeitado com
+// 400 tipado no handler antes deste schema.
+export const mobilePushTokenPostBodySchema = z.object({
+  token: z
+    .string({ message: "Token de push é obrigatório." })
+    .trim()
+    .min(1, "Token de push é obrigatório.")
+    .max(4096, "Token de push excede o tamanho máximo."),
+  deviceId: z
+    .string({ message: "Identificador do aparelho é obrigatório." })
+    .trim()
+    .min(1, "Identificador do aparelho é obrigatório.")
+    .max(128, "Identificador do aparelho excede 128 caracteres."),
+  platform: z
+    .string({ message: "Plataforma é obrigatória." })
+    .trim()
+    .min(1, "Plataforma é obrigatória.")
+    .max(32, "Plataforma excede 32 caracteres."),
+  appVersion: z.string().trim().max(32, "Versão do app excede 32 caracteres.").optional(),
+});
+
+export const mobilePushTokenDeleteBodySchema = z.object({
+  token: z
+    .string({ message: "Token de push é obrigatório." })
+    .trim()
+    .min(1, "Token de push é obrigatório.")
+    .max(4096, "Token de push excede o tamanho máximo."),
+});
+
 export const settingsPostBodySchema = z.object({
   // SEN-01/P0-4 (F5A): versao otimista — ISO do `updatedAt` lido no GET. Presente,
   // a escrita e condicional e stale = 409 `settings_conflict`. Ausente = legado web.

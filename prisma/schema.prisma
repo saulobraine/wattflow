@@ -26,6 +26,7 @@ model User {
   webPushSubscriptions    WebPushSubscription[]
   sessions                Session[]
   mobileSessionFamilies   MobileSessionFamily[]
+  mobileDevices           MobileDevice[]
   idempotencyKeys         IdempotencyKey[]
 
   @@map("users")
@@ -335,4 +336,27 @@ model WebPushSubscription {
 
   @@index([userId])
   @@map("web_push_subscriptions")
+}
+
+/// Registro de aparelho mobile para push FCM (M7 Fase 0, plano §2.7).
+/// O token FCM em claro NUNCA e persistido: `tokenHash` (SHA-256, unico —
+/// chave de upsert/transferencia de posse) + `tokenEncrypted` em repouso.
+/// Revogacao e logica (`revokedAt`) para auditoria; o teto de 10 aparelhos
+/// por usuario conta apenas registros nao revogados.
+model MobileDevice {
+  id             String    @id @default(uuid())
+  userId         String
+  deviceId       String
+  tokenHash      String    @unique
+  tokenEncrypted String
+  platform       String
+  appVersion     String?
+  lastSeenAt     DateTime  @default(now())
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mobile_devices")
 }

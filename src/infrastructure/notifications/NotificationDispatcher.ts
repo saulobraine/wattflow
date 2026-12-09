@@ -1,4 +1,9 @@
 import { WebPushService, WebPushSubscriptionData } from "./WebPushService";
+import {
+  FcmPushService,
+  type FcmSendResult,
+  type FcmUserNotificationInput,
+} from "./FcmPushService";
 
 export interface NotificationConfig {
   telegramBotToken?: string;
@@ -28,6 +33,8 @@ export interface NotificationDispatchResult {
   whatsappError?: string;
   webPushSuccess?: boolean;
   webPushError?: string;
+  /** F9C: desfecho do canal FCM do mesmo evento (aditivo; ausente sem userId). */
+  fcmResult?: FcmSendResult & { suppressed?: boolean };
   summaryMessage: string;
 }
 
@@ -102,98 +109,202 @@ export class NotificationDispatcher {
     const dedupSuffix = `${payload.actionState ?? "NONE"}:${payload.title.trim()}`;
     const shouldDeduplicate = config.skipDeduplication !== true;
 
+    // F9C (SEN-38 cross-channel): gate compartilhado pré-fan-out. Um único
+    // slot por (destinatário, evento) enquanto o dispatch está em voo —
+    // duplicado concorrente é suprimido inteiro (sem segundo envio
+    // PWA+app). Liberado no finally; os claims por canal seguem
+    // governando repetições sequenciais e retry após falha de cada canal.
+    const trimmedTelegramChatForGate = config.telegramChatId?.trim() ?? "";
+    const trimmedWhatsappPhoneForGate = config.whatsappPhoneNumber?.trim() ?? "";
+    const gateRecipient =
+      config.userId?.trim() ||
+      trimmedTelegramChatForGate ||
+      trimmedWhatsappPhoneForGate ||
+      "broadcast";
+    const gateKey = `dispatch:${gateRecipient}:${dedupSuffix}`;
+    const gateClaimed =
+      !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(gateKey);
+    if (!gateClaimed) {
+      return {
+        telegramSuccess: true,
+        whatsappSuccess: true,
+        webPushSuccess: true,
+        fcmResult: {
+          configured: FcmPushService.getInstance().isConfigured(),
+          sentCount: 0,
+          revokedCount: 0,
+          failedCount: 0,
+          suppressed: true,
+        },
+        summaryMessage: "Notificação duplicada suprimida (janela de 30s).",
+      };
+    }
+
     let telegramSuccess = false;
     let telegramError: string | undefined;
-    const trimmedTelegramToken = config.telegramBotToken?.trim() ?? "";
-    const trimmedTelegramChat = config.telegramChatId?.trim() ?? "";
-    const hasTelegram = trimmedTelegramToken.length > 0 && trimmedTelegramChat.length > 0;
-    if (hasTelegram) {
-      const telegramDedupKey = `telegram:${trimmedTelegramChat}:${dedupSuffix}`;
-      const telegramClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(telegramDedupKey);
-      if (telegramClaimed) {
-        const telegramResult = await this.dispatchTelegramOnly(
-          payload,
-          trimmedTelegramToken,
-          trimmedTelegramChat
-        );
-        telegramSuccess = telegramResult.isSuccess;
-        telegramError = telegramResult.errorMessage;
-        if (shouldDeduplicate && !telegramSuccess) {
-          NotificationDispatcher.releaseDispatchSlot(telegramDedupKey);
-        }
-      } else {
-        telegramSuccess = true;
-      }
-    }
-
     let whatsappSuccess = false;
     let whatsappError: string | undefined;
-    const trimmedWhatsappPhone = config.whatsappPhoneNumber?.trim() ?? "";
-    const trimmedWhatsappKey = config.whatsappApiKey?.trim() ?? "";
-    const hasWhatsApp = trimmedWhatsappPhone.length > 0 && trimmedWhatsappKey.length > 0;
-    if (hasWhatsApp) {
-      const whatsappDedupKey = `whatsapp:${trimmedWhatsappPhone}:${dedupSuffix}`;
-      const whatsappClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(whatsappDedupKey);
-      if (whatsappClaimed) {
-        const whatsappResult = await this.dispatchWhatsAppOnly(
-          payload,
-          trimmedWhatsappPhone,
-          trimmedWhatsappKey
-        );
-        whatsappSuccess = whatsappResult.isSuccess;
-        whatsappError = whatsappResult.errorMessage;
-        if (shouldDeduplicate && !whatsappSuccess) {
-          NotificationDispatcher.releaseDispatchSlot(whatsappDedupKey);
-        }
-      } else {
-        whatsappSuccess = true;
-      }
-    }
-
     let webPushSuccess = false;
     let webPushError: string | undefined;
     let hasWebPush = false;
+    let hasTelegram = false;
+    let hasWhatsApp = false;
 
-    const isAtsSwitchOrAlert =
-      !payload.actionState ||
-      payload.actionState === "SOLAR_BATTERY" ||
-      payload.actionState === "GRID" ||
-      payload.actionState === "ALERT";
-
-    if (config.isWebPushActive !== false && isAtsSwitchOrAlert) {
-      const webPushDedupKey = `webpush:${config.userId ?? "broadcast"}:${dedupSuffix}`;
-      const webPushClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(webPushDedupKey);
-      hasWebPush = true;
-      if (webPushClaimed) {
-        const pushResult = await this.dispatchWebPushOnly(payload, config);
-        webPushSuccess = pushResult.isSuccess;
-        webPushError = pushResult.errorMessage;
-        if (shouldDeduplicate && !webPushSuccess) {
-          NotificationDispatcher.releaseDispatchSlot(webPushDedupKey);
+    try {
+      const trimmedTelegramToken = config.telegramBotToken?.trim() ?? "";
+      const trimmedTelegramChat = config.telegramChatId?.trim() ?? "";
+      hasTelegram = trimmedTelegramToken.length > 0 && trimmedTelegramChat.length > 0;
+      if (hasTelegram) {
+        const telegramDedupKey = `telegram:${trimmedTelegramChat}:${dedupSuffix}`;
+        const telegramClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(telegramDedupKey);
+        if (telegramClaimed) {
+          const telegramResult = await this.dispatchTelegramOnly(
+            payload,
+            trimmedTelegramToken,
+            trimmedTelegramChat
+          );
+          telegramSuccess = telegramResult.isSuccess;
+          telegramError = telegramResult.errorMessage;
+          if (shouldDeduplicate && !telegramSuccess) {
+            NotificationDispatcher.releaseDispatchSlot(telegramDedupKey);
+          }
+        } else {
+          telegramSuccess = true;
         }
-      } else {
-        webPushSuccess = true;
+      }
+
+      const trimmedWhatsappPhone = config.whatsappPhoneNumber?.trim() ?? "";
+      const trimmedWhatsappKey = config.whatsappApiKey?.trim() ?? "";
+      hasWhatsApp = trimmedWhatsappPhone.length > 0 && trimmedWhatsappKey.length > 0;
+      if (hasWhatsApp) {
+        const whatsappDedupKey = `whatsapp:${trimmedWhatsappPhone}:${dedupSuffix}`;
+        const whatsappClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(whatsappDedupKey);
+        if (whatsappClaimed) {
+          const whatsappResult = await this.dispatchWhatsAppOnly(
+            payload,
+            trimmedWhatsappPhone,
+            trimmedWhatsappKey
+          );
+          whatsappSuccess = whatsappResult.isSuccess;
+          whatsappError = whatsappResult.errorMessage;
+          if (shouldDeduplicate && !whatsappSuccess) {
+            NotificationDispatcher.releaseDispatchSlot(whatsappDedupKey);
+          }
+        } else {
+          whatsappSuccess = true;
+        }
+      }
+
+      const isAtsSwitchOrAlert =
+        !payload.actionState ||
+        payload.actionState === "SOLAR_BATTERY" ||
+        payload.actionState === "GRID" ||
+        payload.actionState === "ALERT";
+
+      if (config.isWebPushActive !== false && isAtsSwitchOrAlert) {
+        const webPushDedupKey = `webpush:${config.userId ?? "broadcast"}:${dedupSuffix}`;
+        const webPushClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(webPushDedupKey);
+        hasWebPush = true;
+        if (webPushClaimed) {
+          const pushResult = await this.dispatchWebPushOnly(payload, config);
+          webPushSuccess = pushResult.isSuccess;
+          webPushError = pushResult.errorMessage;
+          if (shouldDeduplicate && !webPushSuccess) {
+            NotificationDispatcher.releaseDispatchSlot(webPushDedupKey);
+          }
+        } else {
+          webPushSuccess = true;
+        }
+      }
+
+      // F9C: ramo FCM isolado — qualquer falha aqui (throw do sender,
+      // não-configurado) nunca derruba os canais já despachados do mesmo
+      // evento, e falhas deles nunca impedem este ramo (try próprio).
+      let fcmResult: NotificationDispatchResult["fcmResult"];
+      const fcmUserId = config.userId?.trim() ?? "";
+      if (fcmUserId) {
+        try {
+          fcmResult = await this.sendFcmToUser(
+            fcmUserId,
+            {
+              eventType: (payload.actionState ?? "INFO").toLowerCase(),
+              detailMessage: payload.message,
+            },
+            { skipDeduplication: !shouldDeduplicate }
+          );
+        } catch {
+          fcmResult = {
+            configured: FcmPushService.getInstance().isConfigured(),
+            sentCount: 0,
+            revokedCount: 0,
+            failedCount: 1,
+          };
+        }
+      }
+
+      const summary = this.buildSummary(
+        hasTelegram,
+        telegramSuccess,
+        hasWhatsApp,
+        whatsappSuccess,
+        hasWebPush,
+        webPushSuccess
+      );
+
+      return {
+        telegramSuccess,
+        telegramError,
+        whatsappSuccess,
+        whatsappError,
+        webPushSuccess,
+        webPushError,
+        fcmResult,
+        summaryMessage: summary,
+      };
+    } finally {
+      if (shouldDeduplicate) {
+        NotificationDispatcher.releaseDispatchSlot(gateKey);
       }
     }
+  }
 
-    const summary = this.buildSummary(
-      hasTelegram,
-      telegramSuccess,
-      hasWhatsApp,
-      whatsappSuccess,
-      hasWebPush,
-      webPushSuccess
-    );
+  /**
+   * FCM HTTP v1 por usuário (F9A/M7 Fase 0): resolve só os MobileDevice do
+   * usuário; sem credencial no servidor, resultado honesto "não configurado".
+   * Dedupe 30s pelo mesmo claimDispatchSlot dos demais canais (SEN-38):
+   * suprimido é reportado como suprimido, nunca como sucesso de envio.
+   */
+  public async sendFcmToUser(
+    userId: string,
+    input: FcmUserNotificationInput,
+    options?: { skipDeduplication?: boolean }
+  ): Promise<FcmSendResult & { suppressed?: boolean }> {
+    const normalizedUserId = userId.trim();
+    if (!normalizedUserId) {
+      throw new Error("[FCM] userId é obrigatório para envio por usuário.");
+    }
 
-    return {
-      telegramSuccess,
-      telegramError,
-      whatsappSuccess,
-      whatsappError,
-      webPushSuccess,
-      webPushError,
-      summaryMessage: summary,
-    };
+    const shouldDeduplicate = options?.skipDeduplication !== true;
+    const dedupKey = `fcm:${normalizedUserId}:${input.eventType}:${input.detailMessage.trim()}`;
+    let claimed = false;
+    if (shouldDeduplicate) {
+      if (!NotificationDispatcher.claimDispatchSlot(dedupKey)) {
+        return {
+          configured: FcmPushService.getInstance().isConfigured(),
+          sentCount: 0,
+          revokedCount: 0,
+          failedCount: 0,
+          suppressed: true,
+        };
+      }
+      claimed = true;
+    }
+
+    const result = await FcmPushService.getInstance().sendToUser(normalizedUserId, input);
+    if (claimed && result.sentCount === 0) {
+      NotificationDispatcher.releaseDispatchSlot(dedupKey);
+    }
+    return result;
   }
 
   public async dispatchWebPushOnly(
