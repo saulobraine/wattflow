@@ -82,6 +82,10 @@ export class EcoFlowMqttStreamService {
 
   private readonly streamsByUser = new Map<string, UserMqttStreamState>();
   private readonly telemetryListenersByUser = new Map<string, Set<TelemetryListener>>();
+  // SEN-14 (F7C): geracao de vida do stream por usuario; stopStream incrementa
+  // e starts em voo descartam o resultado obsoleto ao concluir os awaits.
+  // O mapa nunca e limpo (limpar resetaria a geracao e ressuscitaria o start).
+  private readonly streamGenerationsByUser = new Map<string, number>();
 
   private constructor() {}
 
@@ -227,6 +231,9 @@ export class EcoFlowMqttStreamService {
     }
 
     const userState = this.getOrCreateUserState(normalizedUserId);
+    const startGeneration = this.streamGenerationsByUser.get(normalizedUserId) ?? 0;
+    const isStaleStart = () =>
+      (this.streamGenerationsByUser.get(normalizedUserId) ?? 0) !== startGeneration;
 
     if (streamConfig.isDaylightOnlyActive !== undefined) {
       userState.isDaylightOnlyActive = streamConfig.isDaylightOnlyActive;
@@ -253,6 +260,11 @@ export class EcoFlowMqttStreamService {
       }
     }
 
+    // SEN-14 (F7C): stopStream durante os awaits acima invalida este start.
+    if (isStaleStart()) {
+      return;
+    }
+
     if (
       userState.client !== null &&
       (userState.client.connected || Boolean(userState.client.reconnecting))
@@ -262,6 +274,10 @@ export class EcoFlowMqttStreamService {
 
     if (userState.isDaylightOnlyActive && !userState.sunrise) {
       await this.refreshSolarWindow(userState, streamConfig.databaseClient, streamConfig.userConfigurationId);
+    }
+
+    if (isStaleStart()) {
+      return;
     }
 
     if (userState.isConnecting) {
@@ -279,6 +295,16 @@ export class EcoFlowMqttStreamService {
       const validatedApiUrl = resolveEcoFlowEndpointRegion(streamConfig.baseApiUrl);
       const httpClient = new EcoFlowHttpClient(streamConfig.credentials, validatedApiUrl);
       const certification = await httpClient.fetchMqttCertification();
+
+      if (isStaleStart()) {
+        // SEN-14 (F7C): stopStream (save de settings) durante o start —
+        // descartar sem conectar cliente orfao fora do mapa de streams.
+        userState.isConnecting = false;
+        console.log(
+          `[EcoFlow MQTT] Start obsoleto descartado apos stopStream (user=${normalizedUserId}).`
+        );
+        return;
+      }
 
       const validatedBroker = validateEcoFlowMqttBroker(certification);
       const brokerUrl = `${validatedBroker.protocol}://${validatedBroker.host}:${validatedBroker.port}`;
@@ -315,6 +341,8 @@ export class EcoFlowMqttStreamService {
   public stopStream(userId?: string): void {
     if (userId !== undefined) {
       const normalized = userId.trim();
+      // SEN-14 (F7C): invalida starts em voo deste usuario antes de descartar.
+      this.streamGenerationsByUser.set(normalized, (this.streamGenerationsByUser.get(normalized) ?? 0) + 1);
       const state = this.streamsByUser.get(normalized);
       if (state) {
         this.disposeUserClient(state);
@@ -322,6 +350,15 @@ export class EcoFlowMqttStreamService {
       }
       this.telemetryListenersByUser.delete(normalized);
       return;
+    }
+
+    // SEN-14 (F7C): invalida starts em voo de todos os usuarios conhecidos.
+    const knownUsers = new Set<string>([
+      ...this.streamsByUser.keys(),
+      ...this.streamGenerationsByUser.keys(),
+    ]);
+    for (const uid of knownUsers) {
+      this.streamGenerationsByUser.set(uid, (this.streamGenerationsByUser.get(uid) ?? 0) + 1);
     }
 
     for (const [, state] of this.streamsByUser.entries()) {
@@ -552,7 +589,7 @@ export class EcoFlowMqttStreamService {
       userState.isConnecting = false;
       console.log(`[EcoFlow MQTT] Conectado com sucesso (user=${userId}). Inscrevendo em ${targetTopic}`);
       client.subscribe(targetTopic, (subscribeError) => {
-        this.handleSubscriptionResult(subscribeError, targetTopic);
+        this.handleSubscriptionResult(subscribeError, targetTopic, client);
       });
     });
 
@@ -573,9 +610,17 @@ export class EcoFlowMqttStreamService {
     });
   }
 
-  private handleSubscriptionResult(subscribeError: Error | null, targetTopic: string): void {
+  private handleSubscriptionResult(
+    subscribeError: Error | null,
+    targetTopic: string,
+    client: MqttClient
+  ): void {
     if (subscribeError) {
+      // SEN-15 (F7C): subscribe recusado nao pode virar stream fantasma
+      // "conectado" sem dados; encerrar o cliente para forcar reconexao
+      // (reconnectPeriod)/reinicio pelo watchdog no proximo start.
       console.error(`[EcoFlow MQTT] Erro ao subscrever em ${targetTopic}:`, subscribeError.message);
+      client.end(true);
       return;
     }
 

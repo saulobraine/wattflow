@@ -242,6 +242,9 @@ model ApplianceLoadProfile {
   updatedAt            DateTime          @updatedAt
   userConfiguration    UserConfiguration @relation(fields: [userConfigurationId], references: [id], onDelete: Cascade)
 
+  // SEN-44 (F7C): nome unico por configuracao — o auto-seed de defaults vira
+  // replay idempotente (createMany skipDuplicates) sob GETs concorrentes.
+  @@unique([userConfigurationId, name])
   @@map("appliance_load_profiles")
 }
 
