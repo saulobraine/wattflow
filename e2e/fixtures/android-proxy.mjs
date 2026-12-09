@@ -26,7 +26,7 @@ const ALLOWED_UPSTREAM_PATHS = new Set([
   '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
   // Auth paths
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
-  '/api/auth/2fa', '/api/auth/logout', '/api/auth/profile',
+  '/api/auth/2fa', '/api/auth/logout', '/api/auth/logout-device', '/api/auth/refresh', '/api/auth/profile',
   // Pages
   '/', '/login', '/register', '/profile', '/settings', '/statistics', '/automations', '/kiosk',
 ]);
@@ -43,7 +43,7 @@ const upstreamReads = new Set([
 ]);
 const authPaths = new Set([
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
-  '/api/auth/2fa', '/api/auth/logout', '/api/auth/profile',
+  '/api/auth/2fa', '/api/auth/logout', '/api/auth/logout-device', '/api/auth/refresh', '/api/auth/profile',
 ]);
 const pages = new Set(['/', '/login', '/register', '/profile', '/settings', '/statistics', '/automations', '/kiosk']);
 const localHosts = new Set(['127.0.0.1:3000', '127.0.0.1:3001']);
@@ -56,13 +56,13 @@ function json(response, status, body, headers = {}) {
 function proxy(request, response, path) {
   // Validação estrita contra allowlist estática para quebrar taint SSRF (CWE-918)
   // Usa o valor DA allowlist (safePath), nunca o path controlado pelo usuário
-  const safePath = ALLOWED_UPSTREAM_PATHS.has(path) ? path : null;
+  const safePath = ALLOWED_UPSTREAM_PATHS.has(path.split('?')[0]) ? path : null;
   if (!safePath) {
     json(response, 400, { success: false, message: 'Caminho não permitido para proxy.' });
     return;
   }
 
-  const headers = Object.fromEntries(['accept', 'content-type', 'content-length', 'cookie', 'origin', 'referer']
+  const headers = Object.fromEntries(['accept', 'content-type', 'content-length', 'cookie', 'origin', 'referer', 'authorization']
     .filter(name => request.headers[name] !== undefined)
     .map(name => [name, request.headers[name]]));
   headers['x-forwarded-host'] = request.headers.host;
@@ -81,7 +81,7 @@ function proxy(request, response, path) {
 
 async function authenticatedUser(request) {
   const response = await fetch(`${upstream}/api/auth/me`, {
-    headers: { cookie: request.headers.cookie ?? '' }, redirect: 'error', signal: AbortSignal.timeout(5000),
+    headers: { cookie: request.headers.cookie ?? '', ...(request.headers.authorization ? { authorization: request.headers.authorization } : {}) }, redirect: 'error', signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error('Falha ao consultar a sessão local.');
   const data = await response.json();
