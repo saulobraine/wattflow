@@ -20,6 +20,11 @@ import {
 } from "../../../infrastructure/auth/sessionHelper";
 import { generateSessionId, registerSession } from "../../../infrastructure/auth/sessionRegistry";
 import {
+  issueMobileSession,
+  serializeMobileSession,
+  type MobileSessionResponse,
+} from "../../../infrastructure/auth/mobileSessionHelper";
+import {
   checkRateLimit,
   extractClientIp,
   sendRateLimitExceeded,
@@ -45,6 +50,8 @@ interface LoginResponseBody {
     email: string;
     fullName?: string | null;
   };
+  rememberMeEffective?: boolean;
+  mobileSession?: MobileSessionResponse;
 }
 
 export default async function handleLogin(
@@ -193,10 +200,21 @@ export default async function handleLogin(
   );
   setSessionCookie(response, sessionToken, maxAgeSeconds);
 
+  const mobilePair = await issueMobileSession(prisma, {
+    userId: user.id,
+    email: user.email,
+    tokenVersion: currentTokenVersion,
+    rememberMe,
+    userAgent: extractUserAgentHeader(request),
+    ip: clientIp,
+  });
+
   response.status(200).json({
     success: true,
     requiresTwoFactor: false,
     message: "Autenticação realizada com sucesso.",
+    rememberMeEffective: rememberMe,
+    ...(mobilePair ? { mobileSession: serializeMobileSession(mobilePair) } : {}),
     user: {
       id: user.id,
       email: user.email,

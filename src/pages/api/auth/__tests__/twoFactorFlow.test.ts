@@ -321,7 +321,7 @@ describe("2FA authentication flow (/api/auth/login + /api/auth/login-2fa + /api/
       vi.setSystemTime(new Date("2026-11-18T00:00:00Z"));
       const validTotp = generateTotpCode(pendingSecret, 0);
 
-      mockUserUpdate.mockResolvedValueOnce({ id: "usr-1", tokenVersion: 1 });
+      mockUserUpdate.mockResolvedValueOnce({ id: "usr-1", tokenVersion: 0 });
 
       const resSuccess = createMockApiResponse();
       await handleTwoFactor(
@@ -342,6 +342,8 @@ describe("2FA authentication flow (/api/auth/login + /api/auth/login-2fa + /api/
         success: true,
         data: { twoFactorEnabled: true },
       });
+      // F3G/D1: ativar 2FA NAO incrementa tokenVersion (nao derruba familia
+      // mobile alheia); o epoch global continua em change-password/logout web.
       expect(mockUserUpdate).toHaveBeenCalledWith({
         where: { id: "usr-1" },
         data: {
@@ -349,7 +351,6 @@ describe("2FA authentication flow (/api/auth/login + /api/auth/login-2fa + /api/
           twoFactorSecret: expect.stringMatching(/^enc:v1:/),
           pendingTwoFactorSecret: null,
           lastTotpCounter: expect.any(Number),
-          tokenVersion: { increment: 1 },
         },
       });
     });

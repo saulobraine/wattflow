@@ -4,7 +4,9 @@ import { ConfigurationRepository } from "../../infrastructure/repositories/Confi
 import { OrchestratorSyncUseCase, SyncExecutionResult } from "../../application/OrchestratorSyncUseCase";
 import {
   enforceCsrfProtection,
+  extractSessionWithMetaFromRequest,
   extractUserFromRequest,
+  hasBearerSessionToken,
   SESSION_COOKIE_NAME,
 } from "../../infrastructure/auth/sessionHelper";
 import {
@@ -39,9 +41,11 @@ export default async function handleSync(
     verifyCronRequestAuthorization(request, process.env.CRON_SECRET_TOKEN);
 
   let sessionUser: Awaited<ReturnType<typeof extractUserFromRequest>> = null;
+  let sessionTransport: "cookie" | "bearer" | undefined;
 
   if (!isCronAuthorized) {
     const hasSessionCookie = Boolean(request.headers?.cookie?.includes(SESSION_COOKIE_NAME));
+    const hasCredential = hasSessionCookie || hasBearerSessionToken(request);
     const hasCronHeaderAttempt = extractCronTokenFromHeaders(request) !== null;
 
     if (request.method === "GET") {
@@ -70,10 +74,12 @@ export default async function handleSync(
       return;
     }
 
-    // request.method === "POST" sem autorização Cron
-    if (hasSessionCookie) {
+    // request.method === "POST" sem autorização Cron (B-04: credencial = cookie OU Bearer)
+    if (hasCredential) {
       try {
-        sessionUser = await extractUserFromRequest(request);
+        const sessionMeta = await extractSessionWithMetaFromRequest(request);
+        sessionUser = sessionMeta?.identity ?? null;
+        sessionTransport = sessionMeta?.transport;
       } catch (authError: unknown) {
         const authMessage =
           authError instanceof Error
@@ -86,7 +92,7 @@ export default async function handleSync(
         return;
       }
 
-      if (sessionUser && !enforceCsrfProtection(request, response)) {
+      if (sessionUser && !enforceCsrfProtection(request, response, sessionTransport)) {
         return;
       }
     }

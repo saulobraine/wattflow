@@ -59,7 +59,7 @@ export default async function handleSessions(
   }
 
   if (request.method === "DELETE") {
-    if (!enforceCsrfProtection(request, response)) {
+    if (!enforceCsrfProtection(request, response, sessionMeta.transport)) {
       return;
     }
     const revokedCount = await revokeOtherSessions(prisma, userId, sessionMeta.jti);

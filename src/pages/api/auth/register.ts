@@ -19,6 +19,11 @@ import {
 } from "../../../infrastructure/auth/sessionHelper";
 import { generateSessionId, registerSession } from "../../../infrastructure/auth/sessionRegistry";
 import {
+  issueMobileSession,
+  serializeMobileSession,
+  type MobileSessionResponse,
+} from "../../../infrastructure/auth/mobileSessionHelper";
+import {
   checkRateLimit,
   extractClientIp,
   sendRateLimitExceeded,
@@ -37,6 +42,7 @@ interface RegisterResponseBody {
     email: string;
     fullName?: string | null;
   };
+  mobileSession?: MobileSessionResponse;
 }
 
 export default async function handleRegister(
@@ -179,9 +185,19 @@ export default async function handleRegister(
   );
   setSessionCookie(response, sessionToken, PERSISTENT_SESSION_MAX_AGE_SECONDS);
 
+  const mobilePair = await issueMobileSession(prisma, {
+    userId: createdUser.id,
+    email: createdUser.email,
+    tokenVersion: createdUser.tokenVersion ?? 0,
+    rememberMe: true,
+    userAgent: extractUserAgentHeader(request),
+    ip: clientIp,
+  });
+
   response.status(201).json({
     success: true,
     message: "Conta criada com sucesso!",
+    ...(mobilePair ? { mobileSession: serializeMobileSession(mobilePair) } : {}),
     user: {
       id: createdUser.id,
       email: createdUser.email,

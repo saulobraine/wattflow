@@ -11,7 +11,7 @@ import { prisma } from "../../../infrastructure/database/prismaClient";
 import {
   clearSessionCookie,
   enforceCsrfProtection,
-  extractUserFromRequest,
+  extractSessionWithMetaFromRequest,
 } from "../../../infrastructure/auth/sessionHelper";
 
 export default async function handleLogout(
@@ -29,29 +29,36 @@ export default async function handleLogout(
     return;
   }
 
-  if (!enforceCsrfProtection(request, response)) {
+  // B-03: extrair antes do CSRF para decidir pelo transporte já validado.
+  let sessionMeta: Awaited<ReturnType<typeof extractSessionWithMetaFromRequest>> = null;
+  try {
+    sessionMeta = await extractSessionWithMetaFromRequest(request);
+  } catch {
+    sessionMeta = null;
+  }
+
+  if (!enforceCsrfProtection(request, response, sessionMeta?.transport)) {
     return;
   }
 
-  try {
-    const sessionUser = await extractUserFromRequest(request);
-    if (sessionUser) {
-      let extractedUserId = "";
-      sessionUser.provideIdentity((userId) => {
-        extractedUserId = userId;
-      });
+  if (sessionMeta) {
+    let extractedUserId = "";
+    sessionMeta.identity.provideIdentity((userId) => {
+      extractedUserId = userId;
+    });
 
-      if (extractedUserId) {
+    if (extractedUserId) {
+      try {
         await prisma.user.update({
           where: { id: extractedUserId },
           data: {
             tokenVersion: { increment: 1 },
           },
         });
+      } catch {
+        // Mesmo que o token já esteja expirado ou inválido, limpa o cookie no navegador
       }
     }
-  } catch {
-    // Mesmo que o token já esteja expirado ou inválido, limpa o cookie no navegador
   }
 
   clearSessionCookie(response);

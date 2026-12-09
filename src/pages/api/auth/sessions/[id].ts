@@ -27,10 +27,7 @@ export default async function handleRevokeSession(
     return;
   }
 
-  if (!enforceCsrfProtection(request, response)) {
-    return;
-  }
-
+  // B-03: extrair antes do CSRF para decidir pelo transporte já validado.
   let sessionMeta: Awaited<ReturnType<typeof extractSessionWithMetaFromRequest>> = null;
   try {
     sessionMeta = await extractSessionWithMetaFromRequest(request);
@@ -43,6 +40,10 @@ export default async function handleRevokeSession(
 
   if (!sessionMeta) {
     response.status(401).json({ success: false, message: "Não autenticado." });
+    return;
+  }
+
+  if (!enforceCsrfProtection(request, response, sessionMeta.transport)) {
     return;
   }
 

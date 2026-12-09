@@ -25,6 +25,7 @@ model User {
   passkeys                UserPasskey[]
   webPushSubscriptions    WebPushSubscription[]
   sessions                Session[]
+  mobileSessionFamilies   MobileSessionFamily[]
 
   @@map("users")
 }
@@ -43,6 +44,33 @@ model Session {
 
   @@index([userId, revokedAt])
   @@map("sessions")
+}
+
+/// Família de refresh mobile (Bearer dual): uma linha por transporte/login no aparelho.
+/// O hash condiciona a rotação atômica; o refresh corrente fica cifrado (enc:v1) apenas
+/// para a tolerância single-predecessor devolver o sucessor após perda de resposta (plano §2.4/B-02).
+model MobileSessionFamily {
+  id                      String    @id @default(uuid())
+  userId                  String
+  sessionJti              String    @unique
+  currentRefreshHash      String
+  currentRefreshEnc       String
+  predecessorRefreshHash  String?
+  predecessorGraceUntil   DateTime?
+  predecessorUsedAt       DateTime?
+  consumedRefreshHashes   String[]  @default([])
+  rememberMe              Boolean   @default(true)
+  tokenVersion            Int
+  accessExpiresAt         DateTime
+  revokedAt               DateTime?
+  expiresAt               DateTime
+  lastRotatedAt           DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("mobile_session_families")
 }
 
 model UserPasskey {

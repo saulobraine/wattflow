@@ -22,6 +22,13 @@ import {
   verifyTotpCodeWithCounter,
   buildOtpAuthUrl,
 } from "../../../infrastructure/auth/totpHelper";
+import {
+  findMobileFamilyBySessionJti,
+  rotateFamilyForReissue,
+  serializeMobileSession,
+  type MobileSessionPair,
+  type MobileSessionResponse,
+} from "../../../infrastructure/auth/mobileSessionHelper";
 import { encryptSecret } from "../../../infrastructure/security/encryptionHelper";
 import { decryptAndMigrateUserTotpSecret } from "../../../infrastructure/security/secretMigrationHelper";
 import { HashedPassword } from "../../../domain/values/HashedPassword";
@@ -45,6 +52,7 @@ interface TwoFactorResponseBody {
     qrCodeDataUrl?: string;
     twoFactorEnabled?: boolean;
   };
+  mobileSession?: MobileSessionResponse;
 }
 
 async function verifyUserPassword(passwordHash: string, candidatePassword: unknown): Promise<boolean> {
@@ -100,7 +108,7 @@ export default async function handleTwoFactor(
     return;
   }
 
-  if (!enforceCsrfProtection(request, response)) {
+  if (!enforceCsrfProtection(request, response, sessionMeta.transport)) {
     return;
   }
 
@@ -256,6 +264,12 @@ export default async function handleTwoFactor(
         return;
       }
 
+      // F3G/D1: propositalmente SEM bump de tokenVersion. Incrementar aqui
+      // orfanava familias mobile de outros aparelhos: o tokenVersion embutido
+      // no refresh token divergia do usuario e o /refresh respondia 401 para
+      // sempre, sem revogar a familia (logout-device 401 + refresh 401 no smoke
+      // M1). O epoch global de revogacao continua sendo change-password e o
+      // logout global da web; ativar/desativar 2FA nao pode derrubar sessao alheia.
       const updatedUser = await prisma.user.update({
         where: { id: extractedUserId },
         data: {
@@ -263,11 +277,10 @@ export default async function handleTwoFactor(
           twoFactorSecret: encryptSecret(plainPendingSecret),
           pendingTwoFactorSecret: null,
           lastTotpCounter: totpVerification.matchedCounter,
-          tokenVersion: { increment: 1 },
         },
       });
 
-      const nextTokenVersion = updatedUser?.tokenVersion ?? (user.tokenVersion ?? 0) + 1;
+      const nextTokenVersion = updatedUser?.tokenVersion ?? user.tokenVersion ?? 0;
       const tokenService = getAuthenticationTokenService();
       const rotatedSession = tokenService.createSessionToken(
         user.id,
@@ -278,8 +291,32 @@ export default async function handleTwoFactor(
       );
       setSessionCookie(response, rotatedSession, PERSISTENT_SESSION_MAX_AGE_SECONDS);
 
+      let mobilePairVerify: MobileSessionPair | null = null;
+      try {
+        if (sessionMeta.transport === "bearer" && sessionMeta.jti) {
+          const family = await findMobileFamilyBySessionJti(prisma, sessionMeta.jti);
+          if (family) {
+            mobilePairVerify = await rotateFamilyForReissue(prisma, family, {
+              id: user.id,
+              email: user.email,
+              tokenVersion: nextTokenVersion,
+            });
+          }
+        }
+      } catch (reissueError: unknown) {
+        // N1: a operação de segurança já foi aplicada; falha na reemissão mobile
+        // apenas omite o par (a familia do proprio Bearer e rotacionada acima quando
+        // o transporte e Bearer), nunca 500 enganoso.
+        console.error("[2FA] Falha ao reemitir par mobile após ativação:", {
+          code: (reissueError as { code?: unknown })?.code ?? "unknown",
+        });
+      }
+
       response.status(200).json({
         success: true,
+        ...(mobilePairVerify
+          ? { mobileSession: serializeMobileSession(mobilePairVerify) }
+          : {}),
         message: "Autenticação em Duas Etapas (2FA) ativada com sucesso!",
         data: {
           twoFactorEnabled: true,
@@ -306,6 +343,8 @@ export default async function handleTwoFactor(
         return;
       }
 
+      // F3G/D1: idem ativacao — sem bump de tokenVersion, para nao derrubar a
+      // sessao mobile de outros aparelhos ao desativar o 2FA pela web.
       const updatedUser = await prisma.user.update({
         where: { id: extractedUserId },
         data: {
@@ -313,11 +352,10 @@ export default async function handleTwoFactor(
           twoFactorSecret: null,
           pendingTwoFactorSecret: null,
           lastTotpCounter: null,
-          tokenVersion: { increment: 1 },
         },
       });
 
-      const nextTokenVersion = updatedUser?.tokenVersion ?? (user.tokenVersion ?? 0) + 1;
+      const nextTokenVersion = updatedUser?.tokenVersion ?? user.tokenVersion ?? 0;
       const tokenService = getAuthenticationTokenService();
       const rotatedSession = tokenService.createSessionToken(
         user.id,
@@ -328,8 +366,30 @@ export default async function handleTwoFactor(
       );
       setSessionCookie(response, rotatedSession, PERSISTENT_SESSION_MAX_AGE_SECONDS);
 
+      let mobilePairDisable: MobileSessionPair | null = null;
+      try {
+        if (sessionMeta.transport === "bearer" && sessionMeta.jti) {
+          const family = await findMobileFamilyBySessionJti(prisma, sessionMeta.jti);
+          if (family) {
+            mobilePairDisable = await rotateFamilyForReissue(prisma, family, {
+              id: user.id,
+              email: user.email,
+              tokenVersion: nextTokenVersion,
+            });
+          }
+        }
+      } catch (reissueError: unknown) {
+        // N1: idem ativação — omite o par, registra só o código do erro.
+        console.error("[2FA] Falha ao reemitir par mobile após desativação:", {
+          code: (reissueError as { code?: unknown })?.code ?? "unknown",
+        });
+      }
+
       response.status(200).json({
         success: true,
+        ...(mobilePairDisable
+          ? { mobileSession: serializeMobileSession(mobilePairDisable) }
+          : {}),
         message: "Autenticação em Duas Etapas (2FA) desativada.",
         data: {
           twoFactorEnabled: false,
