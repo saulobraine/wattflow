@@ -21,6 +21,8 @@ const ALLOWED_UPSTREAM_PATHS = new Set([
   '/api/statistics/history', '/api/test-control',
   '/api/storm-mode', '/api/sync', '/api/settings',
   '/api/statistics', '/api/battery/health',
+  // Upstream writes (POST only, validated in the router)
+  '/api/devices/discover', '/api/test-notification',
   // Upstream reads (GET/HEAD only)
   '/api/health',
   '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
@@ -46,6 +48,7 @@ const upstreamReads = new Set([
 // Upstream writes (passthrough completo; metodo validado no roteador)
 const upstreamWrites = new Map([
   ['/api/automations', 'POST'], ['/api/settings', 'POST'],
+  ['/api/devices/discover', 'POST'], ['/api/test-notification', 'POST'],
 ]);
 const authPaths = new Set([
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
