@@ -315,6 +315,12 @@ describe("2FA authentication flow (/api/auth/login + /api/auth/login-2fa + /api/
         resWrongPassword
       );
       expect(resWrongPassword.statusCode).toBe(401);
+      // F8K: VERIFY com credencial errada carrega o codigo aditivo.
+      expect(resWrongPassword.body).toMatchObject({
+        success: false,
+        error: "invalid_current_password",
+        message: "Senha atual incorreta.",
+      });
 
       // 4) Succeeds with encrypted pendingTwoFactorSecret, valid currentPassword, and valid TOTP
       vi.useFakeTimers();
@@ -353,6 +359,149 @@ describe("2FA authentication flow (/api/auth/login + /api/auth/login-2fa + /api/
           lastTotpCounter: expect.any(Number),
         },
       });
+    });
+  });
+
+  describe("POST /api/auth/2fa acao SETUP (F8A — caracterizacao p/ M6)", () => {
+    function buildSetupHeaders(): Record<string, string> {
+      const tokenService = new AuthenticationTokenService(VALID_AUTH_SECRET);
+      const token = tokenService.createSessionToken("usr-1", "dupont@test.com", 7, 0, "jti-2fa-setup");
+      let rawToken = "";
+      token.transferToken((t) => {
+        rawToken = t;
+      });
+      return {
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+        "sec-fetch-site": "same-origin",
+        cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
+      };
+    }
+
+    it("SETUP gera segredo pendente cifrado e devolve secret/otpauth/qr sem ativar", async () => {
+      mockUserFindUnique.mockResolvedValue({
+        id: "usr-1",
+        email: "dupont@test.com",
+        fullName: "Jean Dupont",
+        twoFactorEnabled: false,
+        twoFactorSecret: null,
+        pendingTwoFactorSecret: null,
+      });
+      mockUserUpdate.mockResolvedValue({ id: "usr-1" });
+
+      const res = createMockApiResponse();
+      await handleTwoFactor(
+        {
+          method: "POST",
+          headers: buildSetupHeaders(),
+          body: { action: "SETUP" },
+        } as unknown as NextApiRequest,
+        res
+      );
+
+      expect(res.statusCode).toBe(200);
+      const data = (res.body as { data: any }).data;
+      expect(typeof data.secret).toBe("string");
+      expect(data.secret.length).toBeGreaterThan(0);
+      expect(data.otpauthUrl).toContain("otpauth://totp/");
+      expect(data.otpauthUrl).toContain(data.secret);
+      expect(data.qrCodeDataUrl).toBe("data:image/png;base64,MOCKQR");
+      expect(data.twoFactorEnabled).toBe(false);
+      // Pendente persistido CIFRADO (nunca o segredo em claro) e 2FA segue off.
+      expect(mockUserUpdate).toHaveBeenCalledWith({
+        where: { id: "usr-1" },
+        data: { pendingTwoFactorSecret: expect.stringMatching(/^enc:v1:/) },
+      });
+      const updateData = mockUserUpdate.mock.calls[0][0].data;
+      expect(updateData.pendingTwoFactorSecret).not.toBe(data.secret);
+      expect(updateData.twoFactorSecret).toBeUndefined();
+    });
+
+    it("SETUP com 2FA ja ativo -> 409 sem persistir pendente", async () => {
+      mockUserFindUnique.mockResolvedValue({
+        id: "usr-1",
+        email: "dupont@test.com",
+        fullName: "Jean Dupont",
+        twoFactorEnabled: true,
+        twoFactorSecret: "enc:v1:existente",
+        pendingTwoFactorSecret: null,
+      });
+
+      const res = createMockApiResponse();
+      await handleTwoFactor(
+        {
+          method: "POST",
+          headers: buildSetupHeaders(),
+          body: { action: "SETUP" },
+        } as unknown as NextApiRequest,
+        res
+      );
+
+      expect(res.statusCode).toBe(409);
+      expect(mockUserUpdate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("POST /api/auth/2fa acao DISABLE — codigo F8K", () => {
+    function buildDisableHeaders(): Record<string, string> {
+      const tokenService = new AuthenticationTokenService(VALID_AUTH_SECRET);
+      const token = tokenService.createSessionToken("usr-1", "dupont@test.com", 7, 0, "jti-2fa-disable");
+      let rawToken = "";
+      token.transferToken((t) => {
+        rawToken = t;
+      });
+      return {
+        host: "localhost:3000",
+        origin: "http://localhost:3000",
+        "sec-fetch-site": "same-origin",
+        cookie: `${SESSION_COOKIE_NAME}=${encodeURIComponent(rawToken)}`,
+      };
+    }
+
+    it("DISABLE com senha atual errada -> 401 + error=invalid_current_password, sem persistir", async () => {
+      mockUserFindUnique.mockResolvedValue({
+        id: "usr-1",
+        email: "dupont@test.com",
+        fullName: "Jean Dupont",
+        twoFactorEnabled: true,
+        twoFactorSecret: "enc:v1:existente",
+        pendingTwoFactorSecret: null,
+        passwordHash: hashPasswordForTest("Senha-Correta-123!"),
+        tokenVersion: 0,
+      });
+
+      const res = createMockApiResponse();
+      await handleTwoFactor(
+        {
+          method: "POST",
+          headers: buildDisableHeaders(),
+          body: { action: "DISABLE", currentPassword: "WrongPassword999!" },
+        } as unknown as NextApiRequest,
+        res
+      );
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body).toMatchObject({
+        success: false,
+        error: "invalid_current_password",
+        message: "Senha atual incorreta.",
+      });
+      expect(mockUserUpdate).not.toHaveBeenCalled();
+    });
+
+    it("POST 2FA sem sessao -> 401 de expiracao SEM o codigo F8K", async () => {
+      const res = createMockApiResponse();
+      await handleTwoFactor(
+        {
+          method: "POST",
+          headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+          body: { action: "DISABLE", currentPassword: "Senha-Correta-123!" },
+        } as unknown as NextApiRequest,
+        res
+      );
+
+      expect(res.statusCode).toBe(401);
+      expect((res.body as { error?: string }).error).toBeUndefined();
     });
   });
 });

@@ -209,4 +209,54 @@ describe("Sessões reais (jti) — /api/auth/sessions", () => {
       data: { revokedAt: expect.any(Date) },
     });
   });
+
+  it("DELETE /:id inexistente/ja revogada (ou de outro usuario) -> 404 tipado sem update", async () => {
+    primeActiveSession();
+    // findFirst escopado por {id, userId, revokedAt:null} retorna null nos tres
+    // casos — a tela M6 distingue 404 (inexistente/alheia/revogada) de 400 (atual).
+    mockSessionFindFirst.mockResolvedValue(null);
+
+    const res = createMockApiResponse();
+    await handleRevokeSession(
+      {
+        method: "DELETE",
+        headers: buildHeaders(),
+        query: { id: "sess-inexistente" },
+      } as unknown as NextApiRequest,
+      res
+    );
+
+    expect(res.statusCode).toBe(404);
+    expect(res.body).toMatchObject({ success: false });
+    expect((res.body as { message: string }).message).toContain("não encontrada ou já revogada");
+    expect(mockSessionUpdate).not.toHaveBeenCalled();
+  });
+
+  it("GET nao vaza jti/token no payload (apenas id/isCurrent/datas/IP/user-agent)", async () => {
+    primeActiveSession();
+    mockSessionFindMany.mockResolvedValue([
+      {
+        id: "sess-current",
+        jti: CURRENT_JTI,
+        userAgent: "Mozilla/5.0",
+        ip: "189.1.1.1",
+        createdAt: new Date("2026-12-01T10:00:00Z"),
+        lastSeenAt: new Date("2026-12-02T10:00:00Z"),
+        expiresAt: new Date("2026-12-30T10:00:00Z"),
+        revokedAt: null,
+      },
+    ]);
+
+    const res = createMockApiResponse();
+    await handleSessions(
+      { method: "GET", headers: buildHeaders() } as unknown as NextApiRequest,
+      res
+    );
+
+    expect(res.statusCode).toBe(200);
+    const raw = JSON.stringify(res.body);
+    expect(raw).not.toContain(CURRENT_JTI);
+    expect(raw).not.toContain("jti");
+    expect(raw).not.toContain("token");
+  });
 });

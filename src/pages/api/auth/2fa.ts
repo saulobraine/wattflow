@@ -46,6 +46,8 @@ const MAX_2FA_CONFIG_PER_USER = 8;
 interface TwoFactorResponseBody {
   success: boolean;
   message: string;
+  // F8K: codigo machine-readable aditivo (ex.: invalid_current_password).
+  error?: string;
   data?: {
     secret?: string;
     otpauthUrl?: string;
@@ -224,6 +226,8 @@ export default async function handleTwoFactor(
       if (!isPasswordValid) {
         response.status(401).json({
           success: false,
+          // F8K: aditivo (ver profile.ts) — status/message intactos.
+          error: "invalid_current_password",
           message: "Senha atual incorreta.",
         });
         return;
@@ -338,6 +342,8 @@ export default async function handleTwoFactor(
       if (!isPasswordValid) {
         response.status(401).json({
           success: false,
+          // F8K: aditivo (ver profile.ts) — status/message intactos.
+          error: "invalid_current_password",
           message: "Senha atual incorreta.",
         });
         return;

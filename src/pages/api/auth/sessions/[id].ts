@@ -9,6 +9,8 @@ import { revokeSessionById } from "../../../../infrastructure/auth/sessionRegist
 interface RevokeResponseBody {
   success: boolean;
   message: string;
+  // V9/AL-05 (F8A): codigo machine-readable do 501 unsupported.
+  error?: string;
 }
 
 /**
@@ -73,6 +75,16 @@ export default async function handleRevokeSession(
     response.status(404).json({
       success: false,
       message: "Sessão não encontrada ou já revogada.",
+    });
+    return;
+  }
+
+  if (outcome === "unsupported") {
+    // V9/AL-05 (F8A): registry sem delegate de revogacao — nunca 200 sem revogar.
+    response.status(501).json({
+      success: false,
+      error: "session_revoke_unsupported",
+      message: "Revogação de sessão não suportada pelo servidor neste momento.",
     });
     return;
   }

@@ -244,6 +244,8 @@ describe("Session revocation via tokenVersion & profile email verification (SEC-
       resMissingPwd
     );
     expect(resMissingPwd.statusCode).toBe(400);
+    // F8K: senha AUSENTE (400) nao e credencial incorreta — sem o codigo.
+    expect((resMissingPwd.body as { error?: string }).error).toBeUndefined();
     expect(mockUserUpdate).not.toHaveBeenCalled();
 
     // 2) Wrong currentPassword -> 401
@@ -270,6 +272,12 @@ describe("Session revocation via tokenVersion & profile email verification (SEC-
       resWrongPwd
     );
     expect(resWrongPwd.statusCode).toBe(401);
+    // F8K: credencial errada carrega o codigo aditivo; status/message intactos.
+    expect(resWrongPwd.body).toMatchObject({
+      success: false,
+      error: "invalid_current_password",
+      message: "Senha atual incorreta.",
+    });
     expect(mockUserUpdate).not.toHaveBeenCalled();
 
     // 3) Valid currentPassword -> 200, tokenVersion incremented, new cookie issued
@@ -322,5 +330,73 @@ describe("Session revocation via tokenVersion & profile email verification (SEC-
       })
     );
     expect(String(resValid.headers["Set-Cookie"])).toContain(`${SESSION_COOKIE_NAME}=`);
+  });
+
+  it("F8K: PATCH profile sem sessao -> 401 de expiracao SEM error=invalid_current_password", async () => {
+    const res = createMockApiResponse();
+    await handleProfile(
+      {
+        method: "PATCH",
+        headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+        body: { email: "x@wattflow.local", currentPassword: "qualquer" },
+      } as unknown as NextApiRequest,
+      res
+    );
+
+    expect(res.statusCode).toBe(401);
+    expect((res.body as { error?: string }).error).toBeUndefined();
+  });
+
+  it("F8K: change-password com senha atual errada -> 400 tipado mantendo status/mensagem", async () => {
+    const oldHash = await hashPasswordAsync("OldPassword123!");
+    const cookieV0 = buildSessionCookie("usr-cp", "cp@wattflow.local", 0);
+    mockUserFindUnique
+      .mockResolvedValueOnce({ id: "usr-cp", email: "cp@wattflow.local", tokenVersion: 0 })
+      .mockResolvedValueOnce({
+        id: "usr-cp",
+        email: "cp@wattflow.local",
+        passwordHash: oldHash,
+        tokenVersion: 0,
+      });
+
+    const res = createMockApiResponse();
+    await handleChangePassword(
+      {
+        method: "POST",
+        headers: {
+          host: "localhost:3000",
+          origin: "http://localhost:3000",
+          cookie: cookieV0,
+        },
+        body: {
+          currentPassword: "WrongPassword123!",
+          newPassword: "NewStrongPassword123!",
+        },
+      } as unknown as NextApiRequest,
+      res
+    );
+
+    expect(res.statusCode).toBe(400);
+    expect(res.body).toMatchObject({
+      success: false,
+      error: "invalid_current_password",
+      message: "A senha atual digitada está incorreta.",
+    });
+    expect(mockUserUpdate).not.toHaveBeenCalled();
+  });
+
+  it("F8K: change-password sem sessao -> 401 de expiracao SEM o codigo", async () => {
+    const res = createMockApiResponse();
+    await handleChangePassword(
+      {
+        method: "POST",
+        headers: { host: "localhost:3000", origin: "http://localhost:3000" },
+        body: { currentPassword: "x", newPassword: "NewStrongPassword123!" },
+      } as unknown as NextApiRequest,
+      res
+    );
+
+    expect(res.statusCode).toBe(401);
+    expect((res.body as { error?: string }).error).toBeUndefined();
   });
 });
