@@ -142,3 +142,61 @@ jobs:
             playwright-report/**
           retention-days: 14
           if-no-files-found: ignore
+
+  real-pg:
+    name: Real PG proof (R-M2-1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: wattflow_realpg_test
+        ports:
+          - "5432:5432"
+        options: --health-cmd "pg_isready -U user -d wattflow_realpg_test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/wattflow_realpg_test"
+      DIRECT_URL: "postgresql://user:pass@localhost:5432/wattflow_realpg_test"
+      WF_REAL_PG_URL: "postgresql://user:pass@localhost:5432/wattflow_realpg_test"
+      ENCRYPTION_KEY: "4f8a2c1e9d7b6a3f0e5c8d1a2b4c6e8f9a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d"
+      AUTH_SECRET: "ci-auth-secret-token-with-at-least-32-chars"
+      CRON_SECRET_TOKEN: "ci-cron-secret-token-with-at-least-32-chars"
+      ALLOW_PUBLIC_REGISTRATION: "true"
+      DISABLE_LOCAL_CRON: "true"
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: Gate do Postgres efêmero (espelha prep-smoke/etapa0)
+        run: |
+          case "$DATABASE_URL" in
+            *127.0.0.1:5432/wattflow_realpg_test*|*localhost:5432/wattflow_realpg_test*) ;;
+            *) echo "::error::DATABASE_URL nao aponta para o Postgres efemero deste job. Abortando antes do prisma push."; exit 1 ;;
+          esac
+          case "$WF_REAL_PG_URL" in
+            *127.0.0.1:5432/wattflow_realpg_test*|*localhost:5432/wattflow_realpg_test*)
+              echo "postgresql: 127.0.0.1 5432 /wattflow_realpg_test" ;;
+            *) echo "::error::WF_REAL_PG_URL nao aponta para o Postgres efemero deste job (prova gated ficaria skipped). Abortando."; exit 1 ;;
+          esac
+
+      - name: Prisma push no banco efêmero
+        run: npx prisma db push
+
+      - name: Prova real em Postgres (R-M2-1, SEN-12, SEN-01, idempotência)
+        run: npx vitest run src/pages/api/__tests__/realPgM2Proof.it.test.ts
