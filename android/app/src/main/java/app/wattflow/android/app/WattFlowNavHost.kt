@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import app.wattflow.android.ui.automations.AutomationsScreen
 import app.wattflow.android.ui.dashboard.DashboardScreen
 import app.wattflow.android.ui.login.LoginScreen
 import app.wattflow.android.ui.splash.SplashScreen
@@ -18,6 +19,7 @@ object WattFlowRoutes {
     const val SPLASH = "splash"
     const val LOGIN = "login"
     const val DASHBOARD = "dashboard"
+    const val AUTOMATIONS = "automations"
 }
 
 @Composable
@@ -58,6 +60,22 @@ fun WattFlowNavHost() {
                 onSessionExpired = {
                     navController.navigate(WattFlowRoutes.LOGIN) {
                         popUpTo(WattFlowRoutes.DASHBOARD) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAutomations = {
+                    navController.navigate(WattFlowRoutes.AUTOMATIONS) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.AUTOMATIONS) {
+            AutomationsScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

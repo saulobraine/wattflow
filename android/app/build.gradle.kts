@@ -9,6 +9,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.hilt)
     alias(libs.plugins.ksp)
+    alias(libs.plugins.jacoco)
 }
 
 /** Validador de origem herdado do build TWA: HTTPS, sem credenciais/caminho/query/fragmento. */
@@ -77,6 +78,7 @@ android {
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
+            enableUnitTestCoverage = true
             isMinifyEnabled = false
         }
         release {
@@ -174,4 +176,37 @@ dependencies {
     androidTestImplementation(platform(libs.compose.bom))
     androidTestImplementation(libs.compose.ui.test.junit4)
     debugImplementation(libs.compose.ui.tooling)
+}
+
+
+
+val jacocoDevDebugUnitTestReport by tasks.registering(JacocoReport::class) {
+    dependsOn("testDevDebugUnitTest")
+    reports {
+        xml.required = true
+        html.required = true
+        csv.required = false
+    }
+    val fileFilter = listOf(
+        "**/R.class",
+        "**/R\$*.class",
+        "**/BuildConfig.*",
+        "**/Manifest*.*",
+        "**/*Test*.*",
+        "**/*IT*.*"
+    )
+    val javacClasses = fileTree("$buildDir/intermediates/javac/devDebug") {
+        include("**/*.class")
+        exclude(fileFilter)
+    }
+    val kotlinClasses = fileTree("$buildDir/tmp/kotlin-classes/devDebug") {
+        include("**/*.class")
+        exclude(fileFilter)
+    }
+    sourceDirectories.from(files("src/main/java"))
+    classDirectories.from(files(javacClasses, kotlinClasses))
+    executionData.from(
+        fileTree("$buildDir/outputs/unit_test_code_coverage") { include("**/*.exec") },
+        fileTree("$buildDir/jacoco") { include("**/*.exec") }
+    )
 }

@@ -11,6 +11,7 @@ import app.wattflow.android.core.security.TokenStore
 import app.wattflow.android.core.time.SystemWattFlowClock
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
+import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.ControlApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.repository.SessionRepository
@@ -41,6 +42,9 @@ object NetworkModule {
 
     private val json: Json = Json {
         ignoreUnknownKeys = true
+        // Nulos omitidos no envio: `expectedUpdatedAt: null` seria rejeitado
+        // pelo zod do servidor (string opcional nao aceita null no M3).
+        explicitNulls = false
     }
 
     private fun normalizeBaseUrl(rawBaseUrl: String): String {
@@ -161,6 +165,12 @@ object NetworkModule {
     @Singleton
     fun provideTelemetryApi(client: OkHttpClient): TelemetryApi {
         return buildRetrofit(BuildConfig.BASE_URL, client).create(TelemetryApi::class.java)
+    }
+
+    @Provides
+    @Singleton
+    fun provideAutomationsApi(client: OkHttpClient): AutomationsApi {
+        return buildRetrofit(BuildConfig.BASE_URL, client).create(AutomationsApi::class.java)
     }
 
     @Provides

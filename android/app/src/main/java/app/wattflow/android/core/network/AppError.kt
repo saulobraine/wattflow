@@ -31,8 +31,12 @@ sealed class AppError(
     /** Validacao de formulario/servidor (400/422). */
     class Validation(message: String) : AppError(message)
 
-    /** Conflito de versao (409) - optimistic locking (SS4). `errorCode` e o campo `error` machine-readable do corpo, quando presente (N3). */
-    class Conflict409(message: String, val errorCode: String? = null) : AppError(message)
+    /** Conflito de versao (409) - optimistic locking (SS4). `errorCode` e o campo `error` machine-readable do corpo, quando presente (N3); `serverVersion` e o `data.updatedAt` atual do servidor (contrato SEN-01). */
+    class Conflict409(
+        message: String,
+        val errorCode: String? = null,
+        val serverVersion: String? = null
+    ) : AppError(message)
 
     /** HTTP 200 com `success:false` ou outro erro de negocio do servidor. */
     class BusinessFailure(message: String) : AppError(message)
@@ -72,12 +76,20 @@ private fun httpExceptionToAppError(error: HttpException): AppError {
         )
         409 -> AppError.Conflict409(
             serverMessage ?: "Conflito com o estado atual do servidor.",
-            errorCode = extractJsonStringField(body, "error")
+            errorCode = extractJsonStringField(body, "error"),
+            serverVersion = extractNestedUpdatedAt(body)
         )
         400, 422 -> AppError.Validation(serverMessage ?: "Dados inválidos.")
         in 500..599 -> AppError.Server(serverMessage ?: "Erro interno do servidor (HTTP $code).")
         else -> AppError.BusinessFailure(serverMessage ?: "Erro HTTP $code.")
     }
+}
+
+/** `data.updatedAt` do corpo 409 (versao atual do servidor); `null` quando ausente/nulo. */
+private fun extractNestedUpdatedAt(body: String): String? {
+    val match = Regex(""""data"\s*:\s*\{[^}]*"updatedAt"\s*:\s*"([^"]+)"""").find(body)
+        ?: return null
+    return match.groupValues[1]
 }
 
 private fun extractJsonStringField(body: String, field: String): String? {

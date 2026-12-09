@@ -4,9 +4,16 @@ import app.wattflow.android.core.network.TelemetrySseClient
 import app.wattflow.android.core.security.TokenStore
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
+import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.ControlApi
 import app.wattflow.android.data.remote.api.TelemetryApi
+import app.wattflow.android.data.remote.dto.AutomationsDataDto
+import app.wattflow.android.data.remote.dto.AutomationsPostRequest
+import app.wattflow.android.data.remote.dto.AutomationsPostResponseDto
+import app.wattflow.android.data.remote.dto.AutomationsResponseDto
 import app.wattflow.android.data.remote.dto.DashboardStatusResponseDto
+import app.wattflow.android.data.remote.dto.SettingsAdvancedDataDto
+import app.wattflow.android.data.remote.dto.SettingsAdvancedResponseDto
 import app.wattflow.android.data.remote.dto.StormModeDataDto
 import app.wattflow.android.data.remote.dto.StormModeRequest
 import app.wattflow.android.data.remote.dto.StormModeResponseDto
@@ -201,6 +208,76 @@ class FakeControlApi : ControlApi {
             stormDesired.add(request.isStormModeActive)
         }
         return stormHandler(request, idempotencyKey)
+    }
+}
+
+/** AutomationsApi falsa: contadores de GET/POST e registro de chaves/requisicoes. */
+class FakeAutomationsApi : AutomationsApi {
+    val getAutomationsCalls = AtomicInteger(0)
+    val getSettingsCalls = AtomicInteger(0)
+    val saveCalls = AtomicInteger(0)
+    val saveKeys = mutableListOf<String>()
+    val saveRequests = mutableListOf<AutomationsPostRequest>()
+
+    var automationsHandler: suspend () -> AutomationsResponseDto = {
+        AutomationsResponseDto(
+            success = true,
+            data = AutomationsDataDto(
+                turnOnThreshold = 90,
+                turnOffThreshold = 30,
+                isAutomationActive = true,
+                hysteresisWindowMinutes = 5,
+                updatedAt = "2030-01-01T00:00:00.000Z"
+            )
+        )
+    }
+    var settingsHandler: suspend () -> SettingsAdvancedResponseDto = {
+        SettingsAdvancedResponseDto(
+            success = true,
+            data = SettingsAdvancedDataDto(
+                updatedAt = "2030-01-01T00:00:00.000Z",
+                isAutoStormActive = false,
+                autoStormReserveThreshold = 85,
+                peakStartTime = "17:30",
+                peakEndTime = "21:00"
+            )
+        )
+    }
+    var saveHandler: suspend (AutomationsPostRequest, String) -> AutomationsPostResponseDto =
+        { request, _ ->
+            AutomationsPostResponseDto(
+                success = true,
+                message = "Automations saved successfully.",
+                data = AutomationsDataDto(
+                    turnOnThreshold = request.turnOnThreshold,
+                    turnOffThreshold = request.turnOffThreshold,
+                    isAutomationActive = request.isAutomationActive,
+                    hysteresisWindowMinutes = request.hysteresisWindowMinutes,
+                    updatedAt = "2030-01-01T00:05:00.000Z"
+                )
+            )
+        }
+
+    override suspend fun getAutomations(): AutomationsResponseDto {
+        getAutomationsCalls.incrementAndGet()
+        return automationsHandler()
+    }
+
+    override suspend fun getSettingsAdvanced(): SettingsAdvancedResponseDto {
+        getSettingsCalls.incrementAndGet()
+        return settingsHandler()
+    }
+
+    override suspend fun saveAutomations(
+        request: AutomationsPostRequest,
+        idempotencyKey: String
+    ): AutomationsPostResponseDto {
+        saveCalls.incrementAndGet()
+        synchronized(saveKeys) {
+            saveKeys.add(idempotencyKey)
+            saveRequests.add(request)
+        }
+        return saveHandler(request, idempotencyKey)
     }
 }
 

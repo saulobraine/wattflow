@@ -62,7 +62,8 @@ fun DashboardScreen(
     onSessionExpired: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: DashboardViewModel = hiltViewModel(),
-    controlViewModel: ControlViewModel = hiltViewModel()
+    controlViewModel: ControlViewModel = hiltViewModel(),
+    onOpenAutomations: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
@@ -108,6 +109,16 @@ fun DashboardScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+
+            OutlinedButton(
+                onClick = onOpenAutomations,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Abrir tela de Automações" }
+            ) {
+                Text("Automações")
             }
 
             if (uiState.isConfigured == false) {
