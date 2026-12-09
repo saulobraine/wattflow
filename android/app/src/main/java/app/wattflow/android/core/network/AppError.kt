@@ -28,8 +28,8 @@ sealed class AppError(
         message: String = "Muitas tentativas. Aguarde antes de tentar novamente."
     ) : AppError(message)
 
-    /** Validacao de formulario/servidor (400/422). */
-    class Validation(message: String) : AppError(message)
+    /** Validacao de formulario/servidor (400/422). `errorCode` = campo `error` do corpo (ex.: version_required, invalid_endpoint_region). */
+    class Validation(message: String, val errorCode: String? = null) : AppError(message)
 
     /** Conflito de versao (409) - optimistic locking (SS4). `errorCode` e o campo `error` machine-readable do corpo, quando presente (N3); `serverVersion` e o `data.updatedAt` atual do servidor (contrato SEN-01). */
     class Conflict409(
@@ -79,7 +79,10 @@ private fun httpExceptionToAppError(error: HttpException): AppError {
             errorCode = extractJsonStringField(body, "error"),
             serverVersion = extractNestedUpdatedAt(body)
         )
-        400, 422 -> AppError.Validation(serverMessage ?: "Dados inválidos.")
+        400, 422 -> AppError.Validation(
+            serverMessage ?: "Dados inválidos.",
+            errorCode = extractJsonStringField(body, "error")
+        )
         in 500..599 -> AppError.Server(serverMessage ?: "Erro interno do servidor (HTTP $code).")
         else -> AppError.BusinessFailure(serverMessage ?: "Erro HTTP $code.")
     }

@@ -5,7 +5,9 @@ import app.wattflow.android.core.security.TokenStore
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.AutomationsApi
+import app.wattflow.android.data.remote.api.AppliancesApi
 import app.wattflow.android.data.remote.api.ControlApi
+import app.wattflow.android.data.remote.api.SettingsApi
 import app.wattflow.android.data.remote.api.StatisticsApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.remote.dto.AutomationsDataDto
@@ -15,6 +17,24 @@ import app.wattflow.android.data.remote.dto.AutomationsResponseDto
 import app.wattflow.android.data.remote.dto.DashboardStatusResponseDto
 import app.wattflow.android.data.remote.dto.SettingsAdvancedDataDto
 import app.wattflow.android.data.remote.dto.SettingsAdvancedResponseDto
+import app.wattflow.android.data.remote.dto.ApplianceBatchToggleRequestDto
+import app.wattflow.android.data.remote.dto.ApplianceCreateRequestDto
+import app.wattflow.android.data.remote.dto.ApplianceDto
+import app.wattflow.android.data.remote.dto.ApplianceMutationResponseDto
+import app.wattflow.android.data.remote.dto.AppliancesDataDto
+import app.wattflow.android.data.remote.dto.AppliancesGetResponseDto
+import app.wattflow.android.data.remote.dto.BatteryHealthDataDto
+import app.wattflow.android.data.remote.dto.BatteryHealthResponseDto
+import app.wattflow.android.data.remote.dto.DiscoverDeviceDto
+import app.wattflow.android.data.remote.dto.DiscoverRequestDto
+import app.wattflow.android.data.remote.dto.DiscoverResponseDto
+import app.wattflow.android.data.remote.dto.SettingsDataDto
+import app.wattflow.android.data.remote.dto.SettingsGetResponseDto
+import app.wattflow.android.data.remote.dto.SettingsPostRequestDto
+import app.wattflow.android.data.remote.dto.SettingsPostResponseDto
+import app.wattflow.android.data.remote.dto.SettingsVersionDataDto
+import app.wattflow.android.data.remote.dto.TestNotificationRequestDto
+import app.wattflow.android.data.remote.dto.TestNotificationResponseDto
 import app.wattflow.android.data.remote.dto.HistoryPointDto
 import app.wattflow.android.data.remote.dto.HistoryResponseDto
 import app.wattflow.android.data.remote.dto.HistorySummaryDto
@@ -444,5 +464,207 @@ class FakeTelemetrySseClient : TelemetrySseClient {
 
     fun fail(error: Throwable) {
         lastListener?.onFailure(error)
+    }
+}
+
+/** Ajustes M5: handlers reconfiguraveis + requests/chaves registrados. */
+class FakeSettingsApi : SettingsApi {
+    val getCalls = AtomicInteger(0)
+    val saveCalls = AtomicInteger(0)
+    val discoverCalls = AtomicInteger(0)
+    val testCalls = AtomicInteger(0)
+    val healthCalls = AtomicInteger(0)
+    val saveKeys = mutableListOf<String>()
+    val saveRequests = mutableListOf<SettingsPostRequestDto>()
+    val discoverRequests = mutableListOf<DiscoverRequestDto>()
+    val testRequests = mutableListOf<TestNotificationRequestDto>()
+
+    var getHandler: suspend () -> SettingsGetResponseDto = {
+        SettingsGetResponseDto(
+            success = true,
+            data = SettingsDataDto(
+                ecoflowEndpointRegion = "https://api.ecoflow.com",
+                ecoflowAccessKey = "AK-TESTE",
+                hasEcoflowAccessSecret = true,
+                ecoflowAccessSecretMasked = "••••ABCD",
+                ecoflowSerialNumber = "SN-ANTIGO-1111",
+                hasTelegramBotToken = true,
+                telegramBotTokenMasked = "••••WXYZ",
+                telegramChatId = "12345",
+                hasWhatsappApiKey = false,
+                whatsappPhoneNumber = "+5511999999999",
+                isNotificationActive = true,
+                energyCostPerKwh = 0.92,
+                currencySymbol = "R$",
+                batteryCapacityWh = 5120,
+                totalCapexBrl = 4500.0,
+                updatedAt = "2030-01-01T00:00:00.000Z"
+            )
+        )
+    }
+
+    var saveHandler: suspend (SettingsPostRequestDto, String) -> SettingsPostResponseDto =
+        { _, _ ->
+            SettingsPostResponseDto(
+                success = true,
+                data = SettingsVersionDataDto(updatedAt = "2030-01-01T01:00:00.000Z")
+            )
+        }
+
+    var discoverHandler: suspend (DiscoverRequestDto) -> DiscoverResponseDto = {
+        DiscoverResponseDto(
+            success = true,
+            message = "2 dispositivo(s) encontrado(s) na conta EcoFlow.",
+            devices = listOf(
+                DiscoverDeviceDto(
+                    sn = "SN-NOVO-2222",
+                    deviceName = "Delta 2",
+                    productName = "DELTA 2",
+                    online = 1
+                ),
+                DiscoverDeviceDto(
+                    sn = "SN-OUTRO-3333",
+                    deviceName = "River 2",
+                    productName = "RIVER 2",
+                    online = 0
+                )
+            ),
+            count = 2
+        )
+    }
+
+    var testNotificationHandler: suspend (TestNotificationRequestDto) -> TestNotificationResponseDto =
+        { request ->
+            TestNotificationResponseDto(
+                success = true,
+                message = "Notificação de teste enviada.",
+                channel = request.channel
+            )
+        }
+
+    var batteryHealthHandler: suspend () -> BatteryHealthResponseDto = {
+        BatteryHealthResponseDto(
+            success = true,
+            data = BatteryHealthDataDto(
+                currentTempCelsius = 27.5,
+                thermalRiskLevel = "OPTIMAL",
+                bmsSohPercentage = 98.0,
+                bmsCycleCount = 42,
+                voltageVolts = null,
+                amperageAmps = null,
+                powerWatts = null
+            )
+        )
+    }
+
+    override suspend fun getSettings(): SettingsGetResponseDto {
+        getCalls.incrementAndGet()
+        return getHandler()
+    }
+
+    override suspend fun saveSettings(
+        request: SettingsPostRequestDto,
+        idempotencyKey: String
+    ): SettingsPostResponseDto {
+        saveCalls.incrementAndGet()
+        synchronized(saveKeys) { saveKeys.add(idempotencyKey) }
+        synchronized(saveRequests) { saveRequests.add(request) }
+        return saveHandler(request, idempotencyKey)
+    }
+
+    override suspend fun discoverDevices(request: DiscoverRequestDto): DiscoverResponseDto {
+        discoverCalls.incrementAndGet()
+        synchronized(discoverRequests) { discoverRequests.add(request) }
+        return discoverHandler(request)
+    }
+
+    override suspend fun testNotification(
+        request: TestNotificationRequestDto
+    ): TestNotificationResponseDto {
+        testCalls.incrementAndGet()
+        synchronized(testRequests) { testRequests.add(request) }
+        return testNotificationHandler(request)
+    }
+
+    override suspend fun getBatteryHealth(): BatteryHealthResponseDto {
+        healthCalls.incrementAndGet()
+        return batteryHealthHandler()
+    }
+}
+
+/** Cargas M5: lista + totais do servidor, mutacoes contadas. */
+class FakeAppliancesApi : AppliancesApi {
+    val getCalls = AtomicInteger(0)
+    val createCalls = AtomicInteger(0)
+    val toggleCalls = AtomicInteger(0)
+    val deleteCalls = AtomicInteger(0)
+    val toggleRequests = mutableListOf<ApplianceBatchToggleRequestDto>()
+    val deleteIds = mutableListOf<String>()
+
+    var getHandler: suspend () -> AppliancesGetResponseDto = {
+        AppliancesGetResponseDto(
+            success = true,
+            data = AppliancesDataDto(
+                appliances = listOf(
+                    ApplianceDto(
+                        id = "app-1",
+                        name = "Geladeira",
+                        category = "ESSENTIAL",
+                        averageWatts = 150,
+                        isActiveInSimulation = true
+                    ),
+                    ApplianceDto(
+                        id = "app-2",
+                        name = "Ar-condicionado",
+                        category = "HEAVY",
+                        averageWatts = 900,
+                        isActiveInSimulation = true
+                    )
+                ),
+                totalSimulatedWatts = 1050.0,
+                simulatedRuntimeMinutes = 210.0,
+                formattedSimulatedRuntime = "3h 30min",
+                batteryCapacityWh = 5120,
+                batteryPercentage = 80.0
+            )
+        )
+    }
+
+    var createHandler: suspend (ApplianceCreateRequestDto) -> ApplianceMutationResponseDto = {
+        ApplianceMutationResponseDto(success = true)
+    }
+
+    var toggleHandler: suspend (ApplianceBatchToggleRequestDto) -> ApplianceMutationResponseDto = {
+        ApplianceMutationResponseDto(success = true)
+    }
+
+    var deleteHandler: suspend (String) -> ApplianceMutationResponseDto = {
+        ApplianceMutationResponseDto(success = true)
+    }
+
+    override suspend fun getAppliances(): AppliancesGetResponseDto {
+        getCalls.incrementAndGet()
+        return getHandler()
+    }
+
+    override suspend fun createAppliance(
+        request: ApplianceCreateRequestDto
+    ): ApplianceMutationResponseDto {
+        createCalls.incrementAndGet()
+        return createHandler(request)
+    }
+
+    override suspend fun toggleAppliances(
+        request: ApplianceBatchToggleRequestDto
+    ): ApplianceMutationResponseDto {
+        toggleCalls.incrementAndGet()
+        synchronized(toggleRequests) { toggleRequests.add(request) }
+        return toggleHandler(request)
+    }
+
+    override suspend fun deleteAppliance(id: String): ApplianceMutationResponseDto {
+        deleteCalls.incrementAndGet()
+        synchronized(deleteIds) { deleteIds.add(id) }
+        return deleteHandler(id)
     }
 }

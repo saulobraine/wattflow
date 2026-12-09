@@ -96,6 +96,15 @@ class DashboardViewModel @Inject constructor(
         telemetryRepository.retryNow()
     }
 
+    /**
+     * F7O: ao (re)entrar, um poll imediato — configuracao criada fora desta
+     * tela (wizard de Ajustes ou seed via API) reflete no card BYOK sem
+     * esperar o ciclo normal de polling.
+     */
+    fun onScreenEntered() {
+        telemetryRepository.pollNow()
+    }
+
     fun logout() {
         viewModelScope.launch {
             sessionRepository.logout()

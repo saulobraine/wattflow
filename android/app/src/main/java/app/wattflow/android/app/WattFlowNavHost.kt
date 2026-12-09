@@ -8,6 +8,8 @@ import app.wattflow.android.ui.automations.AutomationsScreen
 import app.wattflow.android.ui.dashboard.DashboardScreen
 import app.wattflow.android.ui.login.LoginScreen
 import app.wattflow.android.ui.splash.SplashScreen
+import app.wattflow.android.ui.appliances.AppliancesScreen
+import app.wattflow.android.ui.settings.SettingsScreen
 import app.wattflow.android.ui.statistics.StatisticsScreen
 
 /**
@@ -22,6 +24,8 @@ object WattFlowRoutes {
     const val DASHBOARD = "dashboard"
     const val AUTOMATIONS = "automations"
     const val STATISTICS = "statistics"
+    const val SETTINGS = "settings"
+    const val APPLIANCES = "appliances"
 }
 
 @Composable
@@ -72,6 +76,38 @@ fun WattFlowNavHost() {
                 },
                 onOpenStatistics = {
                     navController.navigate(WattFlowRoutes.STATISTICS) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenSettings = {
+                    navController.navigate(WattFlowRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.SETTINGS) {
+            SettingsScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(navController.graph.id) { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onOpenAppliances = {
+                    navController.navigate(WattFlowRoutes.APPLIANCES) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.APPLIANCES) {
+            AppliancesScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

@@ -60,6 +60,21 @@ object PtBrFormatters {
         return format.format(value)
     }
 
+    fun celsius(value: Double?): String {
+        if (value == null) return MISSING
+        return "${number(value, 1)} °C"
+    }
+
+    fun volts(value: Double?): String {
+        if (value == null) return MISSING
+        return "${number(value, 1)} V"
+    }
+
+    fun amps(value: Double?): String {
+        if (value == null) return MISSING
+        return "${number(value, 1)} A"
+    }
+
     fun integer(value: Int?): String {
         if (value == null) return MISSING
         return NumberFormat.getIntegerInstance(ptBr).format(value)

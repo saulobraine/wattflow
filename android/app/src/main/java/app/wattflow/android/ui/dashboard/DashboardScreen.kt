@@ -64,7 +64,8 @@ fun DashboardScreen(
     viewModel: DashboardViewModel = hiltViewModel(),
     controlViewModel: ControlViewModel = hiltViewModel(),
     onOpenAutomations: () -> Unit = {},
-    onOpenStatistics: () -> Unit = {}
+    onOpenStatistics: () -> Unit = {},
+    onOpenSettings: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
@@ -74,6 +75,11 @@ fun DashboardScreen(
         if (sessionState is SessionState.Unauthenticated) {
             onSessionExpired()
         }
+    }
+
+    // F7O: ao (re)entrar, um poll imediato — o card BYOK nao fica stale.
+    LaunchedEffect(Unit) {
+        viewModel.onScreenEntered()
     }
 
     Scaffold(
@@ -132,11 +138,28 @@ fun DashboardScreen(
                 Text("Estatísticas")
             }
 
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Abrir Ajustes" }
+            ) {
+                Text("Ajustes")
+            }
+
             if (uiState.isConfigured == false) {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                // M5/B1: o banner deixa de ser so informativo e navega para
+                // os Ajustes (wizard BYOK) — nao ha mais botao morto aqui.
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .semantics { contentDescription = "Abrir Ajustes para configurar a estação" },
+                    onClick = onOpenSettings
+                ) {
                     Text(
                         text = "Sua estação ainda não foi configurada. " +
-                            "A configuração guiada chega na etapa de ajustes.",
+                            "Toque para configurar em Ajustes.",
                         style = MaterialTheme.typography.bodyMedium,
                         modifier = Modifier.padding(16.dp)
                     )
