@@ -86,6 +86,9 @@ private class FakeAuthApi : AuthApi {
     override suspend fun logoutDevice(): LogoutDeviceResponse =
         throw UnsupportedOperationException("não usado neste teste")
 
+    override suspend fun logoutAll(): LogoutDeviceResponse =
+        throw UnsupportedOperationException("não usado neste teste")
+
     override suspend fun me(): MeResponse =
         throw UnsupportedOperationException("não usado neste teste")
 

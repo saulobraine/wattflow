@@ -6,6 +6,7 @@ import app.wattflow.android.core.network.AppError
 import app.wattflow.android.core.network.toAppError
 import app.wattflow.android.core.time.WattFlowClock
 import app.wattflow.android.data.remote.api.ControlApi
+import app.wattflow.android.data.remote.api.SyncApi
 import app.wattflow.android.data.remote.dto.StormModeRequest
 import app.wattflow.android.data.remote.dto.TestControlRequest
 import app.wattflow.android.data.repository.SessionRepository
@@ -69,12 +70,22 @@ sealed interface StormControlState {
     data class Failed(val desired: Boolean, val message: String, val retryable: Boolean) : StormControlState
 }
 
+/** Sync manual sob demanda (M6 hardening): executa um ciclo no servidor. */
+sealed interface SyncUiState {
+    data object Idle : SyncUiState
+    data object Running : SyncUiState
+    data class Done(val message: String) : SyncUiState
+    data class Failed(val message: String) : SyncUiState
+    data class RateLimited(val untilMs: Long) : SyncUiState
+}
+
 data class ControlUiState(
     val ac: AcControlState = AcControlState.Idle,
     val storm: StormControlState = StormControlState.Idle,
     /** Espelho somente-leitura do ultimo dashboard-status (rotulo do botao). */
     val stormActive: Boolean? = null,
-    val isBusy: Boolean = false
+    val isBusy: Boolean = false,
+    val sync: SyncUiState = SyncUiState.Idle
 )
 
 /**
@@ -95,7 +106,8 @@ class ControlViewModel @Inject constructor(
     private val telemetryRepository: TelemetryRepository,
     private val sessionRepository: SessionRepository,
     private val clock: WattFlowClock,
-    private val idGenerator: () -> String
+    private val idGenerator: () -> String,
+    private val syncApi: SyncApi
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(ControlUiState())
@@ -116,6 +128,75 @@ class ControlViewModel @Inject constructor(
                 _uiState.update { it.copy(stormActive = data.isStormModeActive) }
             }
         }
+    }
+
+    private val syncInFlight = AtomicBoolean(false)
+
+    /**
+     * Sync manual (M6): POST /api/sync com o Bearer do usuario — um GET de
+     * efeitos, sem escrita local nem fila. Sucesso so apos a resposta; o
+     * detalhe exibido e o `detailMessage`/`actionTaken` do servidor.
+     */
+    fun syncNow() {
+        val current = _uiState.value.sync
+        if (current is SyncUiState.RateLimited && clock.nowMs() < current.untilMs) return
+        if (!syncInFlight.compareAndSet(false, true)) return
+        _uiState.update { it.copy(sync = SyncUiState.Running) }
+        viewModelScope.launch {
+            try {
+                val response = syncApi.syncNow()
+                if (!response.success) {
+                    _uiState.update {
+                        it.copy(
+                            sync = SyncUiState.Failed(
+                                response.message ?: "O servidor recusou a sincronização."
+                            )
+                        )
+                    }
+                    return@launch
+                }
+                val detail = response.data?.detailMessage
+                    ?: response.data?.actionTaken
+                    ?: response.message
+                    ?: "Sincronização concluída."
+                _uiState.update { it.copy(sync = SyncUiState.Done(detail)) }
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (error: Exception) {
+                val appError = error.toAppError()
+                when (appError) {
+                    is AppError.Unauthorized -> {
+                        sessionRepository.clearSession()
+                        _uiState.update {
+                            it.copy(
+                                sync = SyncUiState.Failed(
+                                    appError.message ?: "Sessão expirada."
+                                )
+                            )
+                        }
+                    }
+                    is AppError.RateLimited -> {
+                        val until =
+                            clock.nowMs() + (appError.retryAfterSeconds ?: 60) * 1000L
+                        _uiState.update { it.copy(sync = SyncUiState.RateLimited(until)) }
+                    }
+                    else -> _uiState.update {
+                        it.copy(
+                            sync = SyncUiState.Failed(
+                                appError.message ?: "Não foi possível sincronizar."
+                            )
+                        )
+                    }
+                }
+            } finally {
+                syncInFlight.set(false)
+            }
+        }
+    }
+
+    fun dismissSync() {
+        if (syncInFlight.get()) return
+        _uiState.update { it.copy(sync = SyncUiState.Idle) }
     }
 
     // ---------- Test-control AC (N3: palavra tipada) ----------
@@ -201,6 +282,9 @@ class ControlViewModel @Inject constructor(
                     return@launch
                 }
                 _uiState.update { it.copy(ac = AcControlState.AwaitingReadback(target)) }
+                // R-M5-4 (M6): em LIVE o loop periodico nao polla — forca a
+                // leitura que alimenta o readback (mesmo desenho do storm).
+                telemetryRepository.pollNow()
                 if (baselineUpdatedAt == null) {
                     // N2: sem snapshot de referencia, nenhum readback pode ser
                     // distinguido de um estado previo - nao-confirmado explicito.

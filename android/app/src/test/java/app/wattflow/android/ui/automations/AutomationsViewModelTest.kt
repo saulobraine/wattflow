@@ -1,5 +1,6 @@
 package app.wattflow.android.ui.automations
 
+import app.wattflow.android.data.remote.dto.AdvancedDto
 import app.wattflow.android.data.remote.dto.AutomationsDataDto
 import app.wattflow.android.data.remote.dto.AutomationsPostRequest
 import app.wattflow.android.data.remote.dto.AutomationsPostResponseDto
@@ -17,6 +18,8 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
@@ -82,6 +85,51 @@ class AutomationsViewModelTest {
                 raw
             )
         )
+    }
+
+    // F8B/R-M5-1 — nivel de fio: campo advanced deliberadamente IGUAL ao
+    // default do DTO precisa estar no corpo (com encodeDefaults=false ele
+    // sumiria e o servidor manteria o valor antigo). Config de Json igual a
+    // do app (NetworkModule:46-51), replicada com o mesmo acoplamento do
+    // CT de fio do toggle (F7L).
+    @Test
+    fun advanced_campo_igual_ao_default_presente_no_fio() {
+        val appJson = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+        }
+        val body = appJson.encodeToString(
+            AutomationsPostRequest(
+                turnOnThreshold = 90,
+                turnOffThreshold = 30,
+                isAutomationActive = true,
+                advanced = AdvancedDto()
+            )
+        )
+        assertTrue("peakStartTime default sumiu do fio: $body", body.contains("\"peakStartTime\":\"17:30\""))
+        assertTrue(body.contains("\"autoStormReserveThreshold\":85"))
+        assertTrue(body.contains("\"isAutoStormActive\":false"))
+        assertTrue(body.contains("\"minAcChargingWatts\":200"))
+        assertTrue(body.contains("\"maxAdaptiveThreshold\":60"))
+    }
+
+    // F8B: o @EncodeDefault(ALWAYS) nao pode mudar o decode — campo ausente
+    // no GET continua aplicando o default espelhado do servidor (N4).
+    @Test
+    fun advanced_decode_ausente_aplica_default_espelhado() {
+        val appJson = Json {
+            ignoreUnknownKeys = true
+            explicitNulls = false
+        }
+        val decoded = appJson.decodeFromString<AdvancedDto>(
+            """{"peakStartTime":"18:00","autoStormReserveThreshold":70}"""
+        )
+        assertEquals("18:00", decoded.peakStartTime)
+        assertEquals(70, decoded.autoStormReserveThreshold)
+        assertEquals(false, decoded.isAutoStormActive)
+        assertEquals(200, decoded.minAcChargingWatts)
+        assertEquals("21:00", decoded.peakEndTime)
+        assertEquals(null, decoded.intermediateStartTime)
     }
 
     @Test

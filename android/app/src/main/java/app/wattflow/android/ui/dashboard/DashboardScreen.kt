@@ -65,7 +65,8 @@ fun DashboardScreen(
     controlViewModel: ControlViewModel = hiltViewModel(),
     onOpenAutomations: () -> Unit = {},
     onOpenStatistics: () -> Unit = {},
-    onOpenSettings: () -> Unit = {}
+    onOpenSettings: () -> Unit = {},
+    onOpenProfile: () -> Unit = {}
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val sessionState by viewModel.sessionState.collectAsStateWithLifecycle()
@@ -146,6 +147,51 @@ fun DashboardScreen(
                     .semantics { contentDescription = "Abrir Ajustes" }
             ) {
                 Text("Ajustes")
+            }
+
+            OutlinedButton(
+                onClick = onOpenProfile,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Abrir Perfil e segurança" }
+            ) {
+                Text("Perfil e segurança")
+            }
+
+            OutlinedButton(
+                onClick = controlViewModel::syncNow,
+                enabled = controlState.sync !is SyncUiState.Running,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 48.dp)
+                    .semantics { contentDescription = "Sincronizar agora com o servidor" }
+            ) {
+                Text(
+                    if (controlState.sync is SyncUiState.Running) {
+                        "Sincronizando…"
+                    } else {
+                        "Sincronizar agora"
+                    }
+                )
+            }
+            when (val sync = controlState.sync) {
+                is SyncUiState.Done -> Text(
+                    text = sync.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                is SyncUiState.Failed -> Text(
+                    text = sync.message,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+                is SyncUiState.RateLimited -> Text(
+                    text = "Sincronização limitada pelo servidor. Tente novamente em instantes.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                else -> Unit
             }
 
             if (uiState.isConfigured == false) {

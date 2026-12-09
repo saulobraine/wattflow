@@ -9,6 +9,7 @@ import app.wattflow.android.ui.dashboard.DashboardScreen
 import app.wattflow.android.ui.login.LoginScreen
 import app.wattflow.android.ui.splash.SplashScreen
 import app.wattflow.android.ui.appliances.AppliancesScreen
+import app.wattflow.android.ui.profile.ProfileScreen
 import app.wattflow.android.ui.settings.SettingsScreen
 import app.wattflow.android.ui.statistics.StatisticsScreen
 
@@ -26,6 +27,7 @@ object WattFlowRoutes {
     const val STATISTICS = "statistics"
     const val SETTINGS = "settings"
     const val APPLIANCES = "appliances"
+    const val PROFILE = "profile"
 }
 
 @Composable
@@ -81,6 +83,22 @@ fun WattFlowNavHost() {
                 },
                 onOpenSettings = {
                     navController.navigate(WattFlowRoutes.SETTINGS) {
+                        launchSingleTop = true
+                    }
+                },
+                onOpenProfile = {
+                    navController.navigate(WattFlowRoutes.PROFILE) {
+                        launchSingleTop = true
+                    }
+                }
+            )
+        }
+        composable(WattFlowRoutes.PROFILE) {
+            ProfileScreen(
+                onBack = { navController.popBackStack() },
+                onSessionExpired = {
+                    navController.navigate(WattFlowRoutes.LOGIN) {
+                        popUpTo(navController.graph.id) { inclusive = true }
                         launchSingleTop = true
                     }
                 }

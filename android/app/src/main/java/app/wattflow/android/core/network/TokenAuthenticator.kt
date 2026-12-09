@@ -20,6 +20,10 @@ import okhttp3.Route
  * o refresh guardado e sem sinalizar — rede instável nunca desloga.
  * Ordem anti-kill: persiste o refresh sucessor antes do access em memória.
  *
+ * Desamplificacao F8L: 401 com `error:"invalid_current_password"` (senha
+ * digitada errada, codigo F8K) nao renova nem repete; e qualquer cadeia ja
+ * repetida uma vez (priorResponse) nao renova de novo — no maximo 1 replay.
+ *
  * O [refreshApi] deve ser criado com cliente OkHttp *sem* este authenticator
  * (instância separada no grafo Hilt) para nunca recursar.
  */
@@ -32,14 +36,19 @@ class TokenAuthenticator(
     private val refreshLock = Any()
 
     override fun authenticate(route: Route?, response: Response): Request? {
-        var priorCount = 0
-        var prior: Response? = response
-        while (prior != null) {
-            priorCount++
-            if (priorCount > MAX_AUTH_ATTEMPTS) {
-                return null
-            }
-            prior = prior.priorResponse
+        // Teto anti-loop (F8L): no massimo UMA repeticao por cadeia. Um 401
+        // que ja chegou via replay nosso (priorResponse presente) nao renova
+        // de novo — o 401 final propaga ao caller. Fecha o x4 mesmo para
+        // 401s sem codigo, sem heuristica de rota.
+        if (response.priorResponse != null) {
+            return null
+        }
+
+        // 401 de credencial digitada (F8L/F8K): senha errada NAO e sessao
+        // expirada. Sem renovar, sem repetir, sem limpar — a resposta
+        // original segue ao caller, que nomeia o erro do servidor.
+        if (isWrongCurrentPassword(response)) {
+            return null
         }
 
         val originalRequest = response.request
@@ -97,6 +106,22 @@ class TokenAuthenticator(
         }
     }
 
+    /**
+     * Le o campo `error` do 401 via peek limitado (nunca consome nem loga o
+     * corpo). Parse tolerante: sem corpo/campo/codigo → false (comportamento
+     * atual: renova e repete 1x).
+     */
+    private fun isWrongCurrentPassword(response: Response): Boolean {
+        val body = try {
+            response.peekBody(MAX_PEEK_BYTES).string()
+        } catch (error: Exception) {
+            return false
+        }
+        val match = Regex(""""error"\s*:\s*"((?:\\.|[^"\\])*)"""").find(body)
+            ?: return false
+        return match.groupValues[1] == "invalid_current_password"
+    }
+
     private fun retryWith(original: Request, accessToken: String): Request {
         return original.newBuilder()
             .header("Authorization", "Bearer $accessToken")
@@ -104,6 +129,6 @@ class TokenAuthenticator(
     }
 
     private companion object {
-        const val MAX_AUTH_ATTEMPTS = 3
+        const val MAX_PEEK_BYTES = 8_192L
     }
 }

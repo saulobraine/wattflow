@@ -2,12 +2,15 @@ package app.wattflow.android.ui.dashboard
 
 import app.wattflow.android.data.remote.dto.DashboardStatusDto
 import app.wattflow.android.data.remote.dto.DashboardStatusResponseDto
+import app.wattflow.android.data.remote.dto.SyncResponseDto
+import app.wattflow.android.data.remote.dto.SyncResultDto
 import app.wattflow.android.data.remote.dto.TestControlResponseDto
 import app.wattflow.android.data.repository.SessionRepository
 import app.wattflow.android.data.repository.TelemetryRepository
 import app.wattflow.android.support.FakeAuthApi
 import app.wattflow.android.support.FakeClock
 import app.wattflow.android.support.FakeControlApi
+import app.wattflow.android.support.FakeSyncApi
 import app.wattflow.android.support.FakeTelemetryApi
 import app.wattflow.android.support.FakeTelemetrySseClient
 import app.wattflow.android.support.FakeTokenStore
@@ -50,7 +53,8 @@ class ControlViewModelTest {
         val telemetryRepository: TelemetryRepository,
         val sse: FakeTelemetrySseClient,
         val clock: FakeClock,
-        val telemetryApi: FakeTelemetryApi
+        val telemetryApi: FakeTelemetryApi,
+        val syncApi: FakeSyncApi
     )
 
     private fun dashboard(
@@ -72,7 +76,8 @@ class ControlViewModelTest {
 
     private fun newHarness(
         scope: TestScope,
-        controlApi: FakeControlApi
+        controlApi: FakeControlApi,
+        syncApi: FakeSyncApi = FakeSyncApi()
     ): Harness {
         val clock = FakeClock()
         val store = FakeTokenStore().apply {
@@ -101,9 +106,10 @@ class ControlViewModelTest {
             telemetryRepository = telemetryRepository,
             sessionRepository = sessionRepository,
             clock = clock,
-            idGenerator = { "key-${++keyCounter}" }
+            idGenerator = { "key-${++keyCounter}" },
+            syncApi = syncApi
         )
-        return Harness(viewModel, telemetryRepository, sse, clock, telemetryApi)
+        return Harness(viewModel, telemetryRepository, sse, clock, telemetryApi, syncApi)
     }
 
     private fun emitAcEnabled(sse: FakeTelemetrySseClient, enabled: Boolean) {
@@ -405,6 +411,156 @@ class ControlViewModelTest {
         )
 
         harness.telemetryRepository.stop()
+    }
+
+    @Test
+    fun ac_readback_em_live_forca_pollNow_e_confirma_so_com_leitura_nova() = runTest {
+        // M6/R-M5-4: em LIVE o loop nao polla; o POST 200 forca pollNow()
+        // (oraculo = dashboardCalls +1 sem tick de 5s) e a confirmacao so
+        // vem de leitura realmente nova com o AC no estado desejado — o DTO
+        // de poll nao carrega o campo AC, logo o SSE seguinte confirma.
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val controlApi = FakeControlApi()
+        val harness = newHarness(this, controlApi)
+        runCurrent()
+
+        emitAcEnabled(harness.sse, enabled = false)
+        runCurrent()
+        assertEquals(
+            app.wattflow.android.data.repository.ConnectionStatus.LIVE,
+            harness.telemetryRepository.state.value.status
+        )
+        assertEquals(1, harness.telemetryApi.dashboardCalls.get())
+
+        val vm = harness.viewModel
+        vm.openAcConfirmation(AcTarget.ON)
+        vm.confirmAcWord("LIGAR")
+        runCurrent()
+
+        assertEquals(1, controlApi.testCalls.get())
+        assertEquals(2, harness.telemetryApi.dashboardCalls.get())
+        assertTrue(vm.uiState.value.ac is AcControlState.AwaitingReadback)
+
+        harness.sse.emit(
+            "telemetry",
+            """{"batteryPercentage":50,"solarInputWatts":100,"outputWatts":50,""" +
+                """"isAcOutputEnabled":true,"updatedAt":"2030-01-01T00:03:00.000Z"}"""
+        )
+        runCurrent()
+
+        val confirmed = vm.uiState.value.ac as AcControlState.Confirmed
+        assertEquals(AcTarget.ON, confirmed.target)
+        assertTrue(!vm.uiState.value.isBusy)
+
+        harness.telemetryRepository.stop()
+    }
+
+    @Test
+    fun sync_manual_sucesso_exibe_o_detalhe_do_servidor() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val syncApi = FakeSyncApi()
+        val harness = newHarness(this, FakeControlApi(), syncApi)
+        runCurrent()
+
+        harness.viewModel.syncNow()
+        harness.viewModel.syncNow()
+        runCurrent()
+
+        assertEquals(1, syncApi.calls.get())
+        val done = harness.viewModel.uiState.value.sync as SyncUiState.Done
+        assertEquals("Ciclo executado com sucesso.", done.message)
+
+        harness.telemetryRepository.stop()
+    }
+
+    @Test
+    fun sync_manual_recusa_200_success_false_vira_falha_nomeada() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val syncApi = FakeSyncApi().apply {
+            handler = {
+                SyncResponseDto(success = false, message = "Estação não configurada.")
+            }
+        }
+        val harness = newHarness(this, FakeControlApi(), syncApi)
+        runCurrent()
+
+        harness.viewModel.syncNow()
+        runCurrent()
+
+        val failed = harness.viewModel.uiState.value.sync as SyncUiState.Failed
+        assertEquals("Estação não configurada.", failed.message)
+
+        harness.telemetryRepository.stop()
+    }
+
+    @Test
+    fun sync_manual_429_respeita_a_janela_e_libera_depois() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val syncApi = FakeSyncApi().apply {
+            handler = { throw syncRateLimitedHttp() }
+        }
+        val harness = newHarness(this, FakeControlApi(), syncApi)
+        runCurrent()
+
+        harness.viewModel.syncNow()
+        runCurrent()
+
+        val limited = harness.viewModel.uiState.value.sync as SyncUiState.RateLimited
+        assertEquals(harness.clock.nowMs() + 30_000L, limited.untilMs)
+        assertEquals(1, syncApi.calls.get())
+
+        // Dentro da janela: toque nao emite POST.
+        harness.viewModel.syncNow()
+        runCurrent()
+        assertEquals(1, syncApi.calls.get())
+
+        // Apos a janela: sincroniza de novo (agora com sucesso).
+        syncApi.handler = {
+            SyncResponseDto(success = true, data = SyncResultDto(detailMessage = "ok"))
+        }
+        harness.clock.advanceMs(31_000)
+        harness.viewModel.syncNow()
+        runCurrent()
+        assertEquals(2, syncApi.calls.get())
+        assertTrue(harness.viewModel.uiState.value.sync is SyncUiState.Done)
+
+        harness.telemetryRepository.stop()
+    }
+
+    @Test
+    fun sync_manual_offline_vira_falha_sem_tocar_a_sessao() = runTest {
+        Dispatchers.setMain(StandardTestDispatcher(testScheduler))
+        val syncApi = FakeSyncApi().apply {
+            handler = { throw IOException("sem rota") }
+        }
+        val harness = newHarness(this, FakeControlApi(), syncApi)
+        runCurrent()
+
+        harness.viewModel.syncNow()
+        runCurrent()
+
+        val failed = harness.viewModel.uiState.value.sync as SyncUiState.Failed
+        assertEquals("Sem conexão com o servidor.", failed.message)
+
+        harness.telemetryRepository.stop()
+    }
+
+    private fun syncRateLimitedHttp(): HttpException {
+        val body = "{\"success\":false,\"message\":\"Muitas sincronizações.\"}"
+        val raw = okhttp3.Response.Builder()
+            .request(okhttp3.Request.Builder().url("http://127.0.0.1/api/sync").build())
+            .protocol(okhttp3.Protocol.HTTP_1_1)
+            .code(429)
+            .message("Too Many Requests")
+            .header("Retry-After", "30")
+            .body(body.toResponseBody("application/json".toMediaType()))
+            .build()
+        return HttpException(
+            RetrofitResponse.error<SyncResponseDto>(
+                body.toResponseBody("application/json".toMediaType()),
+                raw
+            )
+        )
     }
 
     private fun rateLimitedHttp(): HttpException {

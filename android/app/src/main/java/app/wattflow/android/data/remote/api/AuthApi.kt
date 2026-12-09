@@ -39,6 +39,15 @@ interface AuthApi {
     @POST("api/auth/logout-device")
     suspend fun logoutDevice(): LogoutDeviceResponse
 
+    /**
+     * Logout global (M6): POST /api/auth/logout incrementa o tokenVersion do
+     * usuario no servidor — invalida TODAS as sessoes (web e mobile). Aceita
+     * Bearer (CSRF so vale para cookie). Sucesso deve ser seguido de
+     * `SessionRepository.clearSession()` local.
+     */
+    @POST("api/auth/logout")
+    suspend fun logoutAll(): LogoutDeviceResponse
+
     @GET("api/auth/me")
     suspend fun me(): MeResponse
 

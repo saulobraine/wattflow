@@ -7,8 +7,10 @@ import app.wattflow.android.data.remote.api.AuthApi
 import app.wattflow.android.data.remote.api.AutomationsApi
 import app.wattflow.android.data.remote.api.AppliancesApi
 import app.wattflow.android.data.remote.api.ControlApi
+import app.wattflow.android.data.remote.api.ProfileApi
 import app.wattflow.android.data.remote.api.SettingsApi
 import app.wattflow.android.data.remote.api.StatisticsApi
+import app.wattflow.android.data.remote.api.SyncApi
 import app.wattflow.android.data.remote.api.TelemetryApi
 import app.wattflow.android.data.remote.dto.AutomationsDataDto
 import app.wattflow.android.data.remote.dto.AutomationsPostRequest
@@ -51,8 +53,23 @@ import app.wattflow.android.data.remote.dto.TestControlRequest
 import app.wattflow.android.data.remote.dto.TestControlResponseDto
 import app.wattflow.android.data.remote.dto.LoginRequest
 import app.wattflow.android.data.remote.dto.LoginResponse
+import app.wattflow.android.data.remote.dto.ChangePasswordRequestDto
 import app.wattflow.android.data.remote.dto.LoginTwoFactorRequest
 import app.wattflow.android.data.remote.dto.LogoutDeviceResponse
+import app.wattflow.android.data.remote.dto.ProfileGetResponseDto
+import app.wattflow.android.data.remote.dto.ProfilePatchRequestDto
+import app.wattflow.android.data.remote.dto.ProfilePatchResponseDto
+import app.wattflow.android.data.remote.dto.RevokeSessionsDataDto
+import app.wattflow.android.data.remote.dto.RevokeSessionsResponseDto
+import app.wattflow.android.data.remote.dto.SessionItemDto
+import app.wattflow.android.data.remote.dto.SessionsListDataDto
+import app.wattflow.android.data.remote.dto.SessionsListResponseDto
+import app.wattflow.android.data.remote.dto.SimpleAuthResponseDto
+import app.wattflow.android.data.remote.dto.SyncResponseDto
+import app.wattflow.android.data.remote.dto.SyncResultDto
+import app.wattflow.android.data.remote.dto.TwoFactorDataDto
+import app.wattflow.android.data.remote.dto.TwoFactorRequestDto
+import app.wattflow.android.data.remote.dto.TwoFactorResponseDto
 import app.wattflow.android.data.remote.dto.MeResponse
 import app.wattflow.android.data.remote.dto.RefreshRequest
 import app.wattflow.android.data.remote.dto.RefreshResponse
@@ -128,6 +145,7 @@ class FakeAuthApi : AuthApi {
     val refreshCalls = AtomicInteger(0)
     val meCalls = AtomicInteger(0)
     val logoutCalls = AtomicInteger(0)
+    val logoutAllCalls = AtomicInteger(0)
 
     @Volatile
     var lastLoginRequest: LoginRequest? = null
@@ -152,6 +170,9 @@ class FakeAuthApi : AuthApi {
     var logoutHandler: suspend () -> LogoutDeviceResponse = {
         LogoutDeviceResponse(success = true, scope = "current_session")
     }
+    var logoutAllHandler: suspend () -> LogoutDeviceResponse = {
+        LogoutDeviceResponse(success = true, scope = "all_sessions")
+    }
 
     override suspend fun login(request: LoginRequest): LoginResponse {
         loginCalls.incrementAndGet()
@@ -173,6 +194,11 @@ class FakeAuthApi : AuthApi {
     override suspend fun logoutDevice(): LogoutDeviceResponse {
         logoutCalls.incrementAndGet()
         return logoutHandler()
+    }
+
+    override suspend fun logoutAll(): LogoutDeviceResponse {
+        logoutAllCalls.incrementAndGet()
+        return logoutAllHandler()
     }
 
     override suspend fun me(): MeResponse {
@@ -667,4 +693,157 @@ class FakeAppliancesApi : AppliancesApi {
         synchronized(deleteIds) { deleteIds.add(id) }
         return deleteHandler(id)
     }
+}
+
+/** ProfileApi falsa (M6): handlers por verbo + registro de pedidos/acoes. */
+class FakeProfileApi : ProfileApi {
+    val getCalls = AtomicInteger(0)
+    val patchCalls = AtomicInteger(0)
+    val changePasswordCalls = AtomicInteger(0)
+    val twoFactorCalls = AtomicInteger(0)
+    val listSessionsCalls = AtomicInteger(0)
+    val revokeCalls = AtomicInteger(0)
+    val revokeOthersCalls = AtomicInteger(0)
+
+    @Volatile
+    var lastPatchRequest: ProfilePatchRequestDto? = null
+
+    @Volatile
+    var lastChangePasswordRequest: ChangePasswordRequestDto? = null
+
+    val twoFactorRequests = mutableListOf<TwoFactorRequestDto>()
+    val revokedIds = mutableListOf<String>()
+
+    var getHandler: suspend () -> ProfileGetResponseDto = {
+        ProfileGetResponseDto(
+            success = true,
+            data = ProfileDataDtoFixture.profile
+        )
+    }
+    var patchHandler: suspend (ProfilePatchRequestDto) -> ProfilePatchResponseDto = {
+        ProfilePatchResponseDto(success = true, data = ProfileDataDtoFixture.profile)
+    }
+    var changePasswordHandler: suspend (ChangePasswordRequestDto) -> SimpleAuthResponseDto = {
+        SimpleAuthResponseDto(success = true)
+    }
+    var twoFactorHandler: suspend (TwoFactorRequestDto) -> TwoFactorResponseDto = { request ->
+        when (request.action) {
+            "SETUP" -> TwoFactorResponseDto(
+                success = true,
+                data = TwoFactorDataDto(
+                    secret = "SEGREDO-DE-TESTE",
+                    otpauthUrl = "otpauth://totp/WattFlow:user?secret=SEGREDO-DE-TESTE",
+                    qrCodeDataUrl = "data:image/png;base64,iVBORw0KGgo=",
+                    twoFactorEnabled = false
+                )
+            )
+            "VERIFY_AND_ENABLE" -> TwoFactorResponseDto(success = true)
+            "DISABLE" -> TwoFactorResponseDto(success = true)
+            else -> TwoFactorResponseDto(success = false, message = "acao desconhecida")
+        }
+    }
+    var listSessionsHandler: suspend () -> SessionsListResponseDto = {
+        SessionsListResponseDto(
+            success = true,
+            data = SessionsListDataDto(sessions = ProfileDataDtoFixture.sessions)
+        )
+    }
+    var revokeHandler: suspend (String) -> RevokeSessionsResponseDto = {
+        RevokeSessionsResponseDto(success = true, data = RevokeSessionsDataDto(revokedCount = 1))
+    }
+    var revokeOthersHandler: suspend () -> RevokeSessionsResponseDto = clearRevokeOthersDefault()
+
+    override suspend fun getProfile(): ProfileGetResponseDto {
+        getCalls.incrementAndGet()
+        return getHandler()
+    }
+
+    override suspend fun updateProfile(request: ProfilePatchRequestDto): ProfilePatchResponseDto {
+        patchCalls.incrementAndGet()
+        lastPatchRequest = request
+        return patchHandler(request)
+    }
+
+    override suspend fun changePassword(request: ChangePasswordRequestDto): SimpleAuthResponseDto {
+        changePasswordCalls.incrementAndGet()
+        lastChangePasswordRequest = request
+        return changePasswordHandler(request)
+    }
+
+    override suspend fun twoFactor(request: TwoFactorRequestDto): TwoFactorResponseDto {
+        twoFactorCalls.incrementAndGet()
+        synchronized(twoFactorRequests) { twoFactorRequests.add(request) }
+        return twoFactorHandler(request)
+    }
+
+    override suspend fun listSessions(): SessionsListResponseDto {
+        listSessionsCalls.incrementAndGet()
+        return listSessionsHandler()
+    }
+
+    override suspend fun revokeSession(id: String): RevokeSessionsResponseDto {
+        revokeCalls.incrementAndGet()
+        synchronized(revokedIds) { revokedIds.add(id) }
+        return revokeHandler(id)
+    }
+
+    override suspend fun revokeOtherSessions(): RevokeSessionsResponseDto {
+        revokeOthersCalls.incrementAndGet()
+        return revokeOthersHandler()
+    }
+}
+
+private fun clearRevokeOthersDefault(): suspend () -> RevokeSessionsResponseDto = {
+    RevokeSessionsResponseDto(success = true, data = RevokeSessionsDataDto(revokedCount = 2))
+}
+
+/** SyncApi falsa (M6): contador + handler configuravel. */
+class FakeSyncApi : SyncApi {
+    val calls = AtomicInteger(0)
+
+    var handler: suspend () -> SyncResponseDto = {
+        SyncResponseDto(
+            success = true,
+            data = SyncResultDto(
+                hasExecutedSuccessfully = true,
+                detailMessage = "Ciclo executado com sucesso."
+            )
+        )
+    }
+
+    override suspend fun syncNow(): SyncResponseDto {
+        calls.incrementAndGet()
+        return handler()
+    }
+}
+
+/** Fixtures de perfil/sessoes compartilhadas pelos CTs do M6 (sem segredos reais). */
+object ProfileDataDtoFixture {
+    val profile = app.wattflow.android.data.remote.dto.ProfileDataDto(
+        id = "user-1",
+        email = "usuario@exemplo.com",
+        fullName = "Usuário Teste",
+        createdAt = "2030-01-01T00:00:00.000Z",
+        updatedAt = "2030-01-02T00:00:00.000Z",
+        twoFactorEnabled = false
+    )
+
+    val sessions = listOf(
+        SessionItemDto(
+            id = "sess-atual",
+            userAgent = "WattFlow Android (este aparelho)",
+            ip = "203.0.113.10",
+            createdAt = "2030-01-01T00:00:00.000Z",
+            lastSeenAt = "2030-01-05T00:00:00.000Z",
+            isCurrent = true
+        ),
+        SessionItemDto(
+            id = "sess-web",
+            userAgent = "Navegador de teste",
+            ip = "203.0.113.11",
+            createdAt = "2030-01-02T00:00:00.000Z",
+            lastSeenAt = "2030-01-04T00:00:00.000Z",
+            isCurrent = false
+        )
+    )
 }

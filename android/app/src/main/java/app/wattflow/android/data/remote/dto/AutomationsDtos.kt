@@ -1,5 +1,7 @@
 package app.wattflow.android.data.remote.dto
 
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 /**
@@ -66,31 +68,60 @@ data class SettingsAdvancedDataDto(
     val maxAdaptiveThreshold: Int? = null
 )
 
-/** Grupo avancado (23 campos) tal como o servidor aceita em `advanced`. */
+/**
+ * Grupo avancado (23 campos) tal como o servidor aceita em `advanced`.
+ * F8B/R-M5-1: os 21 campos com default nao-nulo espelham os defaults do
+ * servidor para o DECODE do GET (N4), mas no POST um valor deliberadamente
+ * igual ao default NAO pode sumir do fio (encodeDefaults=false omitiria e
+ * o servidor manteria o valor antigo) — @EncodeDefault(ALWAYS) seletivo
+ * forca a presenca sem tocar na config global do Json.
+ */
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
 data class AdvancedDto(
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val isAutoStormActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val autoStormReserveThreshold: Int = 85,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val autoStormRainThresholdMm: Double = 20.0,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val autoStormPrechargeAc: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val isSmartChargingActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val minAcChargingWatts: Int = 200,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val maxAcChargingWatts: Int = 1000,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val chargeOnlyOffPeak: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val cloudyPrechargeActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val isTimeOfUseActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val isDynamicTariffActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val timeOfUseWeekdaysOnly: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val peakStartTime: String = "17:30",
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val peakEndTime: String = "21:00",
     val intermediateStartTime: String? = null,
     val intermediateEndTime: String? = null,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val peakDischargeReserveLimit: Int = 30,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val peakReserveThreshold: Int = 20,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val blockAcChargingDuringPeak: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val isDaylightOnlyActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val isAdaptiveHysteresisActive: Boolean = false,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val minAdaptiveThreshold: Int = 20,
+    @EncodeDefault(EncodeDefault.Mode.ALWAYS)
     val maxAdaptiveThreshold: Int = 60
 )
 
