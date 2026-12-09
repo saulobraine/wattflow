@@ -24,6 +24,7 @@ const ALLOWED_UPSTREAM_PATHS = new Set([
   // Upstream reads (GET/HEAD only)
   '/api/health',
   '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
+  '/api/statistics/aggregates', '/api/statistics/export', '/api/reports/export',
   // Auth paths
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
   '/api/auth/2fa', '/api/auth/logout', '/api/auth/logout-device', '/api/auth/refresh', '/api/auth/profile',
@@ -40,6 +41,11 @@ const fixtureMethods = new Map([
 const upstreamReads = new Set([
   '/api/health',
   '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
+  '/api/statistics/aggregates', '/api/statistics/export', '/api/reports/export',
+]);
+// Upstream writes (passthrough completo; metodo validado no roteador)
+const upstreamWrites = new Map([
+  ['/api/automations', 'POST'], ['/api/settings', 'POST'],
 ]);
 const authPaths = new Set([
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
@@ -230,6 +236,10 @@ createServer(async (request, response) => {
       return;
     }
     const { pathname, search, searchParams } = new URL(request.url, upstream);
+    if (upstreamWrites.get(pathname) === request.method) {
+      proxy(request, response, `${pathname}${search}`);
+      return;
+    }
     const method = fixtureMethods.get(pathname);
     if (!method) {
       const isRead = request.method === 'GET' || request.method === 'HEAD';
