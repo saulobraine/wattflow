@@ -86,6 +86,14 @@ export const passkeyPostBodySchema = z.object({
 });
 
 export const settingsPostBodySchema = z.object({
+  // SEN-01/P0-4 (F5A): versao otimista — ISO do `updatedAt` lido no GET. Presente,
+  // a escrita e condicional e stale = 409 `settings_conflict`. Ausente = legado web.
+  // M3D-B1 (F5G): null explicito aceito e tratado como ausente (primeira config).
+  expectedUpdatedAt: z
+    .string({ message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .datetime({ offset: true, message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .nullable()
+    .optional(),
   ecoflowEndpointRegion: z
     .string({
       message:
@@ -443,6 +451,41 @@ export const automationsPostBodySchema = z.object({
     .int("Janela de histerese deve ser um número inteiro em minutos.")
     .min(2, "Janela de histerese deve ser de no mínimo 2 minutos.")
     .max(30, "Janela de histerese não pode exceder 30 minutos.")
+    .optional(),
+  // F5A (M3): versao otimista (mesmo contrato do settings) + secao advanced
+  // (regras que a tela de automacoes salvava num SEGUNDO POST /api/settings —
+  // agora no MESMO POST transacional, eliminando o partial save silencioso C07).
+  expectedUpdatedAt: z
+    .string({ message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .datetime({ offset: true, message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .nullable()
+    .optional(),
+  advanced: settingsPostBodySchema
+    .pick({
+      isAutoStormActive: true,
+      autoStormReserveThreshold: true,
+      autoStormRainThresholdMm: true,
+      autoStormPrechargeAc: true,
+      isSmartChargingActive: true,
+      minAcChargingWatts: true,
+      maxAcChargingWatts: true,
+      chargeOnlyOffPeak: true,
+      cloudyPrechargeActive: true,
+      isTimeOfUseActive: true,
+      isDynamicTariffActive: true,
+      timeOfUseWeekdaysOnly: true,
+      peakStartTime: true,
+      peakEndTime: true,
+      intermediateStartTime: true,
+      intermediateEndTime: true,
+      peakDischargeReserveLimit: true,
+      peakReserveThreshold: true,
+      blockAcChargingDuringPeak: true,
+      isDaylightOnlyActive: true,
+      isAdaptiveHysteresisActive: true,
+      minAdaptiveThreshold: true,
+      maxAdaptiveThreshold: true,
+    })
     .optional(),
 });
 

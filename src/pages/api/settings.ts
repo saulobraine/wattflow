@@ -10,7 +10,7 @@ export const config = {
 import { prisma } from "../../infrastructure/database/prismaClient";
 import {
   enforceCsrfProtection,
-  extractUserFromRequest,
+  extractSessionWithMetaFromRequest,
 } from "../../infrastructure/auth/sessionHelper";
 import {
   isAllowedEcoFlowEndpointRegion,
@@ -138,12 +138,15 @@ export interface SettingsResponseData {
   dailyReportMetricSoc: boolean;
   criticalAlertChannel: string;
   ecoFlowStatus: EcoFlowHandshakeStatus | null;
+  // SEN-01/P0-4 (F5A): versao otimista da linha (null = sem configuracao salva).
+  updatedAt: string | null;
 }
 
 interface SettingsResponseBody {
   success: boolean;
   message: string;
-  data?: SettingsResponseData;
+  error?: string;
+  data?: SettingsResponseData | { updatedAt: string | null };
 }
 
 export default async function handleSettings(
@@ -152,9 +155,9 @@ export default async function handleSettings(
 ): Promise<void> {
   response.setHeader("Cache-Control", "no-store");
 
-  let sessionUser: Awaited<ReturnType<typeof extractUserFromRequest>> = null;
+  let sessionMeta: Awaited<ReturnType<typeof extractSessionWithMetaFromRequest>> = null;
   try {
-    sessionUser = await extractUserFromRequest(request);
+    sessionMeta = await extractSessionWithMetaFromRequest(request);
   } catch (authError: unknown) {
     const authMessage =
       authError instanceof Error
@@ -167,7 +170,7 @@ export default async function handleSettings(
     return;
   }
 
-  if (!sessionUser) {
+  if (!sessionMeta) {
     response.status(401).json({
       success: false,
       message: "Não autenticado. Por favor, faça login para acessar as configurações.",
@@ -182,7 +185,7 @@ export default async function handleSettings(
   }
 
   let extractedUserId = "";
-  sessionUser.provideIdentity((userId) => {
+  sessionMeta.identity.provideIdentity((userId) => {
     extractedUserId = userId;
   });
 
@@ -222,6 +225,7 @@ export default async function handleSettings(
           hasEcoflowAccessSecret: decryptedSecrets.ecoflowAccessSecret.length > 0,
           ecoflowAccessSecretMasked: maskSecretIrreversible(decryptedSecrets.ecoflowAccessSecret),
           ecoflowSerialNumber: existing.ecoflowSerialNumber,
+          updatedAt: existing.updatedAt ? existing.updatedAt.toISOString() : null,
           tuyaAccessId: existing.tuyaAccessId || "",
           hasTuyaAccessSecret: decryptedSecrets.tuyaAccessSecret.length > 0,
           tuyaAccessSecretMasked: maskSecretIrreversible(decryptedSecrets.tuyaAccessSecret),
@@ -459,10 +463,29 @@ export default async function handleSettings(
         where: { userId: extractedUserId },
       });
 
+      // M3D-B1 (F5G): Bearer sem versao (ausente ou null explicito) so pode
+      // CRIAR a primeira configuracao; com linha existente segue 400
+      // version_required (F1). Cookie legado sem versao: comportamento atual.
+      if (
+        sessionMeta.transport === "bearer" &&
+        !parsedBody.data.expectedUpdatedAt &&
+        existingConfig
+      ) {
+        response.status(400).json({
+          success: false,
+          message: "Envie expectedUpdatedAt (versão lida no GET) em escritas via app.",
+          error: "version_required",
+        });
+        return;
+      }
+
       const existingDecrypted = await decryptAndMigrateConfigurationSecrets(
         prisma,
         existingConfig
       );
+
+      // SEN-01/P0-4 (F5A): versao otimista enviada pelo cliente (GET.data.updatedAt).
+      const expectedUpdatedAt = parsedBody.data.expectedUpdatedAt;
 
       const fallbackRegion = isAllowedEcoFlowEndpointRegion(existingConfig?.ecoflowEndpointRegion)
         ? existingConfig.ecoflowEndpointRegion.trim()
@@ -539,10 +562,8 @@ export default async function handleSettings(
         typeof atsLifespanCycles === "number"
           ? atsLifespanCycles
           : existingConfig?.atsLifespanCycles ?? 10000;
-      const resolvedAtsCurrentCycles =
-        typeof atsCurrentCycles === "number"
-          ? atsCurrentCycles
-          : existingConfig?.atsCurrentCycles ?? 0;
+      // SEN-01: atsCurrentCycles e server-owned (incrementado pelo sync/storm) —
+      // nunca persistido a partir do corpo (o snapshot o sobrescrevia silenciosamente).
       const resolvedEnergyCostPerKwh =
         typeof energyCostPerKwh === "number"
           ? energyCostPerKwh
@@ -792,9 +813,7 @@ export default async function handleSettings(
           ? criticalAlertChannel.trim()
           : existingConfig?.criticalAlertChannel || "#wattflow-alertas-criticos";
 
-      await prisma.userConfiguration.upsert({
-        where: { userId: extractedUserId },
-        update: {
+      const settingsUpdateFields = {
           ecoflowEndpointRegion: validatedEndpointRegion,
           ecoflowAccessKey: resolvedPlainEcoFlowKey,
           ecoflowAccessSecret: encryptedEcoFlowSecret,
@@ -810,7 +829,6 @@ export default async function handleSettings(
           isNotificationActive: resolvedNotificationActive,
           isWebPushActive: resolvedWebPushActive,
           atsLifespanCycles: resolvedAtsLifespanCycles,
-          atsCurrentCycles: resolvedAtsCurrentCycles,
           energyCostPerKwh: resolvedEnergyCostPerKwh,
           currencySymbol: resolvedCurrencySymbol,
           batteryCapacityWh: resolvedBatteryCapacityWh,
@@ -874,8 +892,8 @@ export default async function handleSettings(
           dailyReportMetricAtsCycles: resolvedReportMetricAtsCycles,
           dailyReportMetricSoc: resolvedReportMetricSoc,
           criticalAlertChannel: resolvedCriticalAlertChannel,
-        },
-        create: {
+      };
+      const settingsCreateFields = {
           userId: extractedUserId,
           ecoflowEndpointRegion: validatedEndpointRegion,
           ecoflowAccessKey: normalizedAccessKey,
@@ -892,7 +910,6 @@ export default async function handleSettings(
           isNotificationActive: resolvedNotificationActive,
           isWebPushActive: resolvedWebPushActive,
           atsLifespanCycles: resolvedAtsLifespanCycles,
-          atsCurrentCycles: resolvedAtsCurrentCycles,
           energyCostPerKwh: resolvedEnergyCostPerKwh,
           currencySymbol: resolvedCurrencySymbol,
           batteryCapacityWh: resolvedBatteryCapacityWh,
@@ -956,14 +973,60 @@ export default async function handleSettings(
           dailyReportMetricAtsCycles: resolvedReportMetricAtsCycles,
           dailyReportMetricSoc: resolvedReportMetricSoc,
           criticalAlertChannel: resolvedCriticalAlertChannel,
-        },
-      });
+      };
+
+      // SEN-01/P0-4 (F5A): escrita versionada quando o cliente envia
+      // expectedUpdatedAt (lido no GET). Concorrencia real (web cookie +
+      // mobile Bearer, ou dois aparelhos) vira 409 tipado SEM sobrescrever
+      // o campo alheio; o cliente rele (data.updatedAt) e reaplica o seu
+      // patch — merge seguro por retry. Sem versao: legado web via upsert.
+      let savedUpdatedAt: string | null = null;
+      if (expectedUpdatedAt) {
+        if (!existingConfig) {
+          response.status(409).json({
+            success: false,
+            message: "Conflito de versão: a configuração ainda não existe no servidor. Recarregue e tente novamente.",
+            error: "settings_conflict",
+            data: { updatedAt: null },
+          });
+          return;
+        }
+        const expectedDate = new Date(expectedUpdatedAt);
+        const claim = await prisma.userConfiguration.updateMany({
+          where: { userId: extractedUserId, updatedAt: expectedDate },
+          data: settingsUpdateFields,
+        });
+        if (claim.count !== 1) {
+          const currentRow = await prisma.userConfiguration.findUnique({
+            where: { userId: extractedUserId },
+          });
+          response.status(409).json({
+            success: false,
+            message: "Conflito de versão: as configurações foram alteradas por outra sessão. Recarregue os dados atuais e tente novamente.",
+            error: "settings_conflict",
+            data: { updatedAt: currentRow?.updatedAt?.toISOString() ?? null },
+          });
+          return;
+        }
+        const afterRow = await prisma.userConfiguration.findUnique({
+          where: { userId: extractedUserId },
+        });
+        savedUpdatedAt = afterRow?.updatedAt?.toISOString() ?? null;
+      } else {
+        const savedRow = await prisma.userConfiguration.upsert({
+          where: { userId: extractedUserId },
+          update: settingsUpdateFields,
+          create: settingsCreateFields,
+        });
+        savedUpdatedAt = savedRow.updatedAt?.toISOString() ?? null;
+      }
 
       EcoFlowMqttStreamService.getInstance().stopStream(extractedUserId);
 
       response.status(200).json({
         success: true,
         message: "Credenciais e configurações de notificação salvas com sucesso!",
+        data: { updatedAt: savedUpdatedAt },
       });
       return;
     } catch (writeError: unknown) {
