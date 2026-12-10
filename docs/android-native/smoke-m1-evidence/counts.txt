@@ -1,0 +1,5 @@
+﻿proxy_control_lines=0
+backend_control_posts=0
+branch=feat/android-native
+head=0ed4df3
+emulator=emulator-5554 televault API35 (pre-existente, nao encerrado)
