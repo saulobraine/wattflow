@@ -3,6 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   OpenMeteoSolarForecastService,
   getWeatherDescriptionByCode,
+  resolveEffectiveSolarCapacityWatts,
+  resolveSolarInputMaxWatts,
 } from "../OpenMeteoSolarForecastService";
 import {
   OrchestratorSyncUseCase,
@@ -522,6 +524,78 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(forecast.peakSunHours).toBe(6.0);
       // (1200 / 1000) * 6.0 * 0.85 = 6.12 kWh
       expect(forecast.estimatedDailyGenerationKwh).toBe(6.12);
+    });
+
+    it("limita 1200 Wp de painéis ao teto solar de 220 W do River 2 Pro (6,0 HSP -> 1,12 kWh)", async () => {
+      const service = OpenMeteoSolarForecastService.getInstance();
+      service.clearCacheForTests();
+
+      // Helper puro: efetiva = min(painéis, teto do modelo)
+      const river = resolveEffectiveSolarCapacityWatts(1200, "EcoFlow River 2 Pro");
+      expect(river.effectiveCapacityWatts).toBe(220);
+      expect(river.panelCapacityWatts).toBe(1200);
+      expect(river.solarInputMaxWatts).toBe(220);
+      expect(river.solarInputMaxLabel).toBe("River 2 Pro");
+      expect(river.isCapped).toBe(true);
+
+      const delta = resolveEffectiveSolarCapacityWatts(1200, "Delta Pro");
+      expect(delta.effectiveCapacityWatts).toBe(1200);
+      expect(delta.isCapped).toBe(false);
+
+      const unknown = resolveEffectiveSolarCapacityWatts(1200, "Modelo Desconhecido");
+      expect(unknown.effectiveCapacityWatts).toBe(1200);
+      expect(unknown.solarInputMaxWatts).toBeNull();
+      expect(resolveSolarInputMaxWatts("river 2 pro")?.maxWatts).toBe(220);
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          daily: {
+            shortwave_radiation_sum: [21.6], // 6.0 HSP
+            sunshine_duration: [36000],
+            weathercode: [0],
+            time: ["2026-11-21"],
+          },
+        }),
+      });
+
+      const forecast = await service.getForecast(-23.55, -46.63, 20, 50, 1200, {
+        deviceModel: "River 2 Pro",
+      });
+      expect(forecast.peakSunHours).toBe(6.0);
+      // (220 / 1000) * 6.0 * 0.85 = 1.122 -> 1.12 kWh
+      expect(forecast.estimatedDailyGenerationKwh).toBe(1.12);
+      expect(forecast.effectiveSolarCapacityWatts).toBe(220);
+      expect(forecast.solarPanelCapacityWatts).toBe(1200);
+      expect(forecast.solarInputMaxWatts).toBe(220);
+      expect(forecast.solarInputMaxLabel).toBe("River 2 Pro");
+      expect(forecast.isSolarCapacityCapped).toBe(true);
+    });
+
+    it("mantém os 1200 Wp cheios quando o teto do dispositivo é maior (Delta Pro)", async () => {
+      const service = OpenMeteoSolarForecastService.getInstance();
+      service.clearCacheForTests();
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          daily: {
+            shortwave_radiation_sum: [21.6], // 6.0 HSP
+            sunshine_duration: [36000],
+            weathercode: [0],
+            time: ["2026-11-21"],
+          },
+        }),
+      });
+
+      const forecast = await service.getForecast(-23.55, -46.63, 20, 50, 1200, {
+        deviceModel: "Delta Pro",
+      });
+      // (1200 / 1000) * 6.0 * 0.85 = 6.12 kWh (teto de 1600 W não limita)
+      expect(forecast.estimatedDailyGenerationKwh).toBe(6.12);
+      expect(forecast.effectiveSolarCapacityWatts).toBe(1200);
+      expect(forecast.solarInputMaxWatts).toBe(1600);
+      expect(forecast.isSolarCapacityCapped).toBe(false);
     });
 
     it("getForecast inclui peakSunHours, irradianceKwhM2 e estimatedDailyGenerationKwh no resultado", async () => {

@@ -79,6 +79,62 @@ export function getWeatherDescriptionByCode(code: number): string {
   }
 }
 
+/**
+ * Entrada solar máxima (Wp) por linha EcoFlow. O repo não persiste o modelo
+ * do dispositivo nem um catálogo de specs — esta tabela é a fonte local,
+ * derivada do modelo informado (River 2 Pro = 220 W). Unknown = sem teto:
+ * a previsão usa a potência dos painéis configurada, sem limitar.
+ * ponytail: adicionar campo de modelo na configuração quando a UI expuser
+ * a seleção do dispositivo; migrar esta tabela para lá.
+ */
+export const SOLAR_INPUT_MAX_WATTS: ReadonlyArray<{ match: RegExp; maxWatts: number; label: string }> = [
+  { match: /river\s*2\s*pro/i, maxWatts: 220, label: "River 2 Pro" },
+  { match: /river\s*2\s*max/i, maxWatts: 500, label: "River 2 Max" },
+  { match: /river\s*2/i, maxWatts: 220, label: "River 2" },
+  { match: /delta\s*pro\s*3/i, maxWatts: 1600, label: "Delta Pro 3" },
+  { match: /delta\s*pro/i, maxWatts: 1600, label: "Delta Pro" },
+  { match: /delta\s*2\s*max/i, maxWatts: 1000, label: "Delta 2 Max" },
+  { match: /delta\s*2/i, maxWatts: 500, label: "Delta 2" },
+  { match: /delta\s*max/i, maxWatts: 1600, label: "Delta Max" },
+];
+
+/** Resolução do teto solar a partir do nome do modelo/produto do dispositivo. */
+export function resolveSolarInputMaxWatts(
+  deviceModel?: string | null
+): { maxWatts: number; label: string } | null {
+  if (!deviceModel) return null;
+  const found = SOLAR_INPUT_MAX_WATTS.find((entry) => entry.match.test(deviceModel));
+  return found ? { maxWatts: found.maxWatts, label: found.label } : null;
+}
+
+/**
+ * Capacidade efetiva da previsão = min(painéis configurados, teto de entrada
+ * solar do dispositivo). Helper único usado por forecast, statistics e
+ * orquestrador — nunca a capacidade de bateria.
+ */
+export function resolveEffectiveSolarCapacityWatts(
+  panelCapacityWatts: number,
+  deviceModel?: string | null
+): {
+  effectiveCapacityWatts: number;
+  panelCapacityWatts: number;
+  solarInputMaxWatts: number | null;
+  solarInputMaxLabel: string | null;
+  isCapped: boolean;
+} {
+  const panels = Math.max(0, panelCapacityWatts);
+  const ceiling = resolveSolarInputMaxWatts(deviceModel);
+  const maxWatts = ceiling?.maxWatts ?? null;
+  const effective = maxWatts === null ? panels : Math.min(panels, maxWatts);
+  return {
+    effectiveCapacityWatts: effective,
+    panelCapacityWatts: panels,
+    solarInputMaxWatts: maxWatts,
+    solarInputMaxLabel: ceiling?.label ?? null,
+    isCapped: maxWatts !== null && panels > maxWatts,
+  };
+}
+
 export interface SolarForecastResult {
   irradianceMj: number;
   sunshineDurationSeconds: number;
@@ -92,6 +148,12 @@ export interface SolarForecastResult {
   peakSunHours: number;
   irradianceKwhM2: number;
   estimatedDailyGenerationKwh: number;
+  /** Capacidade efetiva usada no cálculo (painéis limitados ao teto solar do dispositivo). */
+  effectiveSolarCapacityWatts?: number;
+  solarPanelCapacityWatts?: number;
+  solarInputMaxWatts?: number | null;
+  solarInputMaxLabel?: string | null;
+  isSolarCapacityCapped?: boolean;
   sunrise?: string | null;
   sunset?: string | null;
   isDaylight?: boolean;
@@ -554,24 +616,40 @@ export class OpenMeteoSolarForecastService {
     }
   }
 
+  /**
+   * Métricas de geração. `options.deviceModel` aplica o teto de entrada solar
+   * do dispositivo sobre a potência instalada dos painéis; sem modelo, usa
+   * os painéis cheios (compatível com chamadas legadas/testes puros).
+   */
   public calculateGenerationMetrics(
     radiationMj: number,
-    solarCapacityWatts = 1200
+    solarCapacityWatts = 1200,
+    options?: { deviceModel?: string | null }
   ): {
     peakSunHours: number;
     irradianceKwhM2: number;
     estimatedDailyGenerationKwh: number;
+    effectiveSolarCapacityWatts: number;
+    solarPanelCapacityWatts: number;
+    solarInputMaxWatts: number | null;
+    solarInputMaxLabel: string | null;
+    isSolarCapacityCapped: boolean;
   } {
     const peakSunHours = Number((radiationMj / 3.6).toFixed(2));
     const irradianceKwhM2 = peakSunHours;
-    const capacity = Math.max(0, solarCapacityWatts);
+    const resolved = resolveEffectiveSolarCapacityWatts(solarCapacityWatts, options?.deviceModel);
     const estimatedDailyGenerationKwh = Number(
-      ((capacity / 1000) * peakSunHours * 0.85).toFixed(2)
+      ((resolved.effectiveCapacityWatts / 1000) * peakSunHours * 0.85).toFixed(2)
     );
     return {
       peakSunHours,
       irradianceKwhM2,
       estimatedDailyGenerationKwh,
+      effectiveSolarCapacityWatts: resolved.effectiveCapacityWatts,
+      solarPanelCapacityWatts: resolved.panelCapacityWatts,
+      solarInputMaxWatts: resolved.solarInputMaxWatts,
+      solarInputMaxLabel: resolved.solarInputMaxLabel,
+      isSolarCapacityCapped: resolved.isCapped,
     };
   }
 
@@ -581,7 +659,7 @@ export class OpenMeteoSolarForecastService {
     minAdaptiveThreshold = 20,
     maxAdaptiveThreshold = 50,
     solarCapacityWatts = 1200,
-    options?: { timeZone?: string }
+    options?: { timeZone?: string; deviceModel?: string | null }
   ): Promise<SolarForecastResult> {
     // Fuso do usuario: quando omitido usa o padrao do Brasil, nunca o fuso do processo.
     const timeZone = options?.timeZone ?? DEFAULT_LOCAL_TIME_ZONE;
@@ -597,7 +675,8 @@ export class OpenMeteoSolarForecastService {
       );
       const metrics = this.calculateGenerationMetrics(
         cached.result.irradianceMj,
-        solarCapacityWatts
+        solarCapacityWatts,
+        { deviceModel: options?.deviceModel }
       );
       return {
         ...cached.result,
@@ -605,6 +684,11 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: metrics.peakSunHours,
         irradianceKwhM2: metrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: metrics.estimatedDailyGenerationKwh,
+        effectiveSolarCapacityWatts: metrics.effectiveSolarCapacityWatts,
+        solarPanelCapacityWatts: metrics.solarPanelCapacityWatts,
+        solarInputMaxWatts: metrics.solarInputMaxWatts,
+        solarInputMaxLabel: metrics.solarInputMaxLabel,
+        isSolarCapacityCapped: metrics.isSolarCapacityCapped,
         isDaylight: isWithinDaylightWindow(
           cached.result.sunrise,
           cached.result.sunset,
@@ -687,10 +771,9 @@ export class OpenMeteoSolarForecastService {
         radiationMj,
         effectiveTurnOffThreshold
       );
-      const metrics = this.calculateGenerationMetrics(
-        radiationMj,
-        solarCapacityWatts
-      );
+      const metrics = this.calculateGenerationMetrics(radiationMj, solarCapacityWatts, {
+        deviceModel: options?.deviceModel,
+      });
 
       const result: SolarForecastResult = {
         irradianceMj: Number(radiationMj.toFixed(2)),
@@ -705,6 +788,11 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: metrics.peakSunHours,
         irradianceKwhM2: metrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: metrics.estimatedDailyGenerationKwh,
+        effectiveSolarCapacityWatts: metrics.effectiveSolarCapacityWatts,
+        solarPanelCapacityWatts: metrics.solarPanelCapacityWatts,
+        solarInputMaxWatts: metrics.solarInputMaxWatts,
+        solarInputMaxLabel: metrics.solarInputMaxLabel,
+        isSolarCapacityCapped: metrics.isSolarCapacityCapped,
         sunrise,
         sunset,
         isDaylight,
@@ -742,7 +830,8 @@ export class OpenMeteoSolarForecastService {
       const fallbackRadiationMj = 10.0;
       const fallbackMetrics = this.calculateGenerationMetrics(
         fallbackRadiationMj,
-        solarCapacityWatts
+        solarCapacityWatts,
+        { deviceModel: options?.deviceModel }
       );
       const fallbackSunrise = "06:00";
       const fallbackSunset = "18:00";
@@ -766,6 +855,11 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: fallbackMetrics.peakSunHours,
         irradianceKwhM2: fallbackMetrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: fallbackMetrics.estimatedDailyGenerationKwh,
+        effectiveSolarCapacityWatts: fallbackMetrics.effectiveSolarCapacityWatts,
+        solarPanelCapacityWatts: fallbackMetrics.solarPanelCapacityWatts,
+        solarInputMaxWatts: fallbackMetrics.solarInputMaxWatts,
+        solarInputMaxLabel: fallbackMetrics.solarInputMaxLabel,
+        isSolarCapacityCapped: fallbackMetrics.isSolarCapacityCapped,
         sunrise: fallbackSunrise,
         sunset: fallbackSunset,
         isDaylight: fallbackIsDaylight,

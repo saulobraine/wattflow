@@ -90,6 +90,11 @@ export interface SolarForecastMetrics {
   peakSunHours?: number | null;
   irradianceKwhM2?: number | null;
   estimatedDailyGenerationKwh?: number | null;
+  solarPanelCapacityWatts?: number | null;
+  effectiveSolarCapacityWatts?: number | null;
+  solarInputMaxWatts?: number | null;
+  solarInputMaxLabel?: string | null;
+  isSolarCapacityCapped?: boolean | null;
   isDaylightOnlyActive?: boolean;
   sunrise?: string | null;
   sunset?: string | null;
@@ -490,6 +495,7 @@ async function buildSolarForecastMetrics(
     minAdaptiveThreshold?: number;
     maxAdaptiveThreshold?: number;
     solarPanelCapacityWatts?: number;
+    deviceModel?: string | null;
     lastSolarIrradianceMj?: number | null;
     lastSolarForecastCheckAt?: Date | null;
   } | null
@@ -512,7 +518,8 @@ async function buildSolarForecastMetrics(
         configuration.longitude,
         minAdaptive,
         maxAdaptive,
-        configuration.solarPanelCapacityWatts ?? 1200
+        configuration.solarPanelCapacityWatts ?? 1200,
+        { deviceModel: configuration.deviceModel ?? "River 2 Pro" }
       );
       return {
         isAdaptiveActive,
@@ -528,6 +535,11 @@ async function buildSolarForecastMetrics(
         peakSunHours: forecast.peakSunHours,
         irradianceKwhM2: forecast.irradianceKwhM2,
         estimatedDailyGenerationKwh: forecast.estimatedDailyGenerationKwh,
+        solarPanelCapacityWatts: forecast.solarPanelCapacityWatts ?? configuration.solarPanelCapacityWatts ?? 1200,
+        effectiveSolarCapacityWatts: forecast.effectiveSolarCapacityWatts ?? null,
+        solarInputMaxWatts: forecast.solarInputMaxWatts ?? null,
+        solarInputMaxLabel: forecast.solarInputMaxLabel ?? null,
+        isSolarCapacityCapped: forecast.isSolarCapacityCapped ?? null,
         isDaylightOnlyActive,
         sunrise: forecast.sunrise,
         sunset: forecast.sunset,

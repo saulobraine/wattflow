@@ -163,7 +163,7 @@ export class OrchestratorSyncUseCase {
             configurationRecord.minAdaptiveThreshold,
             configurationRecord.maxAdaptiveThreshold,
             configurationRecord.solarPanelCapacityWatts ?? 1200,
-            { timeZone: DEFAULT_LOCAL_TIME_ZONE }
+            { timeZone: DEFAULT_LOCAL_TIME_ZONE, deviceModel: "River 2 Pro" }
           );
           sunriseDisplay = formatSolarTime(forecast.sunrise ?? "06:00");
           sunsetDisplay = formatSolarTime(forecast.sunset ?? "18:00");
