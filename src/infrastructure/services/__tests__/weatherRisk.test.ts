@@ -572,12 +572,12 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(forecast.isSolarCapacityCapped).toBe(true);
     });
 
-    it("sem painéis configurados (0 Wp) usa só o teto do River 2 Pro: 6,0 HSP -> 1,12 kWh", async () => {
+    it("sem painéis configurados (0 Wp) e sem modelo conhecido: 6,0 HSP -> 0 kWh", async () => {
       const service = OpenMeteoSolarForecastService.getInstance();
       service.clearCacheForTests();
 
-      const unconfigured = resolveEffectiveSolarCapacityWatts(0, "River 2 Pro");
-      expect(unconfigured.effectiveCapacityWatts).toBe(220);
+      const unconfigured = resolveEffectiveSolarCapacityWatts(0, null);
+      expect(unconfigured.effectiveCapacityWatts).toBe(0);
       expect(unconfigured.isPanelCapacityConfigured).toBe(false);
       expect(unconfigured.isCapped).toBe(false);
 
@@ -594,11 +594,11 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       });
 
       const forecast = await service.getForecast(-23.55, -46.63, 20, 50, 0, {
-        deviceModel: "River 2 Pro",
+        deviceModel: null,
       });
-      // (220 / 1000) * 6.0 * 0.85 = 1.12 kWh — teto do dispositivo, sem inventar Wp de painéis
-      expect(forecast.estimatedDailyGenerationKwh).toBe(1.12);
-      expect(forecast.effectiveSolarCapacityWatts).toBe(220);
+      // Sem painéis nem modelo conhecido: nada a estimar — sem inventar Wp de painéis nem teto de modelo
+      expect(forecast.estimatedDailyGenerationKwh).toBe(0);
+      expect(forecast.effectiveSolarCapacityWatts).toBe(0);
       expect(forecast.solarPanelCapacityWatts).toBe(0);
       expect(forecast.isPanelCapacityConfigured).toBe(false);
       expect(forecast.isSolarCapacityCapped).toBe(false);
@@ -651,12 +651,12 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(zeroNoModel.isPanelCapacityConfigured).toBe(false);
       expect(zeroNoModel.estimatedDailyGenerationKwh).toBe(0);
 
-      // 0 Wp com modelo conhecido: usa só o teto do dispositivo (220 W), sem capped
-      const zeroRiver = service.calculateGenerationMetrics(21.6, 0, { deviceModel: "River 2 Pro" });
-      expect(zeroRiver.effectiveSolarCapacityWatts).toBe(220);
-      expect(zeroRiver.isPanelCapacityConfigured).toBe(false);
-      expect(zeroRiver.isSolarCapacityCapped).toBe(false);
-      expect(zeroRiver.estimatedDailyGenerationKwh).toBe(1.12);
+      // 0 Wp sem modelo conhecido (chamadores de produção passam null): efetiva 0, sem teto presumido
+      const zeroNoModelExplicit = service.calculateGenerationMetrics(21.6, 0, { deviceModel: null });
+      expect(zeroNoModelExplicit.effectiveSolarCapacityWatts).toBe(0);
+      expect(zeroNoModelExplicit.isPanelCapacityConfigured).toBe(false);
+      expect(zeroNoModelExplicit.isSolarCapacityCapped).toBe(false);
+      expect(zeroNoModelExplicit.estimatedDailyGenerationKwh).toBe(0);
     });
 
     it("catálogo de tetos: variantes Max/Pro 3 não caem em entradas genéricas", () => {

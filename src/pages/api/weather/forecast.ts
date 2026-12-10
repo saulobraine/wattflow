@@ -117,7 +117,7 @@ export default async function handleWeatherForecast(
         configuration.minAdaptiveThreshold ?? 20,
         configuration.maxAdaptiveThreshold ?? 50,
         configuration.solarPanelCapacityWatts ?? 0,
-        { deviceModel: (configuration as { deviceModel?: string | null }).deviceModel ?? "River 2 Pro" }
+        { deviceModel: (configuration as { deviceModel?: string | null }).deviceModel ?? null }
       );
     } catch {
       // Fallback gracioso caso a chamada solar falhe isoladamente
@@ -141,7 +141,7 @@ export default async function handleWeatherForecast(
           solarForecast?.effectiveSolarCapacityWatts ??
           resolveEffectiveSolarCapacityWatts(
             configuration.solarPanelCapacityWatts ?? 0,
-            (configuration as { deviceModel?: string | null }).deviceModel ?? "River 2 Pro"
+            (configuration as { deviceModel?: string | null }).deviceModel ?? null
           ).effectiveCapacityWatts,
         solarInputMaxWatts: solarForecast?.solarInputMaxWatts ?? null,
         solarInputMaxLabel: solarForecast?.solarInputMaxLabel ?? null,

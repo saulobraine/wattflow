@@ -520,7 +520,7 @@ async function buildSolarForecastMetrics(
         minAdaptive,
         maxAdaptive,
         configuration.solarPanelCapacityWatts ?? 0,
-        { deviceModel: configuration.deviceModel ?? "River 2 Pro" }
+        { deviceModel: configuration.deviceModel ?? null }
       );
       return {
         isAdaptiveActive,
