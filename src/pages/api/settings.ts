@@ -289,7 +289,7 @@ export default async function handleSettings(
           alertCooldownMinutes: existing.alertCooldownMinutes ?? 10,
           isSmartChargingActive: existing.isSmartChargingActive ?? false,
           minAcChargingWatts: existing.minAcChargingWatts ?? 200,
-          maxAcChargingWatts: existing.maxAcChargingWatts ?? 0,
+          maxAcChargingWatts: existing.maxAcChargingWatts ?? 1200,
           currentAcChargingWatts: existing.currentAcChargingWatts ?? 400,
           chargeOnlyOffPeak: existing.chargeOnlyOffPeak ?? true,
           cloudyPrechargeActive: existing.cloudyPrechargeActive ?? true,
@@ -725,7 +725,7 @@ export default async function handleSettings(
       const resolvedMaxAcChargingWatts =
         typeof maxAcChargingWatts === "number"
           ? maxAcChargingWatts
-          : existingConfig?.maxAcChargingWatts ?? 0;
+          : existingConfig?.maxAcChargingWatts ?? 1200;
       const resolvedChargeOnlyOffPeak =
         typeof chargeOnlyOffPeak === "boolean"
           ? chargeOnlyOffPeak

@@ -129,6 +129,8 @@ describe("Persistência de estados avançados de /api/settings (Fase 2)", () => 
     expect(data.dailyReportMetricGeneration).toBe(true);
     expect(data.dailyReportMetricSoc).toBe(true);
     expect(data.criticalAlertChannel).toBe("#wattflow-alertas-criticos");
+    // B1: GET sem maxAcChargingWatts persistido devolve o default 1200, nunca 0.
+    expect(data.maxAcChargingWatts).toBe(1200);
     expect(data.ecoFlowStatus).toBeNull();
   });
 

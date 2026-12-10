@@ -98,6 +98,9 @@ describe("ConfigurationRepository.findAllActiveConfigurations", () => {
     const results = await repo.findAllActiveConfigurations();
 
     expect(results).toHaveLength(2);
+    // B1: registro sem maxAcChargingWatts cai no default 1200 (schema @default(1200)); 0 nunca é válido aqui.
+    expect(results[0].maxAcChargingWatts).toBe(1200);
+    expect(results[1].maxAcChargingWatts).toBe(1200);
     expect(results.map((r) => r.databaseRecordId)).toEqual([
       "cfg-valid-1",
       "cfg-valid-legacy-3",

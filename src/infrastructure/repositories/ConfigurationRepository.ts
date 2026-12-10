@@ -544,7 +544,7 @@ export class ConfigurationRepository {
       alertCooldownMinutes: rawRecord.alertCooldownMinutes ?? 10,
       isSmartChargingActive: rawRecord.isSmartChargingActive ?? false,
       minAcChargingWatts: rawRecord.minAcChargingWatts ?? 200,
-      maxAcChargingWatts: rawRecord.maxAcChargingWatts ?? 0,
+      maxAcChargingWatts: rawRecord.maxAcChargingWatts ?? 1200,
       currentAcChargingWatts: rawRecord.currentAcChargingWatts ?? 400,
       chargeOnlyOffPeak: rawRecord.chargeOnlyOffPeak ?? true,
       cloudyPrechargeActive: rawRecord.cloudyPrechargeActive ?? true,
