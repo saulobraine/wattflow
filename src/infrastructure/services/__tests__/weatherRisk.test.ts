@@ -630,6 +630,45 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(forecast.isSolarCapacityCapped).toBe(false);
     });
 
+    it("bordas do teto solar: painel == teto não é capped, negativo clampa em 0, 0 sem modelo = 0 kWh", () => {
+      const service = OpenMeteoSolarForecastService.getInstance();
+
+      // painel exatamente no teto: efetiva = teto, mas não é "limitado"
+      const atCeiling = resolveEffectiveSolarCapacityWatts(220, "River 2 Pro");
+      expect(atCeiling.effectiveCapacityWatts).toBe(220);
+      expect(atCeiling.isCapped).toBe(false);
+      expect(atCeiling.isPanelCapacityConfigured).toBe(true);
+
+      // painel negativo: clamp em 0 = não configurado; sem teto conhecido, efetiva 0
+      const negative = resolveEffectiveSolarCapacityWatts(-500, null);
+      expect(negative.panelCapacityWatts).toBe(0);
+      expect(negative.effectiveCapacityWatts).toBe(0);
+      expect(negative.isPanelCapacityConfigured).toBe(false);
+
+      // 0 Wp sem modelo conhecido: não inventa Wp, geração zerada (default-arg do fix 240ffeb)
+      const zeroNoModel = service.calculateGenerationMetrics(21.6);
+      expect(zeroNoModel.effectiveSolarCapacityWatts).toBe(0);
+      expect(zeroNoModel.isPanelCapacityConfigured).toBe(false);
+      expect(zeroNoModel.estimatedDailyGenerationKwh).toBe(0);
+
+      // 0 Wp com modelo conhecido: usa só o teto do dispositivo (220 W), sem capped
+      const zeroRiver = service.calculateGenerationMetrics(21.6, 0, { deviceModel: "River 2 Pro" });
+      expect(zeroRiver.effectiveSolarCapacityWatts).toBe(220);
+      expect(zeroRiver.isPanelCapacityConfigured).toBe(false);
+      expect(zeroRiver.isSolarCapacityCapped).toBe(false);
+      expect(zeroRiver.estimatedDailyGenerationKwh).toBe(1.12);
+    });
+
+    it("catálogo de tetos: variantes Max/Pro 3 não caem em entradas genéricas", () => {
+      expect(resolveSolarInputMaxWatts("EcoFlow River 2 Max")?.maxWatts).toBe(500);
+      expect(resolveSolarInputMaxWatts("Delta 2 Max")?.maxWatts).toBe(1000);
+      expect(resolveSolarInputMaxWatts("Delta Pro 3")?.maxWatts).toBe(1600);
+      expect(resolveSolarInputMaxWatts("Delta Pro 3")?.label).toBe("Delta Pro 3");
+      expect(resolveSolarInputMaxWatts("")).toBeNull();
+      expect(resolveSolarInputMaxWatts(undefined)).toBeNull();
+      expect(resolveSolarInputMaxWatts(null)).toBeNull();
+    });
+
     it("getForecast inclui peakSunHours, irradianceKwhM2 e estimatedDailyGenerationKwh no resultado", async () => {
       const service = OpenMeteoSolarForecastService.getInstance();
       service.clearCacheForTests();
