@@ -1,0 +1,20 @@
+﻿branch=feat/android-native head=c837815 (fix M3D na working tree)
+GATE-BANCO: postgresql: 127.0.0.1 55439 /wattflow_f5g_test (55432 = fatia paralela wattflow-f5d-pg, intocada)
+=== GET inicial pos-register (linha semeada pelo registro) ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":90,"turnOffThreshold":30,"isAutomationActive":true,"hysteresisWindowMinutes":12,"updatedAt":"2026-12-09T12:50:36.918Z"}}
+=== DELETE da linha em user_configurations (setup sem-config): DELETE 1 ===
+=== GET sem-linha (confirmacao updatedAt null) ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":90,"turnOffThreshold":30,"isAutomationActive":true,"hysteresisWindowMinutes":5,"updatedAt":null}}
+=== proxy log (copia %TEMP% logavel) ===
+Smoke Android em http://127.0.0.1:3001 (success)
+Req POST /api/auth/login key=-
+Req GET /api/automations key=-
+Req POST /api/automations key=e254326b-4364-43b1-9e19-e7f5b12de6d1
+Req POST /api/automations key=3e03a024-54bf-43c1-bdb8-1e9277cf73e2
+=== backend POST /api/automations ===
+POST /api/automations 200 in 34ms
+POST /api/automations 200 in 41ms
+=== GET pos-S2 (criacao) ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":95,"turnOffThreshold":30,"isAutomationActive":true,"hysteresisWindowMinutes":5,"updatedAt":"2026-12-09T12:52:46.021Z"}}
+=== GET pos-S3 (versionado) ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":95,"turnOffThreshold":30,"isAutomationActive":true,"hysteresisWindowMinutes":29,"updatedAt":"2026-12-09T12:53:31.140Z"}}
