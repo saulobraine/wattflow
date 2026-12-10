@@ -76,6 +76,12 @@ export function generateChallenge(): string {
 
 type CborValue = number | bigint | string | Buffer | CborValue[] | Map<number | string, CborValue>;
 
+const CBOR_MAX_DEPTH = 10;
+// Tetos por major type: impedem alocação desproporcional a partir de um cabeçalho
+// minúsculo (o limite externo de 16KB dos schemas Zod continua valendo).
+const CBOR_MAX_BYTES_LENGTH = 16_384;
+const CBOR_MAX_COLLECTION_LENGTH = 1_000;
+
 class CborReader {
   private offset = 0;
   constructor(private readonly buffer: Buffer) {}
@@ -84,7 +90,8 @@ class CborReader {
     return this.offset >= this.buffer.length;
   }
 
-  readValue(): CborValue {
+  readValue(depth = 0): CborValue {
+    if (depth > CBOR_MAX_DEPTH) throw new Error("CBOR: profundidade máxima excedida.");
     const initial = this.readByte();
     const major = initial >> 5;
     let argument = initial & 0x1f;
@@ -105,20 +112,26 @@ class CborReader {
       case 1:
         return -1 - argument;
       case 2:
-        return this.readBytes(argument);
-      case 3:
-        return this.readBytes(argument).toString("utf8");
+      case 3: {
+        if (argument > CBOR_MAX_BYTES_LENGTH) throw new Error("CBOR: comprimento máximo excedido.");
+        const bytes = this.readBytes(argument);
+        return major === 2 ? bytes : bytes.toString("utf8");
+      }
       case 4: {
+        if (argument > CBOR_MAX_COLLECTION_LENGTH) throw new Error("CBOR: coleção máxima excedida.");
+        if (this.offset + argument > this.buffer.length) throw new Error("CBOR: coleção excede o buffer.");
         const array: CborValue[] = [];
-        for (let i = 0; i < argument; i++) array.push(this.readValue());
+        for (let i = 0; i < argument; i++) array.push(this.readValue(depth + 1));
         return array;
       }
       case 5: {
+        if (argument > CBOR_MAX_COLLECTION_LENGTH) throw new Error("CBOR: coleção máxima excedida.");
+        if (this.offset + argument * 2 > this.buffer.length) throw new Error("CBOR: mapa excede o buffer.");
         const map = new Map<number | string, CborValue>();
         for (let i = 0; i < argument; i++) {
-          const key = this.readValue();
+          const key = this.readValue(depth + 1);
           if (typeof key !== "number" && typeof key !== "string") throw new Error("CBOR: chave de mapa inválida.");
-          map.set(key, this.readValue());
+          map.set(key, this.readValue(depth + 1));
         }
         return map;
       }

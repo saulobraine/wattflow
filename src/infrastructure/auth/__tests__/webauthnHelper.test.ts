@@ -215,6 +215,27 @@ describe("webauthnHelper", () => {
     ).toBe(false);
   });
 
+  it("cborDecode rejeita profundidade > 10, coleção/cabeçalho sem teto e bytes > 16KB", () => {
+    function wrapDepth(depth: number): Buffer {
+      let buf = cborInt(1);
+      for (let i = 0; i < depth; i++) buf = Buffer.concat([Buffer.from([0x81]), buf]); // array(1)
+      return buf;
+    }
+    expect(() => cborDecode(wrapDepth(11))).toThrow(/profundidade/);
+    expect(cborDecode(wrapDepth(5))).toEqual(expect.anything());
+
+    // array com argumento gigante mas buffer curto: rejeita por teto/buffer, sem loop até OOM
+    const hugeArray = Buffer.concat([cborHead(4, 1_000_001), Buffer.from([0x00])]);
+    expect(() => cborDecode(hugeArray)).toThrow(/coleção|excede/);
+
+    const hugeMap = Buffer.concat([cborHead(5, 1_000_001), Buffer.from([0x00, 0x00])]);
+    expect(() => cborDecode(hugeMap)).toThrow(/coleção|excede/);
+
+    // byte string declarada > 16KB: teto por major type mesmo antes de ler o payload
+    const hugeBytes = cborHead(2, 20_000);
+    expect(() => cborDecode(hugeBytes)).toThrow(/comprimento/);
+  });
+
   it("base64UrlDecode aceita base64 padrão e rejeita lixo", () => {
     const raw = Buffer.from([0xfb, 0xff, 0xfe]);
     const standard = raw.toString("base64");

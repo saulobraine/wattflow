@@ -494,37 +494,9 @@ async function handlePasskeyLoginCeremony(
     return;
   }
 
-  // CSRF: login é por cookie challenge; mesmo critério same-origin das demais rotas autenticadas.
-  const csrfOk = ((): boolean => {
-    try {
-      const headers = request.headers ?? {};
-      const origin = headers.origin;
-      const host = headers.host;
-      if (typeof origin === "string" && origin.trim().length > 0 && typeof host === "string" && host.trim().length > 0) {
-        try {
-          return new URL(origin.trim()).host.toLowerCase() === host.trim().toLowerCase();
-        } catch {
-          return false;
-        }
-      }
-      const referer = headers.referer;
-      if (typeof referer === "string" && referer.trim().length > 0 && typeof host === "string") {
-        try {
-          return new URL(referer.trim()).host.toLowerCase() === host.trim().toLowerCase();
-        } catch {
-          return false;
-        }
-      }
-      return false;
-    } catch {
-      return false;
-    }
-  })();
-  if (!csrfOk) {
-    response.status(403).json({
-      success: false,
-      message: "Requisição bloqueada por proteção CSRF (Origin/Host inválido ou ausente).",
-    });
+  // CSRF: userless (sem sessão prévia) — enforceCsrfProtection usa o transporte
+  // validado da sessão; aqui não há sessão, forçamos cookie para exigir Origin/Host same-origin.
+  if (!enforceCsrfProtection(request, response, "cookie")) {
     return;
   }
 
@@ -653,7 +625,16 @@ async function handlePasskeyLoginCeremony(
   }
 
   const user = passkey.user;
-  const storedPlain = decryptSecret(passkey.publicKey);
+  let storedPlain: string;
+  try {
+    storedPlain = decryptSecret(passkey.publicKey);
+  } catch {
+    response.status(401).json({
+      success: false,
+      message: "Passkey não reconhecida.",
+    });
+    return;
+  }
 
   let verified: Awaited<ReturnType<typeof assertWebAuthnAuthentication>>;
   try {

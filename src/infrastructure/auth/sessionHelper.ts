@@ -98,12 +98,20 @@ export function validateCsrfOrigin(
   request: NextApiRequest,
   transport?: AuthTransport
 ): boolean {
+  return validateCsrfOriginForMethod(request, transport);
+}
+
+function validateCsrfOriginForMethod(
+  request: NextApiRequest,
+  transport?: AuthTransport,
+  methodOverride?: string
+): boolean {
   // Bearer já validado pela extração é imune a CSRF baseado em Origin (H2/B-03).
   const effectiveTransport = transport ?? validatedTransportByRequest.get(request);
   if (effectiveTransport === "bearer") {
     return true;
   }
-  const method = (request.method || "GET").toUpperCase();
+  const method = methodOverride ?? (request.method || "GET").toUpperCase();
   if (SAFE_HTTP_METHODS.has(method)) {
     return true;
   }
@@ -148,7 +156,14 @@ export function enforceCsrfProtection(
   transport?: AuthTransport
 ): boolean {
   const effectiveTransport = transport ?? validatedTransportByRequest.get(request);
-  if (validateCsrfOrigin(request, effectiveTransport)) {
+  // Método seguro (GET/HEAD/OPTIONS) pula a checagem em validateCsrfOrigin, mas
+  // quem chama este enforcer explicitamente (GET de CHALLENGE em passkey.ts) quer Origin válido:
+  // valida como se mutável fosse, sem exigir Origin no GET puro das demais rotas.
+  const isSafeMethod = SAFE_HTTP_METHODS.has((request.method || "GET").toUpperCase());
+  const ok = isSafeMethod
+    ? validateCsrfOriginForMethod(request, effectiveTransport, "POST")
+    : validateCsrfOrigin(request, effectiveTransport);
+  if (ok) {
     return true;
   }
 

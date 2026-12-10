@@ -43,6 +43,7 @@ import handlePasskey from "../passkey";
 import { AuthenticationTokenService } from "../../../../domain/services/AuthenticationTokenService";
 import { SESSION_COOKIE_NAME } from "../../../../infrastructure/auth/sessionHelper";
 import { resetRateLimiterState } from "../../../../infrastructure/security/rateLimiter";
+import { setWebAuthnChallengeCookie } from "../../../../infrastructure/auth/webauthnChallengeCookie";
 
 const VALID_AUTH_SECRET = "auth-secret-token-with-32-chars!";
 const VALID_ENCRYPTION_KEY =
@@ -286,6 +287,49 @@ describe("Registration gate & Passkey 501 (SEC-07)", () => {
       expect(res.statusCode).toBe(400);
       expect(res.body.success).toBe(false);
       expect(String(res.body.message)).toContain("Desafio");
+    });
+
+    it("returns 401 generic without leaking decrypt error when stored publicKey is corrupt (I1)", async () => {
+      mockUserFindUnique.mockResolvedValue(null); // userless login não consulta session user
+      mockPasskeyFindUnique.mockResolvedValue({
+        credentialId: "cred-corrupt",
+        publicKey: "not-an-encrypted-secret",
+        counter: 0n,
+        user: { id: "usr-pk-1", tokenVersion: 0 },
+      });
+
+      // Challenge válido via helper real (HMAC com ENCRYPTION_KEY do beforeEach)
+      const challengeRes = createMockApiResponse();
+      setWebAuthnChallengeCookie(challengeRes as unknown as NextApiResponse, {
+        purpose: "authenticate",
+        userId: null,
+        challenge: "test-challenge-i1",
+        exp: Date.now() + 5 * 60 * 1000,
+      });
+      const challengeCookie = String(challengeRes.headers["Set-Cookie"]).split(";")[0];
+
+      const req = {
+        method: "POST",
+        headers: {
+          host: "localhost:3000",
+          origin: "http://localhost:3000",
+          cookie: challengeCookie,
+        },
+        body: {
+          action: "AUTHENTICATE",
+          credentialId: "cred-corrupt",
+          authenticatorData: "AAAA",
+          clientDataJSON: "AAAA",
+          signature: "AAAA",
+        },
+      } as unknown as NextApiRequest;
+      const res = createMockApiResponse();
+
+      await handlePasskey(req, res);
+
+      expect(res.statusCode).toBe(401);
+      expect(res.body.success).toBe(false);
+      expect(String(res.body.message)).not.toMatch(/cifrad|ENCRYPTION_KEY|decrypt/i);
     });
 
     it("allows DELETE of existing passkey with 200", async () => {
