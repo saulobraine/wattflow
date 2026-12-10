@@ -38,6 +38,7 @@ export interface WeatherWidgetData extends WeatherForecastResponseData {
   solarInputMaxWatts?: number | null;
   solarInputMaxLabel?: string | null;
   isSolarCapacityCapped?: boolean | null;
+  isPanelCapacityConfigured?: boolean | null;
   isDaylightOnlyActive?: boolean;
   sunrise?: string | null;
   sunset?: string | null;
@@ -328,9 +329,19 @@ export function WeatherWidget({ className = "", compact = false }: WeatherWidget
                       {data.peakSunHours !== null && data.peakSunHours !== undefined
                         ? data.peakSunHours.toFixed(1)
                         : "—"}{" "}
-                      HSP × 85% (Open-Meteo, hoje) — painéis{" "}
-                      {data.solarPanelCapacityWatts ?? "—"} Wp limitados pela entrada;
+                      HSP × 85% (Open-Meteo, hoje) — entrada solar é o limite;
                       não considera inclinação/sombreamento
+                    </>
+                  ) : data.isPanelCapacityConfigured === false ||
+                    ((data.solarPanelCapacityWatts ?? 0) === 0 &&
+                      (data.effectiveSolarCapacityWatts ?? 0) === 0) ? (
+                    <>
+                      Estimativa por teto do dispositivo ×{" "}
+                      {data.peakSunHours !== null && data.peakSunHours !== undefined
+                        ? data.peakSunHours.toFixed(1)
+                        : "—"}{" "}
+                      HSP × 85% (Open-Meteo, hoje) — potência dos painéis não
+                      configurada; não considera inclinação/sombreamento
                     </>
                   ) : (
                     <>

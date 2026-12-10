@@ -134,8 +134,9 @@ model UserConfiguration {
   currencySymbol       String             @default("R$")
   batteryCapacityWh    Int                @default(2048)
   // Potência total instalada dos painéis (Wp): base da previsão de geração solar diária
-  // (Wp/1000 × HSP × 0,85). Default = hardware declarado: 4x painéis 300W.
-  solarPanelCapacityWatts Int             @default(1200)
+  // (Wp/1000 × HSP × 0,85), limitada ao teto de entrada solar do dispositivo.
+  // 0 = não configurado: a previsão usa apenas o teto do dispositivo.
+  solarPanelCapacityWatts Int             @default(0)
   isStormModeActive    Boolean            @default(false)
   isDailyReportActive  Boolean            @default(true)
   dailyReportTime      String             @default("21:00")

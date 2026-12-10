@@ -496,13 +496,13 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(metrics220w.peakSunHours).toBe(5.0);
       expect(metrics220w.estimatedDailyGenerationKwh).toBe(0.94);
 
-      // Hardware real declarado (4x painéis 300W = 1200 Wp): (1200 / 1000) * 5.0 * 0.85 = 5.10 kWh
+      // Caso puro sem modelo: (1200 / 1000) * 5.0 * 0.85 = 5.10 kWh
       const metrics1200w = service.calculateGenerationMetrics(18.0, 1200);
       expect(metrics1200w.peakSunHours).toBe(5.0);
       expect(metrics1200w.estimatedDailyGenerationKwh).toBe(5.10);
     });
 
-    it("calcula a geração com a potência instalada real de 1200 Wp (6,0 HSP -> 6,12 kWh)", async () => {
+    it("calcula a geração com potência configurada de 1200 Wp sem modelo (6,0 HSP -> 6,12 kWh)", async () => {
       const service = OpenMeteoSolarForecastService.getInstance();
       service.clearCacheForTests();
 
@@ -570,6 +570,38 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(forecast.solarInputMaxWatts).toBe(220);
       expect(forecast.solarInputMaxLabel).toBe("River 2 Pro");
       expect(forecast.isSolarCapacityCapped).toBe(true);
+    });
+
+    it("sem painéis configurados (0 Wp) usa só o teto do River 2 Pro: 6,0 HSP -> 1,12 kWh", async () => {
+      const service = OpenMeteoSolarForecastService.getInstance();
+      service.clearCacheForTests();
+
+      const unconfigured = resolveEffectiveSolarCapacityWatts(0, "River 2 Pro");
+      expect(unconfigured.effectiveCapacityWatts).toBe(220);
+      expect(unconfigured.isPanelCapacityConfigured).toBe(false);
+      expect(unconfigured.isCapped).toBe(false);
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          daily: {
+            shortwave_radiation_sum: [21.6], // 6.0 HSP
+            sunshine_duration: [36000],
+            weathercode: [0],
+            time: ["2026-11-21"],
+          },
+        }),
+      });
+
+      const forecast = await service.getForecast(-23.55, -46.63, 20, 50, 0, {
+        deviceModel: "River 2 Pro",
+      });
+      // (220 / 1000) * 6.0 * 0.85 = 1.12 kWh — teto do dispositivo, sem inventar Wp de painéis
+      expect(forecast.estimatedDailyGenerationKwh).toBe(1.12);
+      expect(forecast.effectiveSolarCapacityWatts).toBe(220);
+      expect(forecast.solarPanelCapacityWatts).toBe(0);
+      expect(forecast.isPanelCapacityConfigured).toBe(false);
+      expect(forecast.isSolarCapacityCapped).toBe(false);
     });
 
     it("mantém os 1200 Wp cheios quando o teto do dispositivo é maior (Delta Pro)", async () => {

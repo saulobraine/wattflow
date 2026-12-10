@@ -729,7 +729,7 @@ export default function KioskPage() {
                 </div>
                 <div className="font-mono text-xs font-semibold text-on-surface-variant uppercase">Painéis PV</div>
                 <div className="font-mono text-xl font-black text-secondary mt-1">{solarWatts !== null ? `${solarWatts} W` : "—"}</div>
-                <div className="font-mono text-label-caps text-outline mt-0.5">4x Painéis 300W</div>
+                <div className="font-mono text-label-caps text-outline mt-0.5">Arranjo PV</div>
 
                 <div className="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black border border-secondary/50 text-secondary items-center justify-center text-xs font-bold">
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

@@ -136,7 +136,7 @@ export default function SettingsPage() {
   const [offPeakTariffPerKwh, setOffPeakTariffPerKwh] = useState<number>(0.65);
 
   // Retorno sobre Investimento (Payback Solar & CAPEX)
-  const [solarPanelCapacityWatts, setSolarPanelCapacityWatts] = useState<number>(1200);
+  const [solarPanelCapacityWatts, setSolarPanelCapacityWatts] = useState<number>(0);
   const [totalCapexBrl, setTotalCapexBrl] = useState<number>(0.0);
   const [installationDate, setInstallationDate] = useState<string>("");
   const [annualEnergyInflationRate, setAnnualEnergyInflationRate] = useState<number>(6.5);
@@ -231,7 +231,7 @@ export default function SettingsPage() {
         setSolarPanelCapacityWatts(
           typeof json.data.solarPanelCapacityWatts === "number"
             ? json.data.solarPanelCapacityWatts
-            : 1200
+            : 0
         );
         setTotalCapexBrl(
           typeof json.data.totalCapexBrl === "number" ? json.data.totalCapexBrl : 0.0
@@ -1633,7 +1633,7 @@ export default function SettingsPage() {
                   />
                 </div>
                 <p className="font-caption text-caption text-on-surface-variant truncate" title={capexNotes || undefined}>
-                  {capexNotes || "4x Painéis 300W + Delta Pro + ATS 63A."}
+                  {capexNotes || "Hardware do sistema (painéis + EcoFlow + ATS)."}
                 </p>
               </div>
 
@@ -1656,7 +1656,7 @@ export default function SettingsPage() {
                     type="number"
                     step="50"
                     min="0"
-                    placeholder="Ex: 1200"
+                    placeholder="0 = não configurado"
                     value={solarPanelCapacityWatts}
                     onChange={(e) => setSolarPanelCapacityWatts(parseInt(e.target.value, 10) || 0)}
                     className="w-full h-10 pl-3 pr-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-lg text-telemetry-lg focus:outline-none focus:bg-surface-container-high transition-colors"
@@ -1666,7 +1666,7 @@ export default function SettingsPage() {
                   </span>
                 </div>
                 <p className="font-caption text-caption text-on-surface-variant">
-                  Usado na previsão diária: Wp × HSP × 85%. Padrão 1200 (4x 300W).
+                  Usado na previsão diária: Wp × HSP × 85%, limitado à entrada solar do dispositivo.
                 </p>
               </div>
 

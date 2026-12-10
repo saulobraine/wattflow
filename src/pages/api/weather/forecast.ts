@@ -26,6 +26,7 @@ interface WeatherForecastResponseBody {
     solarInputMaxWatts?: number | null;
     solarInputMaxLabel?: string | null;
     isSolarCapacityCapped?: boolean | null;
+    isPanelCapacityConfigured?: boolean | null;
     isDaylightOnlyActive?: boolean;
     sunrise?: string | null;
     sunset?: string | null;
@@ -115,7 +116,7 @@ export default async function handleWeatherForecast(
         configuration.longitude,
         configuration.minAdaptiveThreshold ?? 20,
         configuration.maxAdaptiveThreshold ?? 50,
-        configuration.solarPanelCapacityWatts ?? 1200,
+        configuration.solarPanelCapacityWatts ?? 0,
         { deviceModel: (configuration as { deviceModel?: string | null }).deviceModel ?? "River 2 Pro" }
       );
     } catch {
@@ -135,16 +136,17 @@ export default async function handleWeatherForecast(
         peakSunHours: solarForecast?.peakSunHours ?? null,
         irradianceKwhM2: solarForecast?.irradianceKwhM2 ?? null,
         estimatedDailyGenerationKwh: solarForecast?.estimatedDailyGenerationKwh ?? null,
-        solarPanelCapacityWatts: configuration.solarPanelCapacityWatts ?? 1200,
+        solarPanelCapacityWatts: configuration.solarPanelCapacityWatts ?? 0,
         effectiveSolarCapacityWatts:
           solarForecast?.effectiveSolarCapacityWatts ??
           resolveEffectiveSolarCapacityWatts(
-            configuration.solarPanelCapacityWatts ?? 1200,
+            configuration.solarPanelCapacityWatts ?? 0,
             (configuration as { deviceModel?: string | null }).deviceModel ?? "River 2 Pro"
           ).effectiveCapacityWatts,
         solarInputMaxWatts: solarForecast?.solarInputMaxWatts ?? null,
         solarInputMaxLabel: solarForecast?.solarInputMaxLabel ?? null,
         isSolarCapacityCapped: solarForecast?.isSolarCapacityCapped ?? null,
+        isPanelCapacityConfigured: solarForecast?.isPanelCapacityConfigured ?? null,
         isDaylightOnlyActive: configuration.isDaylightOnlyActive ?? false,
         sunrise: solarForecast?.sunrise ?? null,
         sunset: solarForecast?.sunset ?? null,

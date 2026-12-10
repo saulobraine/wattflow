@@ -26,7 +26,7 @@ export interface RetrievedConfigurationRecord {
   energyCostPerKwh: number;
   currencySymbol: string;
   batteryCapacityWh: number;
-  // Opcional: registros legados/fixtures podem omitir; repositório preenche 1200 e chamadores usam ?? 1200.
+  // Opcional: registros legados/fixtures podem omitir; repositório preenche 1200 e chamadores usam ?? 0.
   solarPanelCapacityWatts?: number;
   isStormModeActive: boolean;
   isDailyReportActive: boolean;
@@ -481,7 +481,7 @@ export class ConfigurationRepository {
       energyCostPerKwh: rawRecord.energyCostPerKwh ?? 0.92,
       currencySymbol: rawRecord.currencySymbol ?? "R$",
       batteryCapacityWh: rawRecord.batteryCapacityWh ?? 2048,
-      solarPanelCapacityWatts: rawRecord.solarPanelCapacityWatts ?? 1200,
+      solarPanelCapacityWatts: rawRecord.solarPanelCapacityWatts ?? 0,
       isStormModeActive: rawRecord.isStormModeActive ?? false,
       isDailyReportActive: rawRecord.isDailyReportActive ?? true,
       dailyReportTime: rawRecord.dailyReportTime ?? "21:00",
@@ -544,7 +544,7 @@ export class ConfigurationRepository {
       alertCooldownMinutes: rawRecord.alertCooldownMinutes ?? 10,
       isSmartChargingActive: rawRecord.isSmartChargingActive ?? false,
       minAcChargingWatts: rawRecord.minAcChargingWatts ?? 200,
-      maxAcChargingWatts: rawRecord.maxAcChargingWatts ?? 1200,
+      maxAcChargingWatts: rawRecord.maxAcChargingWatts ?? 0,
       currentAcChargingWatts: rawRecord.currentAcChargingWatts ?? 400,
       chargeOnlyOffPeak: rawRecord.chargeOnlyOffPeak ?? true,
       cloudyPrechargeActive: rawRecord.cloudyPrechargeActive ?? true,
