@@ -32,7 +32,7 @@ interface KioskTelemetryData {
     formattedRuntime: string;
     isRecharging: boolean;
     isIdle: boolean;
-    status: "CHARGING" | "DISCHARGING" | "IDLE" | "DEPLETED";
+    status: "CHARGING" | "DISCHARGING" | "IDLE" | "DEPLETED" | "FULL";
   };
   bmsAnalytics?: {
     temperatureCelsius: number | null;
@@ -590,11 +590,14 @@ export default function KioskPage() {
                 <div className="w-full py-2 px-4 rounded-[12px] bg-primary/10 border border-primary/30 text-center flex items-center justify-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                   <span className="font-mono text-xs font-bold text-primary tracking-wide">
-                    {telemetry?.autonomyEstimate?.formattedRuntime
-                      ? telemetry.autonomyEstimate.isRecharging
-                        ? "Geração supera consumo • Carregando"
-                        : `Autonomia: ~${telemetry.autonomyEstimate.formattedRuntime}`
-                      : "Monitoramento Contínuo Ativo"}
+                    {telemetry?.autonomyEstimate?.isRecharging
+                      ? "Geração supera consumo • Recarregando"
+                      : telemetry?.autonomyEstimate?.status === "FULL"
+                        ? "Bateria cheia • Manutenção"
+                        : telemetry?.autonomyEstimate?.formattedRuntime &&
+                            !telemetry.autonomyEstimate.isIdle
+                          ? `Autonomia: ~${telemetry.autonomyEstimate.formattedRuntime}`
+                          : "Monitoramento Contínuo Ativo"}
                   </span>
                 </div>
 

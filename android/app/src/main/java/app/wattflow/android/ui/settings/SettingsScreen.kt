@@ -762,6 +762,25 @@ private fun NotificationsSection(state: SettingsUiState.Loaded, viewModel: Setti
                 onValueChange = { v -> viewModel.onNotificationsChange { it.copy(telegramChatId = v) } },
                 semanticsLabel = "Chat ID do Telegram"
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (state.notifications.isTelegramActive) "Telegram habilitado" else "Telegram desabilitado",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+                Switch(
+                    checked = state.notifications.isTelegramActive,
+                    onCheckedChange = { v ->
+                        viewModel.onNotificationsChange { it.copy(isTelegramActive = v) }
+                    },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Habilitar canal Telegram"
+                    }
+                )
+            }
             ChannelTestRow(
                 channelLabel = "Telegram",
                 testState = state.telegramTest,
@@ -789,6 +808,25 @@ private fun NotificationsSection(state: SettingsUiState.Loaded, viewModel: Setti
                 },
                 semanticsLabel = "API Key do WhatsApp"
             )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = if (state.notifications.isWhatsAppActive) "WhatsApp habilitado" else "WhatsApp desabilitado",
+                    style = MaterialTheme.typography.bodyMedium,
+                    modifier = Modifier.padding(top = 12.dp)
+                )
+                Switch(
+                    checked = state.notifications.isWhatsAppActive,
+                    onCheckedChange = { v ->
+                        viewModel.onNotificationsChange { it.copy(isWhatsAppActive = v) }
+                    },
+                    modifier = Modifier.semantics {
+                        contentDescription = "Habilitar canal WhatsApp"
+                    }
+                )
+            }
             ChannelTestRow(
                 channelLabel = "WhatsApp",
                 testState = state.whatsappTest,

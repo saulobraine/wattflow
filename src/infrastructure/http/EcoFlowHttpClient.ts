@@ -220,6 +220,7 @@ export class EcoFlowHttpClient {
     const alternateUrl = this.resolveAlternativeEndpoint(this.baseApiUrl);
     const isAuthOr401 =
       primaryAttempt.errorMessage?.toLowerCase().includes("accesskey") ||
+      primaryAttempt.errorMessage?.toLowerCase().includes("signature") ||
       primaryAttempt.errorMessage?.includes("401");
 
     if (isAuthOr401) {
@@ -279,10 +280,17 @@ export class EcoFlowHttpClient {
       };
 
       if (json.code !== "0" || !Array.isArray(json.data)) {
+        const ecoflowDetail = json.message ?? json.code;
+        const normalizedDetail = String(ecoflowDetail).toLowerCase();
+        const isAuthFailure =
+          normalizedDetail.includes("accesskey") || normalizedDetail.includes("signature");
+        const authHint = isAuthFailure
+          ? " Verifique Access Key/Secret no Developer Portal da EcoFlow (a assinatura HMAC é calculada no servidor com o Secret salvo)."
+          : "";
         return {
           isSuccessful: false,
           devices: [],
-          errorMessage: `[EcoFlow] Erro ao listar dispositivos: ${json.message ?? json.code}`,
+          errorMessage: `[EcoFlow] Erro ao listar dispositivos (código ${json.code} em ${targetBaseUrl}): ${ecoflowDetail}.${authHint}`,
         };
       }
 

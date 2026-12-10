@@ -50,7 +50,9 @@ data class NotificationsForm(
     val telegramChatId: String = "",
     val whatsappPhoneNumber: String = "",
     val whatsappApiKeyInput: String = "",
-    val isNotificationActive: Boolean = false
+    val isNotificationActive: Boolean = false,
+    val isTelegramActive: Boolean = true,
+    val isWhatsAppActive: Boolean = true
 )
 
 data class EconomyForm(
@@ -368,7 +370,9 @@ class SettingsViewModel @Inject constructor(
         telegramChatId = telegramChatId ?: "",
         whatsappPhoneNumber = whatsappPhoneNumber ?: "",
         whatsappApiKeyInput = "",
-        isNotificationActive = isNotificationActive ?: false
+        isNotificationActive = isNotificationActive ?: false,
+        isTelegramActive = isTelegramActive ?: true,
+        isWhatsAppActive = isWhatsAppActive ?: true
     )
 
     private fun SettingsDataDto.toEconomyForm(): EconomyForm = EconomyForm(
@@ -497,7 +501,9 @@ class SettingsViewModel @Inject constructor(
         telegramChatId = form.telegramChatId.trim().takeIf { it.isNotBlank() },
         whatsappPhoneNumber = form.whatsappPhoneNumber.trim().takeIf { it.isNotBlank() },
         whatsappApiKey = form.whatsappApiKeyInput.takeIf { it.isNotBlank() },
-        isNotificationActive = form.isNotificationActive
+        isNotificationActive = form.isNotificationActive,
+        isTelegramActive = form.isTelegramActive,
+        isWhatsAppActive = form.isWhatsAppActive
     )
 
     /**

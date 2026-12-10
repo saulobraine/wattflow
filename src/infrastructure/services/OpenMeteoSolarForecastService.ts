@@ -556,7 +556,7 @@ export class OpenMeteoSolarForecastService {
 
   public calculateGenerationMetrics(
     radiationMj: number,
-    solarCapacityWatts = 400
+    solarCapacityWatts = 1200
   ): {
     peakSunHours: number;
     irradianceKwhM2: number;
@@ -580,7 +580,7 @@ export class OpenMeteoSolarForecastService {
     longitude: number,
     minAdaptiveThreshold = 20,
     maxAdaptiveThreshold = 50,
-    solarCapacityWatts = 400,
+    solarCapacityWatts = 1200,
     options?: { timeZone?: string }
   ): Promise<SolarForecastResult> {
     // Fuso do usuario: quando omitido usa o padrao do Brasil, nunca o fuso do processo.

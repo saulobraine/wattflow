@@ -12,6 +12,10 @@ export interface NotificationConfig {
   whatsappApiKey?: string;
   isNotificationActive?: boolean;
   isWebPushActive?: boolean;
+  /** Toggle individual do canal Telegram (ausente = ligado, legado); so o dispatcher automatico respeita — o teste explicito (dispatchTelegramOnly) forca envio. */
+  isTelegramActive?: boolean;
+  /** Toggle individual do canal WhatsApp (ausente = ligado, legado); so o dispatcher automatico respeita — o teste explicito (dispatchWhatsAppOnly) forca envio. */
+  isWhatsAppActive?: boolean;
   userId?: string;
   webPushSubscriptions?: WebPushSubscriptionData[];
   skipDeduplication?: boolean;
@@ -153,7 +157,7 @@ export class NotificationDispatcher {
     try {
       const trimmedTelegramToken = config.telegramBotToken?.trim() ?? "";
       const trimmedTelegramChat = config.telegramChatId?.trim() ?? "";
-      hasTelegram = trimmedTelegramToken.length > 0 && trimmedTelegramChat.length > 0;
+      hasTelegram = trimmedTelegramToken.length > 0 && trimmedTelegramChat.length > 0 && config.isTelegramActive !== false;
       if (hasTelegram) {
         const telegramDedupKey = `telegram:${trimmedTelegramChat}:${dedupSuffix}`;
         const telegramClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(telegramDedupKey);
@@ -175,7 +179,7 @@ export class NotificationDispatcher {
 
       const trimmedWhatsappPhone = config.whatsappPhoneNumber?.trim() ?? "";
       const trimmedWhatsappKey = config.whatsappApiKey?.trim() ?? "";
-      hasWhatsApp = trimmedWhatsappPhone.length > 0 && trimmedWhatsappKey.length > 0;
+      hasWhatsApp = trimmedWhatsappPhone.length > 0 && trimmedWhatsappKey.length > 0 && config.isWhatsAppActive !== false;
       if (hasWhatsApp) {
         const whatsappDedupKey = `whatsapp:${trimmedWhatsappPhone}:${dedupSuffix}`;
         const whatsappClaimed = !shouldDeduplicate || NotificationDispatcher.claimDispatchSlot(whatsappDedupKey);

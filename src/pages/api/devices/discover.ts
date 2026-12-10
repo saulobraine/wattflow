@@ -199,11 +199,13 @@ export default async function handleDiscoverDevices(
       count: discoveryResult.devices.length,
     });
   } catch (error: unknown) {
+    // ponytail: mensagem ao usuario generica e estavel — detalhe (incl. possiveis
+    // segredos de configuracao) fica apenas no log do servidor, nunca na resposta.
     console.error("[DiscoverDevices API] Erro ao buscar dispositivos:", error);
-    const message = error instanceof Error ? error.message : "Erro interno ao processar a busca de dispositivos.";
     response.status(500).json({
       success: false,
-      message,
+      message:
+        "Erro interno do servidor ao buscar dispositivos. Tente novamente em instantes; se persistir, verifique o log do servidor.",
     });
   }
 }

@@ -162,7 +162,7 @@ export class OrchestratorSyncUseCase {
             configurationRecord.longitude,
             configurationRecord.minAdaptiveThreshold,
             configurationRecord.maxAdaptiveThreshold,
-            configurationRecord.batteryCapacityWh,
+            configurationRecord.solarPanelCapacityWatts ?? 1200,
             { timeZone: DEFAULT_LOCAL_TIME_ZONE }
           );
           sunriseDisplay = formatSolarTime(forecast.sunrise ?? "06:00");

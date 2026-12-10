@@ -20,6 +20,7 @@ interface WeatherForecastResponseBody {
     peakSunHours?: number | null;
     irradianceKwhM2?: number | null;
     estimatedDailyGenerationKwh?: number | null;
+    solarPanelCapacityWatts?: number | null;
     isDaylightOnlyActive?: boolean;
     sunrise?: string | null;
     sunset?: string | null;
@@ -108,7 +109,8 @@ export default async function handleWeatherForecast(
         configuration.latitude,
         configuration.longitude,
         configuration.minAdaptiveThreshold ?? 20,
-        configuration.maxAdaptiveThreshold ?? 50
+        configuration.maxAdaptiveThreshold ?? 50,
+        configuration.solarPanelCapacityWatts ?? 1200
       );
     } catch {
       // Fallback gracioso caso a chamada solar falhe isoladamente
@@ -127,6 +129,7 @@ export default async function handleWeatherForecast(
         peakSunHours: solarForecast?.peakSunHours ?? null,
         irradianceKwhM2: solarForecast?.irradianceKwhM2 ?? null,
         estimatedDailyGenerationKwh: solarForecast?.estimatedDailyGenerationKwh ?? null,
+        solarPanelCapacityWatts: configuration.solarPanelCapacityWatts ?? 1200,
         isDaylightOnlyActive: configuration.isDaylightOnlyActive ?? false,
         sunrise: solarForecast?.sunrise ?? null,
         sunset: solarForecast?.sunset ?? null,

@@ -493,6 +493,35 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       const metrics220w = service.calculateGenerationMetrics(18.0, 220);
       expect(metrics220w.peakSunHours).toBe(5.0);
       expect(metrics220w.estimatedDailyGenerationKwh).toBe(0.94);
+
+      // Hardware real declarado (4x painéis 300W = 1200 Wp): (1200 / 1000) * 5.0 * 0.85 = 5.10 kWh
+      const metrics1200w = service.calculateGenerationMetrics(18.0, 1200);
+      expect(metrics1200w.peakSunHours).toBe(5.0);
+      expect(metrics1200w.estimatedDailyGenerationKwh).toBe(5.10);
+    });
+
+    it("calcula a geração com a potência instalada real de 1200 Wp (6,0 HSP -> 6,12 kWh)", async () => {
+      const service = OpenMeteoSolarForecastService.getInstance();
+      service.clearCacheForTests();
+
+      const mockResponse = {
+        daily: {
+          shortwave_radiation_sum: [21.6], // 21.6 / 3.6 = 6.0 HSP
+          sunshine_duration: [36000],
+          weathercode: [0],
+          time: ["2026-11-21"],
+        },
+      };
+
+      global.fetch = vi.fn().mockResolvedValueOnce({
+        ok: true,
+        json: async () => mockResponse,
+      });
+
+      const forecast = await service.getForecast(-23.55, -46.63, 20, 50, 1200);
+      expect(forecast.peakSunHours).toBe(6.0);
+      // (1200 / 1000) * 6.0 * 0.85 = 6.12 kWh
+      expect(forecast.estimatedDailyGenerationKwh).toBe(6.12);
     });
 
     it("getForecast inclui peakSunHours, irradianceKwhM2 e estimatedDailyGenerationKwh no resultado", async () => {

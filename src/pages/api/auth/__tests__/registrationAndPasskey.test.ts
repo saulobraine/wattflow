@@ -6,11 +6,17 @@ const {
   mockTransaction,
   mockPasskeyDeleteMany,
   mockPasskeyFindMany,
+  mockPasskeyCreate,
+  mockPasskeyFindUnique,
+  mockSessionCreate,
 } = vi.hoisted(() => ({
   mockUserFindUnique: vi.fn(),
   mockTransaction: vi.fn(),
   mockPasskeyDeleteMany: vi.fn(),
   mockPasskeyFindMany: vi.fn(),
+  mockPasskeyCreate: vi.fn(),
+  mockPasskeyFindUnique: vi.fn(),
+  mockSessionCreate: vi.fn(),
 }));
 
 vi.mock("../../../../infrastructure/database/prismaClient", () => ({
@@ -21,6 +27,12 @@ vi.mock("../../../../infrastructure/database/prismaClient", () => ({
     userPasskey: {
       deleteMany: mockPasskeyDeleteMany,
       findMany: mockPasskeyFindMany,
+      create: mockPasskeyCreate,
+      findUnique: mockPasskeyFindUnique,
+      update: vi.fn(),
+    },
+    session: {
+      create: mockSessionCreate,
     },
     $transaction: mockTransaction,
   },
@@ -33,6 +45,8 @@ import { SESSION_COOKIE_NAME } from "../../../../infrastructure/auth/sessionHelp
 import { resetRateLimiterState } from "../../../../infrastructure/security/rateLimiter";
 
 const VALID_AUTH_SECRET = "auth-secret-token-with-32-chars!";
+const VALID_ENCRYPTION_KEY =
+  "00112233445566778899aabbccddeeff00112233445566778899aabbccddeeff";
 
 function createMockApiResponse() {
   const res = {
@@ -67,7 +81,13 @@ describe("Registration gate & Passkey 501 (SEC-07)", () => {
     vi.clearAllMocks();
     resetRateLimiterState();
     process.env.AUTH_SECRET = VALID_AUTH_SECRET;
+    process.env.ENCRYPTION_KEY = VALID_ENCRYPTION_KEY;
     delete process.env.ALLOW_PUBLIC_REGISTRATION;
+    delete process.env.WEBAUTHN_RP_ID;
+    delete process.env.WEBAUTHN_ORIGIN;
+    (process.env as Record<string, string | undefined>).NODE_ENV = "test";
+    mockSessionCreate.mockResolvedValue({});
+    mockPasskeyCreate.mockResolvedValue({});
   });
 
   afterEach(() => {
@@ -213,7 +233,34 @@ describe("Registration gate & Passkey 501 (SEC-07)", () => {
       };
     }
 
-    it("returns 501 Not Implemented for CHALLENGE and REGISTER actions", async () => {
+    it("issues a registration challenge bound to the session user (no 501)", async () => {
+      mockUserFindUnique.mockResolvedValue({
+        id: "usr-pk-1",
+        email: "pk@wattflow.local",
+        fullName: "PK User",
+        tokenVersion: 0,
+        passkeys: [],
+      });
+
+      const req = {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: { action: "CHALLENGE" },
+      } as unknown as NextApiRequest;
+      const res = createMockApiResponse();
+
+      await handlePasskey(req, res);
+
+      expect(res.headers["Cache-Control"]).toBe("no-store");
+      expect(res.statusCode).toBe(200);
+      expect(res.body.success).toBe(true);
+      expect(typeof (res.body.data as { challenge: unknown }).challenge).toBe("string");
+      expect((res.body.data as { rpId: unknown }).rpId).toBe("localhost");
+      expect(String(res.headers["Set-Cookie"])).toContain("wattflow_webauthn_challenge=");
+      expect(String(res.headers["Set-Cookie"])).toContain("HttpOnly");
+    });
+
+    it("rejects REGISTER without a prior challenge cookie (no 501)", async () => {
       mockUserFindUnique.mockResolvedValue({
         id: "usr-pk-1",
         email: "pk@wattflow.local",
@@ -221,20 +268,24 @@ describe("Registration gate & Passkey 501 (SEC-07)", () => {
         passkeys: [],
       });
 
-      for (const action of ["CHALLENGE", "REGISTER"]) {
-        const req = {
-          method: "POST",
-          headers: buildAuthHeaders(),
-          body: { action, name: "My Key" },
-        } as unknown as NextApiRequest;
-        const res = createMockApiResponse();
+      const req = {
+        method: "POST",
+        headers: buildAuthHeaders(),
+        body: {
+          action: "REGISTER",
+          credentialId: "abc123",
+          publicKey: "AAAA",
+          attestationObject: "AAAA",
+          clientDataJSON: "AAAA",
+        },
+      } as unknown as NextApiRequest;
+      const res = createMockApiResponse();
 
-        await handlePasskey(req, res);
+      await handlePasskey(req, res);
 
-        expect(res.statusCode).toBe(501);
-        expect(res.headers["Cache-Control"]).toBe("no-store");
-        expect(res.body.success).toBe(false);
-      }
+      expect(res.statusCode).toBe(400);
+      expect(res.body.success).toBe(false);
+      expect(String(res.body.message)).toContain("Desafio");
     });
 
     it("allows DELETE of existing passkey with 200", async () => {

@@ -3,6 +3,7 @@ import { prisma } from "../../infrastructure/database/prismaClient";
 import { extractUserFromRequest } from "../../infrastructure/auth/sessionHelper";
 import { SolarGenerationWatts } from "../../domain/values/SolarGenerationWatts";
 import { SolarReadingCollection, SolarTelemetryPoint } from "../../domain/models/SolarReadingCollection";
+import { integrateSolarEnergyKwh } from "../../domain/models/SolarEnergyIntegration";
 import { LiveTelemetryService } from "../../infrastructure/services/LiveTelemetryService";
 import { EcoFlowMqttStreamService } from "../../infrastructure/services/EcoFlowMqttStreamService";
 import {
@@ -56,6 +57,12 @@ export interface FinancialSavingsMetrics {
   offPeakSavingsToday?: number;
 }
 
+// Modo operacional derivado do saldo líquido (PV + carga da bateria − consumo AC):
+// CHARGING = saldo positivo e SOC < 100% (runtimeMinutes = tempo até 100%);
+// DISCHARGING = saldo negativo (runtimeMinutes = autonomia até 0% na carga atual);
+// IDLE = saldo ~zero (sem tempo exibível); FULL = SOC 100% com excedente (sem tempo).
+export type AutonomyMode = "CHARGING" | "DISCHARGING" | "IDLE" | "FULL";
+
 export interface AutonomyEstimateMetrics {
   runtimeMinutes: number | null;
   formattedRuntime: string;
@@ -63,7 +70,12 @@ export interface AutonomyEstimateMetrics {
   isIdle: boolean;
   netDrainWatts: number;
   remainingWh: number;
-  status: "CHARGING" | "DISCHARGING" | "IDLE" | "DEPLETED";
+  status: "CHARGING" | "DISCHARGING" | "IDLE" | "DEPLETED" | "FULL";
+  mode: AutonomyMode;
+  netChargeWatts: number;
+  deficitWhToFull: number;
+  chargeTimeMinutes: number | null;
+  formattedChargeTime: string | null;
 }
 
 export interface SolarForecastMetrics {
@@ -172,20 +184,33 @@ function calculateFinancialSavings(
   energyCostPerKwh: number,
   currencySymbol: string,
   dynamicConfig?: Partial<DynamicTariffConfig> | null,
-  rawLogs24h?: Array<{ solarInputWatts: number; outputWatts?: number; executedAt: Date }>
+  rawLogs24h?: Array<{ solarInputWatts: number; outputWatts?: number; executedAt: Date }>,
+  monthLogs?: Array<{ solarInputWatts: number; executedAt: Date }>,
+  totalLogs?: Array<{ solarInputWatts: number; executedAt: Date }>
 ): FinancialSavingsMetrics {
   const safeTariff = energyCostPerKwh > 0 ? energyCostPerKwh : 0.92;
   const safeSymbol = currencySymbol || "R$";
   const isDynamic = Boolean(dynamicConfig?.isDynamicTariffActive);
 
   if (!isDynamic || !dynamicConfig) {
+    // Sem tarifa dinâmica: mês/total são somas medidas sobre as amostras
+    // carregadas (janela de 30 dias com agregados sintetizados). Estimativa
+    // anterior a essa janela exige os agregados diários — fora deste escopo.
+    const monthMeasuredKwh = monthLogs
+      ? integrateSolarEnergyKwh(monthLogs).kwh
+      : monthKwh;
+    const totalMeasuredKwh = totalLogs
+      ? integrateSolarEnergyKwh(totalLogs).kwh
+      : totalKwh;
+    const resolvedMonthKwh = Math.max(monthMeasuredKwh, todayKwh);
+    const resolvedTotalKwh = Math.max(totalMeasuredKwh, resolvedMonthKwh);
     return {
       todayKwh: Number(todayKwh.toFixed(2)),
       todaySavings: Number((todayKwh * safeTariff).toFixed(2)),
-      monthKwh: Number(monthKwh.toFixed(2)),
-      monthSavings: Number((monthKwh * safeTariff).toFixed(2)),
-      totalKwh: Number(totalKwh.toFixed(2)),
-      totalSavings: Number((totalKwh * safeTariff).toFixed(2)),
+      monthKwh: Number(resolvedMonthKwh.toFixed(2)),
+      monthSavings: Number((resolvedMonthKwh * safeTariff).toFixed(2)),
+      totalKwh: Number(resolvedTotalKwh.toFixed(2)),
+      totalSavings: Number((resolvedTotalKwh * safeTariff).toFixed(2)),
       energyCostPerKwh: safeTariff,
       currencySymbol: safeSymbol,
       isDynamicTariffActive: false,
@@ -244,15 +269,26 @@ function calculateFinancialSavings(
   }
 
   const effectiveDailyRate = todayKwh > 0 ? weightedTodaySavings / todayKwh : currentEval.rate;
-  const monthSavings = Number((monthKwh * effectiveDailyRate).toFixed(2));
-  const totalSavings = Number((totalKwh * effectiveDailyRate).toFixed(2));
+  const rateAt = (timestamp: Date) => scheduleService.evaluate(fullConfig, timestamp).rate;
+  // Mês/total: somas medidas com a tarifa vigente em cada amostra. Sem logs
+  // carregados (caminho legado), mantém a taxa efetiva de hoje como fallback.
+  const monthMeasured = monthLogs ? integrateSolarEnergyKwh(monthLogs, rateAt) : null;
+  const totalMeasured = totalLogs ? integrateSolarEnergyKwh(totalLogs, rateAt) : null;
+  const resolvedMonthKwh = Math.max(monthMeasured?.kwh ?? monthKwh, todayKwh);
+  const resolvedTotalKwh = Math.max(totalMeasured?.kwh ?? totalKwh, resolvedMonthKwh);
+  const monthSavings = monthMeasured
+    ? Number(Math.max(monthMeasured.savingsBrl, todayKwh * effectiveDailyRate).toFixed(2))
+    : Number((resolvedMonthKwh * effectiveDailyRate).toFixed(2));
+  const totalSavings = totalMeasured
+    ? Number(Math.max(totalMeasured.savingsBrl, monthSavings).toFixed(2))
+    : Number((resolvedTotalKwh * effectiveDailyRate).toFixed(2));
 
   return {
     todayKwh: Number(todayKwh.toFixed(2)),
     todaySavings: Number(weightedTodaySavings.toFixed(2)),
-    monthKwh: Number(monthKwh.toFixed(2)),
+    monthKwh: Number(resolvedMonthKwh.toFixed(2)),
     monthSavings,
-    totalKwh: Number(totalKwh.toFixed(2)),
+    totalKwh: Number(resolvedTotalKwh.toFixed(2)),
     totalSavings,
     energyCostPerKwh: currentEval.rate,
     currencySymbol: safeSymbol,
@@ -264,7 +300,17 @@ function calculateFinancialSavings(
   };
 }
 
-function calculateAutonomyEstimate(
+// Histerese anti-flicker do saldo líquido: acima de +10W recarrega, abaixo de −10W
+// descarrega, entre eles o estado é neutro (IDLE) — evita "Descarga" piscando a ~zero.
+const AUTONOMY_NET_THRESHOLD_W = 10;
+
+function formatDurationMinutes(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60);
+  const mins = totalMinutes % 60;
+  return `${hours}h ${mins.toString().padStart(2, "0")}m`;
+}
+
+export function calculateAutonomyEstimate(
   batteryCapacityWh: number,
   batteryPercentage: number,
   solarInputWatts: number,
@@ -273,60 +319,79 @@ function calculateAutonomyEstimate(
   const safeCapacity = batteryCapacityWh > 0 ? batteryCapacityWh : 2048;
   const clampedPercentage = Math.max(0, Math.min(100, batteryPercentage));
   const remainingWh = Math.round(safeCapacity * (clampedPercentage / 100));
+  const deficitWhToFull = Math.max(0, safeCapacity - remainingWh);
   const netDrainWatts = outputWatts - solarInputWatts;
+  const netChargeWatts = solarInputWatts - outputWatts;
+
+  const base = { netDrainWatts, netChargeWatts, remainingWh, deficitWhToFull };
 
   if (clampedPercentage <= 0) {
     return {
+      ...base,
       runtimeMinutes: 0,
       formattedRuntime: "0h 00m",
       isRecharging: false,
       isIdle: false,
-      netDrainWatts,
-      remainingWh: 0,
       status: "DEPLETED",
+      mode: netChargeWatts > AUTONOMY_NET_THRESHOLD_W ? "CHARGING" : "DISCHARGING",
+      chargeTimeMinutes: null,
+      formattedChargeTime: null,
     };
   }
 
-  if (outputWatts <= 5) {
-    const isRecharging = solarInputWatts > 10;
+  if (netChargeWatts > AUTONOMY_NET_THRESHOLD_W) {
+    if (clampedPercentage >= 100) {
+      return {
+        ...base,
+        runtimeMinutes: null,
+        formattedRuntime: "Bateria Cheia",
+        isRecharging: false,
+        isIdle: false,
+        status: "FULL",
+        mode: "FULL",
+        chargeTimeMinutes: 0,
+        formattedChargeTime: "0h 00m",
+      };
+    }
+    const chargeTimeMinutes = Math.round((deficitWhToFull / netChargeWatts) * 60);
     return {
-      runtimeMinutes: null,
-      formattedRuntime: isRecharging ? "Em Carga / Solar" : "Standby / Sem Carga",
-      isRecharging,
-      isIdle: true,
-      netDrainWatts,
-      remainingWh,
-      status: isRecharging ? "CHARGING" : "IDLE",
-    };
-  }
-
-  if (solarInputWatts >= outputWatts) {
-    return {
-      runtimeMinutes: null,
-      formattedRuntime: "Em Carga / Solar",
+      ...base,
+      runtimeMinutes: chargeTimeMinutes,
+      formattedRuntime: formatDurationMinutes(chargeTimeMinutes),
       isRecharging: true,
       isIdle: false,
-      netDrainWatts,
-      remainingWh,
       status: "CHARGING",
+      mode: "CHARGING",
+      chargeTimeMinutes,
+      formattedChargeTime: formatDurationMinutes(chargeTimeMinutes),
     };
   }
 
-  const runtimeHours = remainingWh / netDrainWatts;
-  const runtimeMinutes = Math.round(runtimeHours * 60);
-  const hours = Math.floor(runtimeMinutes / 60);
-  const mins = runtimeMinutes % 60;
-  const formattedRuntime = `${hours}h ${mins.toString().padStart(2, "0")}m`;
-  const status = clampedPercentage <= 5 ? "DEPLETED" : "DISCHARGING";
+  if (netDrainWatts > AUTONOMY_NET_THRESHOLD_W) {
+    const runtimeMinutes = Math.round((remainingWh / netDrainWatts) * 60);
+    return {
+      ...base,
+      runtimeMinutes,
+      formattedRuntime: formatDurationMinutes(runtimeMinutes),
+      isRecharging: false,
+      isIdle: false,
+      status: clampedPercentage <= 5 ? "DEPLETED" : "DISCHARGING",
+      mode: "DISCHARGING",
+      chargeTimeMinutes: null,
+      formattedChargeTime: null,
+    };
+  }
 
   return {
-    runtimeMinutes,
-    formattedRuntime,
+    ...base,
+    runtimeMinutes: null,
+    formattedRuntime: "Standby / Sem Carga",
     isRecharging: false,
-    isIdle: false,
-    netDrainWatts,
-    remainingWh,
-    status,
+    isIdle: true,
+    status: "IDLE",
+    mode: "IDLE",
+    chargeTimeMinutes: null,
+    formattedChargeTime: null,
   };
 }
 
@@ -424,6 +489,7 @@ async function buildSolarForecastMetrics(
     isDaylightOnlyActive?: boolean;
     minAdaptiveThreshold?: number;
     maxAdaptiveThreshold?: number;
+    solarPanelCapacityWatts?: number;
     lastSolarIrradianceMj?: number | null;
     lastSolarForecastCheckAt?: Date | null;
   } | null
@@ -445,7 +511,8 @@ async function buildSolarForecastMetrics(
         configuration.latitude,
         configuration.longitude,
         minAdaptive,
-        maxAdaptive
+        maxAdaptive,
+        configuration.solarPanelCapacityWatts ?? 1200
       );
       return {
         isAdaptiveActive,
@@ -1079,6 +1146,8 @@ export default async function handleStatistics(
     const todayKwh = estimatedEnergyKwh;
     let monthKwh = todayKwh;
     let totalKwh = todayKwh;
+    let monthWindowLogs: Array<{ solarInputWatts: number; executedAt: Date }> | undefined;
+    let totalWindowLogs: Array<{ solarInputWatts: number; executedAt: Date }> | undefined;
 
     if (configuration) {
       const { year, month } = AggregationEngine.getBrasiliaParts(now);
@@ -1091,31 +1160,50 @@ export default async function handleStatistics(
       });
 
       if (monthLogs.length > 0) {
-        const monthPoints: SolarTelemetryPoint[] = monthLogs.map((log) => ({
-          watts: new SolarGenerationWatts(log.solarInputWatts),
-          outputWatts: log.outputWatts ?? 0,
-          batteryPercentage: log.batteryPercentage,
-          timestamp: log.executedAt,
+        // Integração temporal sample-and-hold dentro de cada dia (gap ≤ 2h),
+        // somando as amostras do mês. A média simples × horas decorridas
+        // superestimava o mês quando a amostragem era vespertina.
+        monthWindowLogs = monthLogs.map((log) => ({
+          solarInputWatts: log.solarInputWatts,
+          executedAt: log.executedAt,
         }));
-        const monthCollection = new SolarReadingCollection(monthPoints);
-        const monthHours = Math.max(1, Math.ceil((nowTimestamp - startOfMonth.getTime()) / (1000 * 60 * 60)));
-        const monthWh = monthCollection.calculateAccumulatedEnergyWattHours(monthHours);
-        monthKwh = Math.max(todayKwh, Number((monthWh / 1000).toFixed(2)));
+        monthKwh = Math.max(todayKwh, integrateSolarEnergyKwh(monthWindowLogs).kwh);
+        totalWindowLogs = monthWindowLogs;
       }
 
-      const oldestLog = await prisma.syncExecutionLog.findFirst({
+      // Total = soma MEDIDA de todas as janelas carregadas (mês + meses
+      // anteriores dentro da janela de 30 dias do loader). A extrapolação
+      // anterior (média diária do mês × dias desde o log mais antigo)
+      // fabricava kWh não medidos — ex.: mês de 10 dias projetado p/ 23,6.
+      // ponytail: histórico anterior ao bruto retido entra via agregados
+      // diários quando o loader cobrir essa janela; até lá "Total" = janela.
+      const oldestRawLog = await prisma.syncExecutionLog.findFirst({
         where: { userConfigurationId: configuration.id },
         orderBy: { executedAt: "asc" },
         select: { executedAt: true },
       });
 
-      if (oldestLog && oldestLog.executedAt < startOfMonth) {
-        const totalDays = Math.max(1, (nowTimestamp - oldestLog.executedAt.getTime()) / (1000 * 60 * 60 * 24));
-        const daysInMonthSoFar = Math.max(1, (nowTimestamp - startOfMonth.getTime()) / (1000 * 60 * 60 * 24));
-        const avgDailyKwh = monthKwh / daysInMonthSoFar;
-        totalKwh = Math.max(monthKwh, Number((avgDailyKwh * totalDays).toFixed(2)));
-      } else {
-        totalKwh = monthKwh;
+      if (oldestRawLog && oldestRawLog.executedAt.getTime() < startOfMonth.getTime()) {
+        const priorWindowStart = Math.min(
+          oldestRawLog.executedAt.getTime(),
+          nowTimestamp - 30 * 24 * 60 * 60 * 1000
+        );
+        const priorLogs = await loadTelemetryLogsForWindow(prisma, {
+          userConfigurationId: configuration.id,
+          windowStart: new Date(priorWindowStart),
+          windowEnd: new Date(startOfMonth.getTime() - 1),
+        });
+
+        if (priorLogs.length > 0) {
+          totalWindowLogs = [
+            ...priorLogs.map((log) => ({
+              solarInputWatts: log.solarInputWatts,
+              executedAt: log.executedAt,
+            })),
+            ...(monthWindowLogs ?? []),
+          ];
+          totalKwh = Math.max(monthKwh, integrateSolarEnergyKwh(totalWindowLogs).kwh);
+        }
       }
     }
 
@@ -1126,7 +1214,9 @@ export default async function handleStatistics(
       configuration?.energyCostPerKwh ?? 0.92,
       configuration?.currencySymbol ?? "R$",
       configuration,
-      rawLogs24h
+      rawLogs24h,
+      monthWindowLogs,
+      totalWindowLogs
     );
 
     const latestBattery = latestLog ? latestLog.batteryPercentage : 0;

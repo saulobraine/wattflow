@@ -133,6 +133,9 @@ model UserConfiguration {
   energyCostPerKwh     Float              @default(0.92)
   currencySymbol       String             @default("R$")
   batteryCapacityWh    Int                @default(2048)
+  // Potência total instalada dos painéis (Wp): base da previsão de geração solar diária
+  // (Wp/1000 × HSP × 0,85). Default = hardware declarado: 4x painéis 300W.
+  solarPanelCapacityWatts Int             @default(1200)
   isStormModeActive    Boolean            @default(false)
   isDailyReportActive  Boolean            @default(true)
   dailyReportTime      String             @default("21:00")
@@ -222,6 +225,8 @@ model UserConfiguration {
   whatsappApiKey       String             @default("")
   isNotificationActive Boolean            @default(true)
   isWebPushActive      Boolean            @default(true)
+  isTelegramActive     Boolean            @default(true)
+  isWhatsAppActive     Boolean            @default(true)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   syncExecutionLogs    SyncExecutionLog[]

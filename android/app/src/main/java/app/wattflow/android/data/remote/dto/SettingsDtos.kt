@@ -40,6 +40,8 @@ data class SettingsDataDto(
     val whatsappApiKeyMasked: String? = null,
     val isNotificationActive: Boolean? = null,
     val isWebPushActive: Boolean? = null,
+    val isTelegramActive: Boolean? = null,
+    val isWhatsAppActive: Boolean? = null,
     // Economia / CAPEX
     val energyCostPerKwh: Double? = null,
     val currencySymbol: String? = null,
@@ -93,6 +95,8 @@ data class SettingsPostRequestDto(
     val whatsappPhoneNumber: String? = null,
     val whatsappApiKey: String? = null,
     val isNotificationActive: Boolean? = null,
+    val isTelegramActive: Boolean? = null,
+    val isWhatsAppActive: Boolean? = null,
     // Economia / CAPEX
     val energyCostPerKwh: Double? = null,
     val currencySymbol: String? = null,

@@ -89,6 +89,9 @@ const fakeDb = vi.hoisted(() => {
       }),
       findFirst: vi.fn(async () => null),
     },
+    telemetryDailyAggregate: {
+      findMany: vi.fn(async () => []),
+    },
   };
 
   return {

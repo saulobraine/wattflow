@@ -26,6 +26,8 @@ export interface RetrievedConfigurationRecord {
   energyCostPerKwh: number;
   currencySymbol: string;
   batteryCapacityWh: number;
+  // Opcional: registros legados/fixtures podem omitir; repositório preenche 1200 e chamadores usam ?? 1200.
+  solarPanelCapacityWatts?: number;
   isStormModeActive: boolean;
   isDailyReportActive: boolean;
   dailyReportTime: string;
@@ -468,6 +470,8 @@ export class ConfigurationRepository {
         whatsappApiKey: decryptedSecrets.whatsappApiKey,
         isNotificationActive: rawRecord.isNotificationActive,
         isWebPushActive: (rawRecord as { isWebPushActive?: boolean }).isWebPushActive ?? true,
+        isTelegramActive: (rawRecord as { isTelegramActive?: boolean }).isTelegramActive ?? true,
+        isWhatsAppActive: (rawRecord as { isWhatsAppActive?: boolean }).isWhatsAppActive ?? true,
         userId: rawRecord.userId,
       },
       configuration,
@@ -477,6 +481,7 @@ export class ConfigurationRepository {
       energyCostPerKwh: rawRecord.energyCostPerKwh ?? 0.92,
       currencySymbol: rawRecord.currencySymbol ?? "R$",
       batteryCapacityWh: rawRecord.batteryCapacityWh ?? 2048,
+      solarPanelCapacityWatts: rawRecord.solarPanelCapacityWatts ?? 1200,
       isStormModeActive: rawRecord.isStormModeActive ?? false,
       isDailyReportActive: rawRecord.isDailyReportActive ?? true,
       dailyReportTime: rawRecord.dailyReportTime ?? "21:00",

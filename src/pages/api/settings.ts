@@ -51,12 +51,15 @@ export interface SettingsResponseData {
   whatsappApiKeyMasked: string;
   isNotificationActive: boolean;
   isWebPushActive: boolean;
+  isTelegramActive: boolean;
+  isWhatsAppActive: boolean;
   atsLifespanCycles: number;
   atsCurrentCycles: number;
   atsLastSwitchedAt: string | null;
   energyCostPerKwh: number;
   currencySymbol: string;
   batteryCapacityWh: number;
+  solarPanelCapacityWatts: number;
   isStormModeActive: boolean;
   isDailyReportActive: boolean;
   dailyReportTime: string;
@@ -241,12 +244,15 @@ export default async function handleSettings(
           whatsappApiKeyMasked: maskSecretIrreversible(decryptedSecrets.whatsappApiKey),
           isNotificationActive: existing.isNotificationActive ?? true,
           isWebPushActive: (existing as { isWebPushActive?: boolean }).isWebPushActive ?? true,
+          isTelegramActive: (existing as { isTelegramActive?: boolean }).isTelegramActive ?? true,
+          isWhatsAppActive: (existing as { isWhatsAppActive?: boolean }).isWhatsAppActive ?? true,
           atsLifespanCycles: existing.atsLifespanCycles ?? 10000,
           atsCurrentCycles: existing.atsCurrentCycles ?? 0,
           atsLastSwitchedAt: existing.atsLastSwitchedAt ? existing.atsLastSwitchedAt.toISOString() : null,
           energyCostPerKwh: existing.energyCostPerKwh ?? 0.92,
           currencySymbol: existing.currencySymbol ?? "R$",
           batteryCapacityWh: existing.batteryCapacityWh ?? 2048,
+          solarPanelCapacityWatts: existing.solarPanelCapacityWatts ?? 1200,
           isStormModeActive: existing.isStormModeActive ?? false,
           isDailyReportActive: existing.isDailyReportActive ?? true,
           dailyReportTime: existing.dailyReportTime || "21:00",
@@ -368,11 +374,14 @@ export default async function handleSettings(
       whatsappApiKey,
       isNotificationActive,
       isWebPushActive,
+      isTelegramActive,
+      isWhatsAppActive,
       atsLifespanCycles,
       atsCurrentCycles,
       energyCostPerKwh,
       currencySymbol,
       batteryCapacityWh,
+      solarPanelCapacityWatts,
       isStormModeActive,
       isDailyReportActive,
       dailyReportTime,
@@ -560,6 +569,14 @@ export default async function handleSettings(
         typeof isWebPushActive === "boolean"
           ? isWebPushActive
           : (existingConfig as { isWebPushActive?: boolean })?.isWebPushActive ?? true;
+      const resolvedTelegramActive =
+        typeof isTelegramActive === "boolean"
+          ? isTelegramActive
+          : (existingConfig as { isTelegramActive?: boolean })?.isTelegramActive ?? true;
+      const resolvedWhatsAppActive =
+        typeof isWhatsAppActive === "boolean"
+          ? isWhatsAppActive
+          : (existingConfig as { isWhatsAppActive?: boolean })?.isWhatsAppActive ?? true;
       const resolvedAtsLifespanCycles =
         typeof atsLifespanCycles === "number"
           ? atsLifespanCycles
@@ -578,6 +595,10 @@ export default async function handleSettings(
         typeof batteryCapacityWh === "number"
           ? batteryCapacityWh
           : existingConfig?.batteryCapacityWh ?? 2048;
+      const resolvedSolarPanelCapacity =
+        typeof solarPanelCapacityWatts === "number"
+          ? solarPanelCapacityWatts
+          : existingConfig?.solarPanelCapacityWatts ?? 1200;
       const resolvedStormModeActive =
         typeof isStormModeActive === "boolean"
           ? isStormModeActive
@@ -830,10 +851,13 @@ export default async function handleSettings(
           whatsappApiKey: encryptedWhatsAppKey,
           isNotificationActive: resolvedNotificationActive,
           isWebPushActive: resolvedWebPushActive,
+          isTelegramActive: resolvedTelegramActive,
+          isWhatsAppActive: resolvedWhatsAppActive,
           atsLifespanCycles: resolvedAtsLifespanCycles,
           energyCostPerKwh: resolvedEnergyCostPerKwh,
           currencySymbol: resolvedCurrencySymbol,
           batteryCapacityWh: resolvedBatteryCapacityWh,
+          solarPanelCapacityWatts: resolvedSolarPanelCapacity,
           isStormModeActive: resolvedStormModeActive,
           isDailyReportActive: resolvedDailyReportActive,
           dailyReportTime: resolvedDailyReportTime,
@@ -911,10 +935,13 @@ export default async function handleSettings(
           whatsappApiKey: encryptedWhatsAppKey,
           isNotificationActive: resolvedNotificationActive,
           isWebPushActive: resolvedWebPushActive,
+          isTelegramActive: resolvedTelegramActive,
+          isWhatsAppActive: resolvedWhatsAppActive,
           atsLifespanCycles: resolvedAtsLifespanCycles,
           energyCostPerKwh: resolvedEnergyCostPerKwh,
           currencySymbol: resolvedCurrencySymbol,
           batteryCapacityWh: resolvedBatteryCapacityWh,
+          solarPanelCapacityWatts: resolvedSolarPanelCapacity,
           isStormModeActive: resolvedStormModeActive,
           isDailyReportActive: resolvedDailyReportActive,
           dailyReportTime: resolvedDailyReportTime,
