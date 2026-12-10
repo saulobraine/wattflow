@@ -351,6 +351,61 @@ describe("Feature 4.5: Automações Meteorológicas & Auto-Storm (Backend)", () 
       expect(mockRepo.updateCurrentAcChargingWatts).toHaveBeenCalledWith("config-auto-storm-1", 1200);
     });
 
+    it("B1: registro legado com maxAcChargingWatts 0 não chama setAcChargingSpeed(device, 0) no pré-recarga", async () => {
+      const spySetAcOutput = vi
+        .spyOn(EcoFlowHttpClient.prototype, "setAcOutputState")
+        .mockResolvedValue("SUCCESS");
+      const spySetAcSpeed = vi
+        .spyOn(EcoFlowHttpClient.prototype, "setAcChargingSpeed")
+        .mockResolvedValue({ isSuccess: true, feedbackMessage: "SPEED_UPDATED" });
+
+      const config = buildMockConfigurationRecord("config-auto-storm-zero", {
+        isAutoStormActive: true,
+        autoStormReserveThreshold: 85,
+        autoStormPrechargeAc: true,
+        maxAcChargingWatts: 0,
+        isStormAlertActive: false,
+      });
+
+      const mockRepo = {
+        findActiveConfigurationByUserId: vi.fn().mockResolvedValue(config),
+        recordExecutionLog: vi.fn().mockResolvedValue(undefined),
+        incrementAtsCycle: vi.fn().mockResolvedValue(121),
+        updateStormAlertStatus: vi.fn().mockResolvedValue(undefined),
+        updateCurrentAcChargingWatts: vi.fn().mockResolvedValue(undefined),
+        findLatestExecutionLog: vi.fn().mockResolvedValue(null),
+      } as unknown as ConfigurationRepository;
+
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({
+          daily: {
+            time: ["2026-11-20"],
+            weather_code: [96],
+            precipitation_sum: [40.0],
+            precipitation_probability_max: [90],
+            wind_speed_10m_max: [68.0],
+            temperature_2m_max: [25.0],
+            temperature_2m_min: [18.0],
+          },
+        }),
+      } as Response);
+
+      const telemetry: ProvidedTelemetry = {
+        batteryPercentage: 60,
+        solarWatts: 200,
+        outputWatts: 350,
+        isAcOutputEnabled: true,
+      };
+
+      const orchestrator = new OrchestratorSyncUseCase(mockRepo);
+      const result = await orchestrator.executeSyncForUser("user-zero", telemetry);
+
+      expect(result.triggeredAction).toBe("AUTO_STORM_DEFENSE");
+      expect(spySetAcSpeed).toHaveBeenCalledWith(expect.anything(), 1200);
+      expect(spySetAcSpeed).not.toHaveBeenCalledWith(expect.anything(), 0);
+    });
+
     it("não aciona pré-recarga se bateria já estiver acima do limiar de reserva", async () => {
       const spySetAcOutput = vi
         .spyOn(EcoFlowHttpClient.prototype, "setAcOutputState")

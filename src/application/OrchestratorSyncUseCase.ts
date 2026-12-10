@@ -163,7 +163,7 @@ export class OrchestratorSyncUseCase {
             configurationRecord.minAdaptiveThreshold,
             configurationRecord.maxAdaptiveThreshold,
             configurationRecord.solarPanelCapacityWatts ?? 0,
-            { timeZone: DEFAULT_LOCAL_TIME_ZONE, deviceModel: "River 2 Pro" }
+            { timeZone: DEFAULT_LOCAL_TIME_ZONE, deviceModel: null }
           );
           sunriseDisplay = formatSolarTime(forecast.sunrise ?? "06:00");
           sunsetDisplay = formatSolarTime(forecast.sunset ?? "18:00");
@@ -747,7 +747,7 @@ export class OrchestratorSyncUseCase {
               numericBattery < reserveThreshold
             ) {
               try {
-                const maxChargeSpeed = configurationRecord.maxAcChargingWatts ?? 0;
+                const maxChargeSpeed = (configurationRecord.maxAcChargingWatts ?? 1200) || 1200;
                 const speedResult = await ecoflowClient.setAcChargingSpeed(ecoflowDevice, maxChargeSpeed);
                 if (
                   speedResult?.isSuccess !== false &&
