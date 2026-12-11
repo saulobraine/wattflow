@@ -32,6 +32,9 @@ export interface SyncExecutionResult {
   detailMessage: string;
   actionTaken?: string;
   isDaylightStandby?: boolean;
+  // Ação desejada (ENABLE/DISABLE) não cumprida neste ciclo: chamadores forçam reavaliação no próximo evento.
+  pendingRetry?: boolean;
+  switchOutcome?: AcSwitchOutcome;
 }
 
 export interface ProvidedTelemetry {
@@ -39,6 +42,8 @@ export interface ProvidedTelemetry {
   solarWatts: number;
   outputWatts: number;
   isAcOutputEnabled: boolean | null;
+  // Telemetria externa (MQTT) pode trazer estado AC preservado/stale: true força reconfirmação via API antes do HOLD.
+  acStateStale?: boolean;
   batteryTempCelsius?: number | null;
   batterySoh?: number | null;
   batteryCycles?: number | null;
@@ -59,10 +64,17 @@ export interface ProvidedTelemetry {
  * - 1 ponto por linha
  * - Nomes sem abreviação
  */
+export type AcSwitchOutcome = "SWITCHED" | "ALREADY" | "DUPLICATE" | "CLAIM_BLOCKED" | "API_FAILURE" | "EXCEPTION";
+
 export interface EcoFlowAcDispatchResult {
   detailMessage: string;
   actionName: string;
   didSwitchAts: boolean;
+  // ponytail: outcome/feedback auditáveis; o chamador persiste erro visível quando != SWITCHED/ALREADY.
+  outcome?: AcSwitchOutcome;
+  feedback?: string;
+  // Ação desejada não cumprida (falha/duplicata bloqueada): caller dispara reavaliação imediata no próximo evento.
+  pendingRetry?: boolean;
 }
 
 export class OrchestratorSyncUseCase {
@@ -78,6 +90,18 @@ export class OrchestratorSyncUseCase {
   }
 
   private static readonly ATS_SWITCH_DEBOUNCE_MS = 15_000;
+  // B2: no máximo 1 reconfirmação de estado AC (GET real) por janela/record; rajada MQTT reusa o último resultado.
+  private static readonly AC_RECONFIRM_WINDOW_MS = 60_000;
+  // B3: HOLD_CONTINUE/AUDIT idêntico suprimido por 5 min/record+outcome; transição de outcome sempre loga.
+  private static readonly AUDIT_THROTTLE_MS = 300_000;
+  private static readonly lastAcReconfirmByRecordId = new Map<
+    string,
+    { result: boolean | null; atMs: number }
+  >();
+  private static readonly lastAuditByRecordOutcome = new Map<
+    string,
+    { outcome: string; atMs: number }
+  >();
   // Prefixo usado por EcoFlowHttpClient.setAcOutputState quando todos os
   // comandos de comutação são recusados (a falha não é lançada).
   private static readonly AC_COMMAND_FAILURE_PREFIX = "[EcoFlow] Falha ao acionar saída AC";
@@ -90,6 +114,8 @@ export class OrchestratorSyncUseCase {
   public static resetActiveUserSyncsForTests(): void {
     OrchestratorSyncUseCase.activeUserSyncs.clear();
     OrchestratorSyncUseCase.lastAtsSwitchByRecordId.clear();
+    OrchestratorSyncUseCase.lastAcReconfirmByRecordId.clear();
+    OrchestratorSyncUseCase.lastAuditByRecordOutcome.clear();
   }
 
   public async executeSyncForUser(
@@ -262,6 +288,7 @@ export class OrchestratorSyncUseCase {
       const ecoflowClient = new EcoFlowHttpClient(ecoflowCredentials, activeEcoFlowUrl);
 
       let numericBattery = 0;
+      const rawBattery = providedTelemetry?.batteryPercentage ?? null;
       let numericSolarWatts = 0;
       let outputWatts = 0;
       let isAcOutputEnabled: boolean | null = null;
@@ -389,8 +416,15 @@ export class OrchestratorSyncUseCase {
       let autoStormRiskActive = false;
       let actionResult = "Automação pausada: telemetria registrada sem alteração da saída AC.";
       let actionName = "MONITORAMENTO";
+      let decisionBranch = "MONITORING";
+      let pendingRetry = false;
+      let switchOutcome: AcSwitchOutcome | undefined;
+      let switchFeedback: string | undefined;
+      let auditEffectiveUpper: number | null = null;
+      let auditEffectiveLower: number | null = null;
 
       if (hasThermalShutdown) {
+        decisionBranch = "THERMAL_SHUTDOWN";
         // SEN-02: ciclo ATS e estado honesto so com desligamento CONFIRMADO.
         // EcoFlowHttpClient sinaliza falha pela string de retorno, sem lancar.
         let thermalAcConfirmed = isAcOutputEnabled === false;
@@ -613,6 +647,7 @@ export class OrchestratorSyncUseCase {
               );
             }
           }
+          decisionBranch = "STORM_MODE";
           actionResult =
             "Modo Tempestade / Alerta de Apagão Ativo: comutação suspensa, bateria preservada em reserva máxima.";
           actionName = "STORM_MODE_RESERVE";
@@ -625,6 +660,7 @@ export class OrchestratorSyncUseCase {
             20;
 
           if (isPeakPeriod) {
+            decisionBranch = "TOU_PEAK";
             // 1. Horário de Ponta (Pico) tem PREVALÊNCIA sobre Auto-Storm (prioridade financeira)
             if (configurationRecord.blockAcChargingDuringPeak ?? true) {
               if (typeof ecoflowClient.setAcChargingSpeed === "function") {
@@ -711,6 +747,7 @@ export class OrchestratorSyncUseCase {
               }
             }
           } else if (autoStormRiskActive) {
+            decisionBranch = "AUTO_STORM";
             // 2. Auto-Storm atua fora do horário de ponta (subordinado ao disjuntor geral)
             const configuredReserve = configurationRecord.autoStormReserveThreshold ?? 85;
             const reserveThreshold =
@@ -769,6 +806,7 @@ export class OrchestratorSyncUseCase {
             actionName = "AUTO_STORM_DEFENSE";
             actionResult = `Modo Auto-Storm Ativo: risco meteorológico severo (${stormAssessment?.weatherDescription ?? "Tempestade"}). Cargas na concessionária e reserva elevada para ${reserveThreshold}%.`;
           } else {
+            decisionBranch = "HYSTERESIS";
             // 3. Histerese de Bateria (Estática ou Adaptativa se habilitada)
             let configuredUpper = 90;
             let configuredLower = 30;
@@ -776,6 +814,8 @@ export class OrchestratorSyncUseCase {
               configuredUpper = upper;
               configuredLower = lower;
             });
+            const configuredUpperAudit = configuredUpper;
+            const configuredLowerAudit = configuredLower;
 
             // Sincronização Nativa de Limites da EcoFlow:
             // Se deviceMaxChargeSoc for detectado (ex: 80%), o religamento da ATS (turnOnThreshold)
@@ -831,6 +871,14 @@ export class OrchestratorSyncUseCase {
               }
             }
 
+            activeThresholdPair.transferThresholds((upper, lower) => {
+              auditEffectiveUpper = upper;
+              auditEffectiveLower = lower;
+            });
+            console.log(
+              `[OrchestratorSyncUseCase:AUDIT] record=${databaseRecordId} branch=HYSTERESIS socRaw=${rawBattery} socUsed=${numericBattery} cfg=[${configuredUpperAudit},${configuredLowerAudit}] effective=[${auditEffectiveUpper},${auditEffectiveLower}] adapt=${configurationRecord.isAdaptiveHysteresisActive} acEnabled=${isAcOutputEnabled} acStale=${providedTelemetry?.acStateStale ?? false}`
+            );
+
             const desiredAction = activeThresholdPair.evaluateBattery(batteryLevel);
             const acDispatchResult = await this.dispatchEcoFlowAcAction(
               desiredAction,
@@ -840,10 +888,17 @@ export class OrchestratorSyncUseCase {
               numericBattery,
               numericSolarWatts,
               notificationConfig,
-              databaseRecordId
+              databaseRecordId,
+              providedTelemetry?.acStateStale ?? false
             );
             actionResult = acDispatchResult.detailMessage;
             actionName = acDispatchResult.actionName;
+            pendingRetry = acDispatchResult.pendingRetry ?? false;
+            switchOutcome = acDispatchResult.outcome;
+            switchFeedback = acDispatchResult.feedback;
+            console.log(
+              `[OrchestratorSyncUseCase:AUDIT] record=${databaseRecordId} outcome=${switchOutcome ?? "NONE"} pendingRetry=${pendingRetry} action=${actionName} feedback=${switchFeedback ?? ""}`
+            );
           }
         }
       }
@@ -924,25 +979,57 @@ export class OrchestratorSyncUseCase {
         }
       }
 
-      await this.recordExecutionLogThrottled(
-        databaseRecordId,
-        numericBattery,
-        actionName,
-        actionResult,
-        numericSolarWatts,
-        outputWatts,
-        batteryTempCelsius,
-        batterySoh,
-        batteryCycles
-      );
+      // B3: primeiro cruzamento e mudança de outcome sempre persistem; repetição idêntica
+      // dentro de AUDIT_THROTTLE_MS (record+outcome) é suprimida (console + SyncExecutionLog).
+      const isAuditCandidate =
+        pendingRetry ||
+        switchOutcome === "API_FAILURE" ||
+        switchOutcome === "EXCEPTION" ||
+        switchOutcome === "CLAIM_BLOCKED";
+      const isAuditRequired = isAuditCandidate &&
+        this.shouldAuditPendingRetry(databaseRecordId, switchOutcome ?? "UNKNOWN");
+      if (isAuditRequired || isAuditCandidate) {
+        console.log(
+          `[OrchestratorSyncUseCase:AUDIT] record=${databaseRecordId} branch=${decisionBranch} socRaw=${rawBattery} socUsed=${numericBattery} effective=[${auditEffectiveUpper},${auditEffectiveLower}] acEnabled=${isAcOutputEnabled} outcome=${switchOutcome ?? "NONE"} pendingRetry=${pendingRetry} auditPersisted=${isAuditRequired} feedback=${switchFeedback ?? ""}`
+        );
+      }
+      if (isAuditRequired) {
+        await this.repository.recordExecutionLog(
+          databaseRecordId,
+          numericBattery,
+          "HOLD_CONTINUE",
+          `AUDIT branch=${decisionBranch} outcome=${switchOutcome} pendingRetry=true socRaw=${rawBattery} socUsed=${numericBattery} effective=[${auditEffectiveUpper},${auditEffectiveLower}] acEnabled=${isAcOutputEnabled} feedback=${switchFeedback ?? ""} | ${actionResult}`,
+          numericSolarWatts,
+          outputWatts,
+          batteryTempCelsius,
+          batterySoh,
+          batteryCycles
+        ).catch((logErr) => console.error("[OrchestratorSyncUseCase] Falha ao persistir AUDIT HOLD_CONTINUE:", logErr));
+      } else {
+        await this.recordExecutionLogThrottled(
+          databaseRecordId,
+          numericBattery,
+          actionName,
+          actionResult,
+          numericSolarWatts,
+          outputWatts,
+          batteryTempCelsius,
+          batterySoh,
+          batteryCycles
+        );
+      }
 
+      // hasExecutedSuccessfully=false quando troca desejada não foi cumprida (pendingRetry):
+      // /api/sync e dashboard distinguem falha real de sucesso silencioso, sem quebrar o contrato.
       return {
-        hasExecutedSuccessfully: true,
+        hasExecutedSuccessfully: !pendingRetry,
         batteryPercentage: numericBattery,
         solarWatts: numericSolarWatts,
         outputWatts: outputWatts,
         triggeredAction: actionName,
         detailMessage: actionResult,
+        pendingRetry,
+        switchOutcome,
       };
     } catch (executionError) {
       const errorMessage =
@@ -970,6 +1057,8 @@ export class OrchestratorSyncUseCase {
     OrchestratorSyncUseCase.lastLoggedStatesByRecordId.clear();
     OrchestratorSyncUseCase.activeUserSyncs.clear();
     OrchestratorSyncUseCase.lastAtsSwitchByRecordId.clear();
+    OrchestratorSyncUseCase.lastAcReconfirmByRecordId.clear();
+    OrchestratorSyncUseCase.lastAuditByRecordOutcome.clear();
   }
 
   private async recordExecutionLogThrottled(
@@ -1333,7 +1422,8 @@ export class OrchestratorSyncUseCase {
     batteryPercentage: number,
     solarWatts: number,
     notificationConfig: NotificationConfig,
-    databaseRecordId: string
+    databaseRecordId: string,
+    acStateStale = false
   ): Promise<EcoFlowAcDispatchResult> {
     if (desiredAction.isEnableEcoFlowAc()) {
       return this.switchAcOutputState(
@@ -1344,7 +1434,8 @@ export class OrchestratorSyncUseCase {
         batteryPercentage,
         solarWatts,
         notificationConfig,
-        databaseRecordId
+        databaseRecordId,
+        acStateStale
       );
     }
 
@@ -1357,7 +1448,8 @@ export class OrchestratorSyncUseCase {
         batteryPercentage,
         solarWatts,
         notificationConfig,
-        databaseRecordId
+        databaseRecordId,
+        acStateStale
       );
     }
 
@@ -1366,6 +1458,54 @@ export class OrchestratorSyncUseCase {
       actionName: "HOLD_CURRENT_STATE",
       didSwitchAts: false,
     };
+  }
+
+  // Reconfirma o estado AC via API (telemetria HTTP fresca) quando o externo está stale/preservado.
+  // B2: máx. 1 GET real por AC_RECONFIRM_WINDOW_MS/record; dentro da janela reusa o último
+  // resultado (verdadeiro/falso/null). Indisponível => null (desconhecido, comanda idempotente).
+  private async reconfirmAcState(
+    ecoflowDevice: DeviceSerialNumber,
+    ecoflowClient: EcoFlowHttpClient,
+    databaseRecordId: string
+  ): Promise<boolean | null> {
+    const cached = OrchestratorSyncUseCase.lastAcReconfirmByRecordId.get(databaseRecordId);
+    if (cached && Date.now() - cached.atMs < OrchestratorSyncUseCase.AC_RECONFIRM_WINDOW_MS) {
+      return cached.result;
+    }
+    if (typeof ecoflowClient?.fetchDeviceTelemetry !== "function") {
+      OrchestratorSyncUseCase.lastAcReconfirmByRecordId.set(databaseRecordId, {
+        result: null,
+        atMs: Date.now(),
+      });
+      return null;
+    }
+    try {
+      const telemetry = await ecoflowClient.fetchDeviceTelemetry(ecoflowDevice);
+      const result = telemetry?.isAcOutputEnabled ?? null;
+      OrchestratorSyncUseCase.lastAcReconfirmByRecordId.set(databaseRecordId, {
+        result,
+        atMs: Date.now(),
+      });
+      return result;
+    } catch (reconfirmErr) {
+      console.warn("[OrchestratorSyncUseCase] Reconfirmação de estado AC indisponível:", reconfirmErr);
+      OrchestratorSyncUseCase.lastAcReconfirmByRecordId.set(databaseRecordId, {
+        result: null,
+        atMs: Date.now(),
+      });
+      return null;
+    }
+  }
+
+  // B3: primeiro cruzamento e mudança de outcome sempre auditam; repetição idêntica na janela suprime.
+  private shouldAuditPendingRetry(databaseRecordId: string, outcome: string): boolean {
+    const key = `${databaseRecordId}:${outcome}`;
+    const last = OrchestratorSyncUseCase.lastAuditByRecordOutcome.get(key);
+    if (last && Date.now() - last.atMs < OrchestratorSyncUseCase.AUDIT_THROTTLE_MS) {
+      return false;
+    }
+    OrchestratorSyncUseCase.lastAuditByRecordOutcome.set(key, { outcome, atMs: Date.now() });
+    return true;
   }
 
   /**
@@ -1383,17 +1523,34 @@ export class OrchestratorSyncUseCase {
     batteryPercentage: number,
     solarWatts: number,
     notificationConfig: NotificationConfig,
-    databaseRecordId: string
+    databaseRecordId: string,
+    acStateStale = false
   ): Promise<EcoFlowAcDispatchResult> {
     const targetActionName = targetEnabled ? "ENABLE_ECOFLOW_AC" : "DISABLE_ECOFLOW_AC";
 
-    if (isCurrentlyAcEnabled === targetEnabled) {
+    // Correção causa 1: estado externo preservado (stale) nunca curto-circuita em cego.
+    // Reconfirma via API; se divergir, comanda; se indisponível, trata como desconhecido (comanda idempotente, exceto quando já na janela de debounce).
+    let effectiveAcEnabled = isCurrentlyAcEnabled;
+    let acStateReconfirmed = false;
+    if (acStateStale && isCurrentlyAcEnabled === targetEnabled) {
+      const fresh = await this.reconfirmAcState(ecoflowDevice, ecoflowClient, databaseRecordId);
+      if (fresh !== null) {
+        effectiveAcEnabled = fresh;
+        acStateReconfirmed = true;
+      } else {
+        effectiveAcEnabled = null;
+      }
+    }
+
+    if (effectiveAcEnabled === targetEnabled) {
       return {
         detailMessage: targetEnabled
           ? "Bateria Alta (atingiu limite superior): Saída AC EcoFlow já está LIGADA. Chave ATS mantida em Solar/Bateria."
           : "Bateria Baixa (atingiu limite inferior): Saída AC EcoFlow já está DESLIGADA. Chave ATS mantida na Concessionária.",
         actionName: "HOLD_CURRENT_STATE",
         didSwitchAts: false,
+        outcome: "ALREADY",
+        feedback: acStateReconfirmed ? "reconfirmed-via-api" : "snapshot-fresh",
       };
     }
 
@@ -1404,6 +1561,8 @@ export class OrchestratorSyncUseCase {
           : "Comutação para Concessionária já executada recentemente (janela de propagação). Chave ATS mantida.",
         actionName: "HOLD_CURRENT_STATE",
         didSwitchAts: false,
+        outcome: "DUPLICATE",
+        pendingRetry: true,
       };
     }
 
@@ -1419,6 +1578,8 @@ export class OrchestratorSyncUseCase {
             : "Comutação para Concessionária bloqueada por trava atômica concorrente. Chave ATS mantida.",
           actionName: "HOLD_CURRENT_STATE",
           didSwitchAts: false,
+          outcome: "CLAIM_BLOCKED",
+          pendingRetry: true,
         };
       }
     } else if (typeof this.repository.incrementAtsCycle === "function") {
@@ -1434,7 +1595,7 @@ export class OrchestratorSyncUseCase {
         "[OrchestratorSyncUseCase] Falha ao comutar a saída AC no caminho diurno. Nova tentativa no próximo ciclo:",
         switchError
       );
-      return this.buildAcSwitchFailureResult(targetEnabled);
+      return this.buildAcSwitchFailureResult(targetEnabled, "EXCEPTION", String(switchError));
     }
 
     if (OrchestratorSyncUseCase.isAcCommandFailure(feedback)) {
@@ -1443,7 +1604,7 @@ export class OrchestratorSyncUseCase {
         "[OrchestratorSyncUseCase] API da EcoFlow recusou a comutação da saída AC no caminho diurno. Nova tentativa no próximo ciclo:",
         feedback
       );
-      return this.buildAcSwitchFailureResult(targetEnabled);
+      return this.buildAcSwitchFailureResult(targetEnabled, "API_FAILURE", feedback);
     }
 
     OrchestratorSyncUseCase.lastAtsSwitchByRecordId.set(databaseRecordId, {
@@ -1472,16 +1633,25 @@ export class OrchestratorSyncUseCase {
         : `Bateria Baixa (atingiu limite inferior): Saída AC EcoFlow DESLIGADA. A Chave ATS comutou para a Rede Concessionária. [EcoFlow: ${feedback}]`,
       actionName: targetActionName,
       didSwitchAts: true,
+      outcome: "SWITCHED",
+      feedback,
     };
   }
 
-  private buildAcSwitchFailureResult(targetEnabled: boolean): EcoFlowAcDispatchResult {
+  private buildAcSwitchFailureResult(
+    targetEnabled: boolean,
+    outcome: AcSwitchOutcome = "API_FAILURE",
+    feedback = ""
+  ): EcoFlowAcDispatchResult {
     return {
       detailMessage: targetEnabled
         ? "Falha ao ligar a saída AC da EcoFlow: a ATS permanece na Concessionária. Nova tentativa no próximo ciclo."
         : "Falha ao desligar a saída AC da EcoFlow: a ATS permanece na bateria. Nova tentativa no próximo ciclo.",
       actionName: "HOLD_CURRENT_STATE",
       didSwitchAts: false,
+      outcome,
+      feedback,
+      pendingRetry: true,
     };
   }
 

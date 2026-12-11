@@ -116,15 +116,10 @@ export default async function handleSync(
   }
 
   try {
-    if (isCronAuthorized && process.env.DISABLE_LOCAL_CRON === "true") {
-      response.status(200).json({
-        success: true,
-        skipped: true,
-        message: "Sincronizacao automatica local desativada (DISABLE_LOCAL_CRON=true).",
-        data: [],
-      });
-      return;
-    }
+    // Semântica DISABLE_LOCAL_CRON (B1): a flag desliga stream MQTT/daemon local e o caminho
+    // HTTP pode rodar. Chamada cron-autorizada (Bearer timing-safe) SEMPRE sincroniza,
+    // inclusive com a flag ligada — é o fallback autônomo quando nenhum navegador está aberto.
+    // Sem cron-auth, o acesso continua exigindo sessão + CSRF (inalterado acima).
 
     const repository = new ConfigurationRepository(prisma);
     const useCase = new OrchestratorSyncUseCase(repository);
@@ -145,9 +140,12 @@ export default async function handleSync(
     }
 
     const batchResults = await useCase.executeSyncAll();
+    // A1: pendingRetry implica hasExecutedSuccessfully=false (OrchestratorSyncUseCase), então
+    // o every() já é o sinal honesto; pendingRetry/switchOutcome seguem por item em data[].
+    const hasPendingRetry = batchResults.some((r) => r.pendingRetry);
     response.status(200).json({
-      success: true,
-      message: `Sincronização executada para ${batchResults.length} automação(ões) ativa(s).`,
+      success: batchResults.every((r) => r.hasExecutedSuccessfully),
+      message: `Sincronização executada para ${batchResults.length} automação(ões) ativa(s).${hasPendingRetry ? " Pendência de comutação (pendingRetry) em ao menos uma automação." : ""}`,
       data: batchResults,
     });
   } catch (caughtError: unknown) {

@@ -123,16 +123,21 @@ services:
       - -c
       - |
         echo "=== [WattFlow Cron] Agendador automatico iniciado ==="
-        if [ "$${DISABLE_LOCAL_CRON}" = "true" ]; then
-          echo "Cron desativado via DISABLE_LOCAL_CRON=true"
-          exec sleep infinity
+        # DISABLE_LOCAL_CRON=true desliga apenas o stream MQTT sob demanda (acima); o fallback
+        # HTTP /api/sync com cron-auth continua rodando (sincroniza mesmo com a flag ligada).
+        if [ "$${DISABLE_LOCAL_CRON}" != "true" ]; then
+          echo "Disparando inicializacao do stream MQTT..."
+          wget -q -O - --header="Authorization: Bearer $${CRON_SECRET_TOKEN}" "http://app:3000/api/mqtt-stream" || echo "Falha ao inicializar stream MQTT"
         fi
-        echo "Disparando inicializacao do stream MQTT..."
-        wget -q -O - --header="Authorization: Bearer $${CRON_SECRET_TOKEN}" "http://app:3000/api/mqtt-stream" || echo "Falha ao inicializar stream MQTT"
         while true; do
           sleep $${WATCHDOG_INTERVAL_SECONDS:-300}
-          echo "Watchdog: verificando/reiniciando stream MQTT..."
-          wget -q -O - --header="Authorization: Bearer $${CRON_SECRET_TOKEN}" "http://app:3000/api/mqtt-stream" || echo "Falha ao acionar rota /api/mqtt-stream"
+          if [ "$${DISABLE_LOCAL_CRON}" != "true" ]; then
+            echo "Watchdog: verificando/reiniciando stream MQTT..."
+            wget -q -O - --header="Authorization: Bearer $${CRON_SECRET_TOKEN}" "http://app:3000/api/mqtt-stream" || echo "Falha ao acionar rota /api/mqtt-stream"
+          fi
+          # Fallback HTTP cron-autorizado a cada ciclo: sincroniza sem navegador aberto,
+          # inclusive com DISABLE_LOCAL_CRON=true (o endpoint ignora a flag p/ cron-auth).
+          wget -q -O - --header="Authorization: Bearer $${CRON_SECRET_TOKEN}" "http://app:3000/api/sync" || echo "Falha ao acionar rota /api/sync (fallback)"
           echo ""
         done
     deploy:

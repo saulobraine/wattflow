@@ -539,7 +539,8 @@ describe("MQTT-First Telemetry & Throttled Database Writes", () => {
       await new Promise((resolve) => setTimeout(resolve, 50));
 
       expect(mockSetAcOutputState).toHaveBeenCalledWith(expect.any(DeviceSerialNumber), true);
-      expect(service.getLatestTelemetry("user-eval")?.isAcOutputEnabled).toBe(true);
+      // Sem mutação otimista: snapshot reflete o último payload MQTT (0) até o próximo reconciliar.
+      expect(service.getLatestTelemetry("user-eval")?.isAcOutputEnabled).toBe(false);
     });
   });
 });

@@ -64,6 +64,10 @@ interface UserMqttStreamState {
   lastEvaluatedAcState: boolean | null;
   lastEvaluationTimeMs: number;
   isEvaluatingAutomation: boolean;
+  // Estado AC preservado por ausência de chave no payload: stale até próximo payload com chave presente.
+  acStateStale?: boolean;
+  // Cruzamento/toggle não cumprido: próximo evento MQTT reavalia sem esperar socDiff>=1/60s.
+  pendingReevaluation?: boolean;
   isDaylightOnlyActive: boolean;
   latitude: number | null;
   longitude: number | null;
@@ -539,6 +543,8 @@ export class EcoFlowMqttStreamService {
       lastEvaluatedAcState: null,
       lastEvaluationTimeMs: 0,
       isEvaluatingAutomation: false,
+      acStateStale: false,
+      pendingReevaluation: false,
       isDaylightOnlyActive: false,
       latitude: null,
       longitude: null,
@@ -672,6 +678,9 @@ export class EcoFlowMqttStreamService {
     // Operação Exclusiva em Período Solar: à noite suspende a automação, exceto
     // quando a saída AC ainda está ligada — aí o caso de uso precisa comutar a ATS para a rede.
     if (!this.isDaylightNow(userState) && currentSnapshot.isAcOutputEnabled !== true) {
+      console.log(
+        `[EcoFlow MQTT:AUDIT] gate=DAYLIGHT_NIGHT user=${streamConfig.userId} soc=${currentSnapshot.batteryPercentage} ac=${currentSnapshot.isAcOutputEnabled} stale=${userState.acStateStale ?? false} pending=${userState.pendingReevaluation ?? false}`
+      );
       return;
     }
 
@@ -680,10 +689,16 @@ export class EcoFlowMqttStreamService {
       currentSnapshot.batteryPercentage === null ||
       currentSnapshot.batteryPercentage === undefined
     ) {
+      console.log(
+        `[EcoFlow MQTT:AUDIT] gate=NO_BATTERY user=${streamConfig.userId} soc=${currentSnapshot.batteryPercentage} ac=${currentSnapshot.isAcOutputEnabled}`
+      );
       return;
     }
 
     if (userState.isEvaluatingAutomation) {
+      console.log(
+        `[EcoFlow MQTT:AUDIT] gate=EVAL_IN_FLIGHT user=${streamConfig.userId} soc=${currentSnapshot.batteryPercentage} ac=${currentSnapshot.isAcOutputEnabled} stale=${userState.acStateStale ?? false}`
+      );
       return;
     }
 
@@ -729,9 +744,14 @@ export class EcoFlowMqttStreamService {
       isFirstEvaluation ||
       hasAcStateChanged ||
       socDiff >= 1 ||
-      elapsedSinceLastEval >= 60_000;
+      elapsedSinceLastEval >= 60_000 ||
+      userState.pendingReevaluation === true ||
+      userState.acStateStale === true;
 
     if (!shouldEvaluate) {
+      console.log(
+        `[EcoFlow MQTT:AUDIT] gate=THROTTLED user=${streamConfig.userId} soc=${currentSoc} lastSoc=${userState.lastEvaluatedSoc} elapsedMs=${elapsedSinceLastEval} ac=${currentAcState} stale=${userState.acStateStale ?? false} pending=${userState.pendingReevaluation ?? false}`
+      );
       return;
     }
 
@@ -744,6 +764,7 @@ export class EcoFlowMqttStreamService {
         solarWatts: currentSnapshot.solarInputWatts,
         outputWatts: currentSnapshot.outputWatts,
         isAcOutputEnabled: currentSnapshot.isAcOutputEnabled,
+        acStateStale: userState.acStateStale ?? false,
         batteryTempCelsius: currentSnapshot.batteryTempCelsius,
         batterySoh: currentSnapshot.batterySoh,
         batteryCycles: currentSnapshot.batteryCycles,
@@ -754,25 +775,21 @@ export class EcoFlowMqttStreamService {
       userState.lastEvaluationTimeMs = Date.now();
       userState.lastEvaluatedSoc = currentSoc;
 
-      if (syncResult.triggeredAction === "ENABLE_ECOFLOW_AC") {
-        currentSnapshot.isAcOutputEnabled = true;
-        userState.lastEvaluatedAcState = true;
-        userState.lastPersistedAcState = true;
-        userState.lastPersistTimeMs = Date.now();
-      }
-      if (
-        syncResult.triggeredAction === "DISABLE_ECOFLOW_AC" ||
-        syncResult.triggeredAction === "THERMAL_PROTECTION_DISARM"
-      ) {
-        currentSnapshot.isAcOutputEnabled = false;
-        userState.lastEvaluatedAcState = false;
-        userState.lastPersistedAcState = false;
-        userState.lastPersistTimeMs = Date.now();
+      // Sem mutação otimista do snapshot: o próximo payload MQTT reconcilia o estado real.
+      // pendingRetry (falha/duplicata/reconfirmação) força reavaliação no próximo evento.
+      if (syncResult.pendingRetry) {
+        userState.pendingReevaluation = true;
+        console.warn(
+          `[EcoFlow MQTT:AUDIT] pendingRetry user=${streamConfig.userId} outcome=${syncResult.switchOutcome ?? "UNKNOWN"} action=${syncResult.triggeredAction} soc=${currentSoc} ac=${currentAcState} stale=${userState.acStateStale ?? false}`
+        );
+      } else {
+        userState.pendingReevaluation = false;
       }
       if (
         currentAcState !== null &&
         syncResult.triggeredAction !== "ENABLE_ECOFLOW_AC" &&
-        syncResult.triggeredAction !== "DISABLE_ECOFLOW_AC"
+        syncResult.triggeredAction !== "DISABLE_ECOFLOW_AC" &&
+        !syncResult.pendingRetry
       ) {
         userState.lastEvaluatedAcState = currentAcState;
       }
@@ -837,6 +854,8 @@ export class EcoFlowMqttStreamService {
       extractedOutputWatts !== null ? extractedOutputWatts : (previousSnapshot?.outputWatts ?? 0);
     const resolvedAcState =
       extractedAcState !== null ? extractedAcState : (previousSnapshot?.isAcOutputEnabled ?? null);
+    // Causa 1: chave ausente => valor preservado é stale; orquestrador reconfirma via API antes de qualquer HOLD.
+    userState.acStateStale = extractedAcState === null && resolvedAcState !== null;
     const resolvedTemp =
       extractedTemp !== null ? extractedTemp : (previousSnapshot?.batteryTempCelsius ?? null);
     const resolvedSoh =

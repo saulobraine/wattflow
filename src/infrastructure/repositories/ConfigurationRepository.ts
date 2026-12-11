@@ -13,6 +13,17 @@ import { NotificationConfig } from "../notifications/NotificationDispatcher";
 import { getEncryptionKey } from "../security/encryptionHelper";
 import { decryptAndMigrateConfigurationSecrets } from "../security/secretMigrationHelper";
 
+// Contador em memória de configs inválidas descartadas (padrão simples do projeto: Map estático).
+const configuracaoInvalidaCounter = {
+  counts: new Map<string, number>(),
+  inc(recordId: string) {
+    this.counts.set(recordId, (this.counts.get(recordId) ?? 0) + 1);
+  },
+  get(recordId: string) {
+    return this.counts.get(recordId) ?? 0;
+  },
+};
+
 export interface RetrievedConfigurationRecord {
   databaseRecordId: string;
   userId?: string;
@@ -403,9 +414,29 @@ export class ConfigurationRepository {
     } catch (mappingError: unknown) {
       const detail =
         mappingError instanceof Error ? mappingError.message : "erro ao decifrar/mapear registro";
-      console.warn(
-        `[ConfigurationRepository] Ignorando configuração inválida (${record.id}): ${detail}`
+      console.error(
+        `[ConfigurationRepository][CONFIG_INVALID] recordId=${record.id} userId=${record.userId ?? "unknown"} turnOn=${record.turnOnThreshold} turnOff=${record.turnOffThreshold} reason=${detail}`,
+        mappingError instanceof Error ? mappingError.stack : mappingError
       );
+      configuracaoInvalidaCounter.inc(record.id);
+      // Registro visível, nunca silencioso; batch continua sem travar por 1 config.
+      const logClient = this.databaseClient?.syncExecutionLog;
+      if (logClient && typeof logClient.create === "function") {
+        await logClient
+          .create({
+            data: {
+              userConfigurationId: record.id,
+              batteryPercentage: 0,
+              solarInputWatts: 0,
+              outputWatts: 0,
+              actionTriggered: "CONFIG_INVALID",
+              executionDetails: `Configuração inválida ignorada no sync: record=${record.id} user=${record.userId ?? "unknown"} turnOn=${record.turnOnThreshold} turnOff=${record.turnOffThreshold}: ${detail}`,
+            },
+          })
+          .catch((logErr: unknown) =>
+            console.error("[ConfigurationRepository][CONFIG_INVALID] Falha ao persistir log:", logErr)
+          );
+      }
     }
   }
 

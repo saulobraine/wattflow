@@ -439,7 +439,7 @@ describe("Fail-closed API endpoints (SEC-04)", () => {
       expect(JSON.stringify(syncRes.body)).not.toContain("postgres://");
     });
 
-    it("guards DISABLE_LOCAL_CRON=true: skips only authenticated cron (200 skipped:true), keeps 401/405/500 and session sync active", async () => {
+    it("B1: DISABLE_LOCAL_CRON=true mantém 401/405/500 e sessão, mas cron autorizado sincroniza (sem skipped)", async () => {
       process.env.DISABLE_LOCAL_CRON = "true";
 
       // 405 on unsupported method
@@ -471,7 +471,17 @@ describe("Fail-closed API endpoints (SEC-04)", () => {
       );
       expect(resUnauth.statusCode).toBe(401);
 
-      // 200 skipped:true when authenticated via Cron header
+      // B1: cron autorizado executa executeSyncAll mesmo com a flag ligada (fallback autônomo).
+      mockExecuteSyncAll.mockResolvedValueOnce([
+        {
+          hasExecutedSuccessfully: true,
+          batteryPercentage: 88,
+          solarWatts: 300,
+          outputWatts: 100,
+          triggeredAction: "NONE",
+          detailMessage: "Cron sync OK",
+        },
+      ]);
       const resCronSkip = createMockApiResponse();
       await handleSync(
         {
@@ -482,12 +492,9 @@ describe("Fail-closed API endpoints (SEC-04)", () => {
         resCronSkip
       );
       expect(resCronSkip.statusCode).toBe(200);
-      expect(resCronSkip.body).toMatchObject({
-        success: true,
-        skipped: true,
-        data: [],
-      });
-      expect(mockExecuteSyncAll).not.toHaveBeenCalled();
+      expect(resCronSkip.body.skipped).toBeUndefined();
+      expect(resCronSkip.body.success).toBe(true);
+      expect(mockExecuteSyncAll).toHaveBeenCalledTimes(1);
 
       // Authenticated user session still executes manual sync even with DISABLE_LOCAL_CRON=true
       process.env.AUTH_SECRET = VALID_AUTH_SECRET_32;
