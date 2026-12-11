@@ -199,4 +199,7 @@ jobs:
         run: npx prisma db push
 
       - name: Prova real em Postgres (R-M2-1, SEN-12, SEN-01, idempotência)
-        run: npx vitest run src/pages/api/__tests__/realPgM2Proof.it.test.ts
+        # Arquivo movido para src/__tests__/pages-api/ (f3c18c8). O include do
+        # vitest.config.mts (src/**/*.test.ts) casa *.it.test.ts via filtro
+        # posicional — sem o path correto, "No test files found" (run 48869153195).
+        run: npx vitest run src/__tests__/pages-api/realPgM2Proof.it.test.ts

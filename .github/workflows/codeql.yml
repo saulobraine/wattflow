@@ -53,9 +53,20 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
 
       # Somente java-kotlin: compila as fontes de verdade no runner para o
-      # extractor rastrear a compilacao. assemblar o pacote importa via
-      # dependencias Compose/Hilt; minify do release nao (manifest lido do src).
-      - name: Setup JDK 17 e Android SDK (somente java-kotlin)
+      # extractor rastrear a compilacao. Mesmas tasks que o Android CI roda
+      # verde (compileDevDebugKotlin + compileDevJavaWithJavac).
+      # O setup-java Temurin 17 explicito e obrigatorio: sem ele o runner usa
+      # o JDK default (run 48869153301: Gradle 8.11.1 sob JDK 25 -> warnings
+      # "restricted method" e FAILURE imediato, * What went wrong: 25.0.5.1).
+      # Apos o setup-java, JAVA_HOME aponta para o Temurin 17 instalado.
+      - name: Setup JDK 17 (Temurin) (somente java-kotlin)
+        if: ${{ matrix.language == 'java-kotlin' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK (somente java-kotlin)
         if: ${{ matrix.language == 'java-kotlin' }}
         uses: android-actions/setup-android@v3
         with:
@@ -69,7 +80,7 @@ jobs:
           ./gradlew :app:compileDevDebugKotlin :app:compileDevDebugJavaWithJavac \
             --no-daemon -Dorg.gradle.jvmargs="-Xmx2g"
         env:
-          # Sem isto o plugin Android falha na configuracao (sdk.dir ausente).
+          # Sem ANDROID_HOME o plugin Android falha na configuracao (sdk.dir).
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
       - name: Perform CodeQL Analysis
