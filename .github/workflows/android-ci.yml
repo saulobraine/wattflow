@@ -50,7 +50,9 @@ jobs:
           packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
 
       - name: Lint + testes JVM + assemble debug
-        run: ./gradlew lintDevDebug testDevDebugUnitTest assembleDevDebug
+        # bash gradlew: robusto mesmo se o bit executavel nao sobreviver ao checkout
+        # (Windows/core.fileMode). O bit +x no indice git e a correcao duravel.
+        run: bash gradlew lintDevDebug testDevDebugUnitTest assembleDevDebug
 
       - name: Upload relatórios e APK debug
         if: always()
@@ -119,7 +121,7 @@ jobs:
           WATTFLOW_UPLOAD_STORE_PASSWORD: ${{ secrets.WATTFLOW_UPLOAD_STORE_PASSWORD }}
           WATTFLOW_UPLOAD_KEY_PASSWORD: ${{ secrets.WATTFLOW_UPLOAD_KEY_PASSWORD }}
         run: |
-          ./gradlew bundleProdRelease assembleProdRelease \
+          bash gradlew bundleProdRelease assembleProdRelease \
             "-PwattflowCanonicalOrigin=$WATTFLOW_CANONICAL_ORIGIN" \
             "-Psigning.storeFile=$RUNNER_TEMP/upload.jks" \
             "-Psigning.keyAlias=$WATTFLOW_UPLOAD_KEY_ALIAS" \
