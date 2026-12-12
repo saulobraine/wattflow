@@ -17,6 +17,11 @@ import {
   extractUserAgentHeader,
 } from "../../../infrastructure/auth/sessionHelper";
 import { generateSessionId, registerSession } from "../../../infrastructure/auth/sessionRegistry";
+import {
+  issueMobileSession,
+  serializeMobileSession,
+  type MobileSessionResponse,
+} from "../../../infrastructure/auth/mobileSessionHelper";
 import { verifyTotpCodeWithCounter } from "../../../infrastructure/auth/totpHelper";
 import { decryptAndMigrateUserTotpSecret } from "../../../infrastructure/security/secretMigrationHelper";
 import {
@@ -39,6 +44,8 @@ interface LoginTwoFactorResponseBody {
     email: string;
     fullName?: string | null;
   };
+  rememberMeEffective?: boolean;
+  mobileSession?: MobileSessionResponse;
 }
 
 export default async function handleLoginTwoFactor(
@@ -236,9 +243,20 @@ export default async function handleLoginTwoFactor(
   );
   setSessionCookie(response, sessionToken, maxAgeSeconds);
 
+  const mobilePair = await issueMobileSession(prisma, {
+    userId: user.id,
+    email: user.email,
+    tokenVersion: currentDbTokenVersion,
+    rememberMe,
+    userAgent: extractUserAgentHeader(request),
+    ip: clientIp,
+  });
+
   response.status(200).json({
     success: true,
     message: "Autenticação em duas etapas concluída com sucesso.",
+    rememberMeEffective: rememberMe,
+    ...(mobilePair ? { mobileSession: serializeMobileSession(mobilePair) } : {}),
     user: {
       id: user.id,
       email: user.email,

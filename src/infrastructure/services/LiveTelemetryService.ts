@@ -54,10 +54,12 @@ export class LiveTelemetryService {
     const isStringUserId = typeof userId === "string";
     const normalizedUserId = isStringUserId ? userId.trim() : "";
     if (!normalizedUserId) {
+      console.log("[LiveTelemetryService:AUDIT] syncIfStale=null reason=EMPTY_USER");
       return null;
     }
 
     if (isLocalCronDisabled()) {
+      console.log("[LiveTelemetryService:AUDIT] syncIfStale=null reason=LOCAL_CRON_DISABLED");
       return null;
     }
 
@@ -74,6 +76,7 @@ export class LiveTelemetryService {
     if (isUserStreamConnected) {
       const memoryTelemetry = streamService.getLatestTelemetry(normalizedUserId, 60000);
       if (!memoryTelemetry) {
+        console.log(`[LiveTelemetryService:AUDIT] syncIfStale=null reason=STALE_NO_TELEMETRY user=${normalizedUserId}`);
         return null;
       }
 
@@ -81,6 +84,7 @@ export class LiveTelemetryService {
         memoryTelemetry.batteryPercentage === null ||
         memoryTelemetry.batteryPercentage === undefined
       ) {
+        console.log(`[LiveTelemetryService:AUDIT] syncIfStale=null reason=NO_BATTERY user=${normalizedUserId}`);
         return null;
       }
 
@@ -93,6 +97,7 @@ export class LiveTelemetryService {
       const lastSyncMs = userState.lastSyncTimeMs;
       const elapsed = Date.now() - lastSyncMs;
       if (elapsed < maxAgeMs) {
+        console.log(`[LiveTelemetryService:AUDIT] syncIfStale=null reason=FRESH user=${normalizedUserId} elapsedMs=${elapsed} maxAgeMs=${maxAgeMs}`);
         return null;
       }
 
@@ -114,7 +119,10 @@ export class LiveTelemetryService {
       });
 
       const safePromise = executionPromise.catch((error) => {
-        console.warn("[LiveTelemetryService] Falha na sincronização via telemetria MQTT:", error);
+        console.error(
+          `[LiveTelemetryService:AUDIT] syncIfStale=null reason=ERROR user=${normalizedUserId}`,
+          error instanceof Error ? error.stack : error
+        );
         return null;
       });
       userState.inFlightSync = safePromise;
@@ -135,6 +143,7 @@ export class LiveTelemetryService {
     const lastSyncMs = userState.lastSyncTimeMs;
     const elapsed = Date.now() - lastSyncMs;
     if (elapsed < maxAgeMs) {
+      console.log(`[LiveTelemetryService:AUDIT] syncIfStale=null reason=FRESH_HTTP user=${normalizedUserId} elapsedMs=${elapsed} maxAgeMs=${maxAgeMs}`);
       return null;
     }
 
@@ -145,7 +154,10 @@ export class LiveTelemetryService {
 
     const executionPromise = useCase.executeSyncForUser(normalizedUserId);
     const safePromise = executionPromise.catch((error) => {
-      console.warn("[LiveTelemetryService] Falha na sincronização em tempo real:", error);
+      console.error(
+        `[LiveTelemetryService:AUDIT] syncIfStale=null reason=ERROR_HTTP user=${normalizedUserId}`,
+        error instanceof Error ? error.stack : error
+      );
       return null;
     });
     userState.inFlightSync = safePromise;

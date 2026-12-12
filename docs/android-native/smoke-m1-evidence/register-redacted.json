@@ -1,0 +1,16 @@
+{
+  "success": true,
+  "message": "Conta criada com sucesso!",
+  "mobileSession": {
+    "accessToken": "***REDACTED***",
+    "accessExpiresAt": "2026-12-09T10:44:51.628Z",
+    "refreshToken": "***REDACTED***",
+    "refreshExpiresAt": "2027-01-08T10:24:51.628Z",
+    "tokenType": "Bearer"
+  },
+  "user": {
+    "id": "841683f2-e4de-4ef3-b393-bd80c0f2d285",
+    "email": "m1.smoke@wattflow.local",
+    "fullName": "M1 Smoke Tester"
+  }
+}

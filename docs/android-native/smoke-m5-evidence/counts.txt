@@ -1,0 +1,28 @@
+F7I smoke M5 - contagens do backend-out.log (descartavel, loopback)
+gerado: 2026-12-09 12:28:29
+Formato: n  METODO rota status
+  1  DELETE /api/appliances?id=091887f7-83f9-4dff-a0f9-7b3ac9effbf4 200
+ 10  GET /api/appliances 200
+  3  GET /api/battery/health 200
+  2  GET /api/battery/health 404
+  1  GET /api/dashboard-status 200
+  2  GET /api/finance/payback 200
+  1  GET /api/health 200
+ 14  GET /api/settings 200
+  1  GET /api/settings 401
+  2  GET /api/statistics 200
+  1  GET /api/statistics/history?range=24h 200
+  1  GET /api/statistics/history?range=30d 200
+  1  GET /api/telemetry/stream 200
+  1  POST /api/appliances 200
+  2  POST /api/appliances 400
+  1  POST /api/appliances 409
+  3  POST /api/auth/login 200
+  1  POST /api/auth/logout-device 200
+  1  POST /api/auth/register 201
+  2  POST /api/devices/discover 400
+  3  POST /api/settings 200
+  1  POST /api/settings 409
+  1  POST /api/test-notification 400
+
+--- linhas /api/ relevantes (status nao-2xx destacados no log completo) ---

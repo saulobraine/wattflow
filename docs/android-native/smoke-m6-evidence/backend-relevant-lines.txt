@@ -1,0 +1,97 @@
+[pre] ✓ Compiled /api/auth/login in 167ms (214 modules)
+[pre] POST /api/auth/login 200 in 334ms
+[pre] ✓ Compiled /api/auth/profile in 332ms (216 modules)
+[pre] GET /api/auth/profile 200 in 422ms
+[pre] POST /api/auth/login 200 in 122ms
+[pre] GET /api/auth/profile 200 in 49ms
+[pre] ✓ Compiled /api/auth/sessions in 216ms (254 modules)
+[pre] GET /api/auth/sessions 200 in 338ms
+[pre] PATCH /api/auth/profile 200 in 62ms
+[pre] GET /api/auth/profile 200 in 40ms
+[pre] PATCH /api/auth/profile 401 in 61ms
+[pre] PATCH /api/auth/profile 401 in 84ms
+[pre] PATCH /api/auth/profile 401 in 73ms
+[pre] PATCH /api/auth/profile 401 in 74ms
+[pre] PATCH /api/auth/profile 200 in 78ms
+[pre] GET /api/auth/profile 401 in 8ms
+[pre] ✓ Compiled /api/auth/login in 44ms (213 modules)
+[pre] POST /api/auth/login 200 in 146ms
+[pre] GET /api/auth/profile 200 in 14ms
+[pre] POST /api/auth/login 200 in 112ms
+[pre] ✓ Compiled /api/auth/sessions in 85ms (254 modules)
+[pre] GET /api/auth/sessions 200 in 289ms
+[pre] GET /api/auth/profile 200 in 323ms
+[pre] ✓ Compiled /api/auth/login in 59ms (260 modules)
+[pre] POST /api/auth/login 200 in 163ms
+[pre] GET /api/auth/sessions 200 in 21ms
+[pre] DELETE /api/auth/sessions 200 in 24ms
+[pre] GET /api/auth/sessions 200 in 12ms
+[pre] POST /api/auth/login 200 in 78ms
+[pre] GET /api/auth/profile 200 in 21ms
+[pre] GET /api/auth/sessions 200 in 14ms
+[pre] GET /api/auth/sessions 401 in 10ms
+[pre] ✓ Compiled /api/auth/sessions/[id] in 205ms (250 modules)
+[pre] DELETE /api/auth/sessions/80e06f25-bc78-4b04-9433-b6fc688122ee 200 in 286ms
+[pre] GET /api/auth/sessions 200 in 15ms
+[pre] GET /api/auth/sessions 200 in 10ms
+[pre] GET /api/auth/sessions 200 in 22ms
+[pre] ✓ Compiled /api/auth/2fa in 213ms (214 modules)
+[pre] POST /api/auth/2fa 200 in 399ms
+[pre] ✓ Compiled /api/auth/sessions in 47ms (242 modules)
+[pre] GET /api/auth/sessions 200 in 162ms
+[pre] GET /api/auth/profile 200 in 186ms
+[pre] ✓ Compiled /api/auth/2fa in 69ms (250 modules)
+[pre] POST /api/auth/2fa 200 in 149ms
+[pre] POST /api/auth/2fa 200 in 35ms
+[pre] POST /api/auth/2fa 401 in 86ms
+[pre] POST /api/auth/2fa 401 in 54ms
+[pre] POST /api/auth/2fa 401 in 50ms
+[pre] POST /api/auth/2fa 401 in 53ms
+[pre] POST /api/auth/2fa 200 in 41ms
+[pre] POST /api/auth/2fa 400 in 67ms
+[pre] POST /api/auth/2fa 200 in 33ms
+[pre] POST /api/auth/2fa 400 in 62ms
+[pre] POST /api/auth/2fa 200 in 33ms
+[pre] POST /api/auth/2fa 429 in 11ms
+[pre] POST /api/auth/2fa 429 in 15ms
+[pos] ✓ Compiled /api/dashboard-status in 470ms (193 modules)
+[pos] GET /api/dashboard-status 200 in 2067ms
+[pos] GET /api/auth/profile 401 in 745ms
+[pos] GET /api/dashboard-status 200 in 77ms
+[pos] GET /api/dashboard-status 200 in 24ms
+[pos] GET /api/auth/profile 200 in 39ms
+[pos] ✓ Compiled /api/auth/sessions in 105ms (254 modules)
+[pos] GET /api/auth/sessions 200 in 187ms
+[pos] ✓ Compiled /api/auth/2fa in 183ms (258 modules)
+[pos] POST /api/auth/2fa 200 in 405ms
+[pos] POST /api/auth/2fa 200 in 124ms
+[pos] GET /api/dashboard-status 200 in 86ms
+[pos] ✓ Compiled /api/auth/logout-device in 109ms (248 modules)
+[pos] POST /api/auth/logout-device 200 in 203ms
+[pos] ✓ Compiled /api/auth/login in 212ms (250 modules)
+[pos] POST /api/auth/login 200 in 412ms
+[pos] ✓ Compiled /api/auth/login-2fa in 125ms (249 modules)
+[pos] POST /api/auth/login-2fa 200 in 328ms
+[pos] GET /api/dashboard-status 200 in 76ms
+[pos] GET /api/dashboard-status 200 in 26ms
+[pos] ✓ Compiled /api/auth/profile in 197ms (253 modules)
+[pos] GET /api/auth/sessions 200 in 393ms
+[pos] GET /api/auth/profile 200 in 313ms
+[pos] ✓ Compiled /api/auth/2fa in 166ms (254 modules)
+[pos] POST /api/auth/2fa 401 in 331ms
+[pos] POST /api/auth/2fa 401 in 82ms
+[pos] POST /api/auth/2fa 401 in 66ms
+[pos] POST /api/auth/2fa 401 in 71ms
+[pos] POST /api/auth/2fa 200 in 90ms
+[pos] ✓ Compiled /api/auth/change-password in 130ms (206 modules)
+[pos] POST /api/auth/change-password 400 in 275ms
+[pos] POST /api/auth/change-password 200 in 156ms
+[pos] ✓ Compiled /api/dashboard-status in 39ms (242 modules)
+[pos] GET /api/dashboard-status 401 in 109ms
+[pos] ✓ Compiled /api/auth/login in 152ms (248 modules)
+[pos] POST /api/auth/login 200 in 367ms
+[pos] GET /api/dashboard-status 200 in 96ms
+[pos] GET /api/dashboard-status 200 in 61ms
+[pos] ✓ Compiled /api/auth/logout-device in 187ms (216 modules)
+[pos] POST /api/auth/logout-device 200 in 277ms
+[proxy] Controle sintético #1: ECOFLOW_ON (success)

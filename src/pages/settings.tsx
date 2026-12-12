@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState, FormEvent } from "react";
 import { Layout } from "../components/Layout";
 import { toast } from "../hooks/use-toast";
+import type { PaybackAnalysisResponse } from "../domain/services/PaybackCalculatorService";
 import {
   Cloud,
   Lock,
@@ -99,6 +100,8 @@ export default function SettingsPage() {
   // Canais de Notificação
   const [isNotificationActive, setIsNotificationActive] = useState(true);
   const [isWebPushActive, setIsWebPushActive] = useState(true);
+  const [isTelegramActive, setIsTelegramActive] = useState(true);
+  const [isWhatsAppActive, setIsWhatsAppActive] = useState(true);
   const [isPushSupported, setIsPushSupported] = useState(true);
   const [pushPermission, setPushPermission] = useState<NotificationPermission | "unsupported">("default");
   const [isSubscribingPush, setIsSubscribingPush] = useState(false);
@@ -133,6 +136,7 @@ export default function SettingsPage() {
   const [offPeakTariffPerKwh, setOffPeakTariffPerKwh] = useState<number>(0.65);
 
   // Retorno sobre Investimento (Payback Solar & CAPEX)
+  const [solarPanelCapacityWatts, setSolarPanelCapacityWatts] = useState<number>(0);
   const [totalCapexBrl, setTotalCapexBrl] = useState<number>(0.0);
   const [installationDate, setInstallationDate] = useState<string>("");
   const [annualEnergyInflationRate, setAnnualEnergyInflationRate] = useState<number>(6.5);
@@ -196,6 +200,8 @@ export default function SettingsPage() {
 
         setIsNotificationActive(json.data.isNotificationActive ?? true);
         setIsWebPushActive(json.data.isWebPushActive ?? true);
+        setIsTelegramActive(json.data.isTelegramActive ?? true);
+        setIsWhatsAppActive(json.data.isWhatsAppActive ?? true);
         setIsDailyReportActive(json.data.isDailyReportActive ?? true);
         setDailyReportTime(json.data.dailyReportTime || "21:00");
 
@@ -222,6 +228,11 @@ export default function SettingsPage() {
           typeof json.data.offPeakTariffPerKwh === "number" ? json.data.offPeakTariffPerKwh : 0.65
         );
 
+        setSolarPanelCapacityWatts(
+          typeof json.data.solarPanelCapacityWatts === "number"
+            ? json.data.solarPanelCapacityWatts
+            : 0
+        );
         setTotalCapexBrl(
           typeof json.data.totalCapexBrl === "number" ? json.data.totalCapexBrl : 0.0
         );
@@ -292,6 +303,8 @@ export default function SettingsPage() {
           whatsappApiKey,
           isNotificationActive,
           isWebPushActive,
+          isTelegramActive,
+          isWhatsAppActive,
           isDailyReportActive,
           dailyReportTime,
           isAlertOnBlackout,
@@ -305,6 +318,7 @@ export default function SettingsPage() {
           peakTariffPerKwh: Number(peakTariffPerKwh),
           intermediateTariffPerKwh: Number(intermediateTariffPerKwh),
           offPeakTariffPerKwh: Number(offPeakTariffPerKwh),
+          solarPanelCapacityWatts: Number(solarPanelCapacityWatts),
           totalCapexBrl: Number(totalCapexBrl),
           installationDate: installationDate || undefined,
           annualEnergyInflationRate: Number(annualEnergyInflationRate),
@@ -342,7 +356,7 @@ export default function SettingsPage() {
     setIsDiscoveringDevices(true);
     setDiscoveryMessage(null);
     try {
-      const response = await fetch("/api/ecoflow/discover-devices", {
+      const response = await fetch("/api/devices/discover", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -350,10 +364,25 @@ export default function SettingsPage() {
           accessKey: ecoflowAccessKey,
           accessSecret: ecoflowAccessSecret,
         }),
+        signal: AbortSignal.timeout(30000),
       });
-      const json = await response.json();
-      if (json.success && json.data) {
-        const devices: DiscoveredDeviceItem[] = json.data.devices || [];
+      // Corpo pode ser HTML (pagina de erro do Next/proxy em 5xx): ler como
+      // texto primeiro para nao mascarar o status real como "erro de rede".
+      const rawBody = await response.text();
+      let json: {
+        success?: boolean;
+        message?: string;
+        devices?: DiscoveredDeviceItem[];
+      } = {};
+      try {
+        json = JSON.parse(rawBody);
+      } catch {
+        json = {};
+      }
+      // W-1 (F8A): o handler responde devices/count na RAIZ (sem campo data) —
+      // ler json.data.devices escondia todo sucesso como erro nesta tela.
+      const devices: DiscoveredDeviceItem[] = Array.isArray(json.devices) ? json.devices : [];
+      if (json.success) {
         setDiscoveredDevices(devices);
         if (devices.length > 0) {
           const first = devices[0];
@@ -374,13 +403,18 @@ export default function SettingsPage() {
       } else {
         setDiscoveryMessage({
           isSuccess: false,
-          text: json.message || "Falha na descoberta de dispositivos. Verifique suas chaves Open API.",
+          text:
+            json.message ||
+            `Falha na descoberta de dispositivos (HTTP ${response.status} do servidor WattFlow). Verifique suas chaves Open API e tente novamente.`,
         });
       }
-    } catch {
+    } catch (error) {
+      const isTimeout = error instanceof DOMException && error.name === "TimeoutError";
       setDiscoveryMessage({
         isSuccess: false,
-        text: "Erro de rede ao consultar dispositivos EcoFlow.",
+        text: isTimeout
+          ? "Tempo limite excedido ao consultar os dispositivos EcoFlow (30s). Tente novamente; se persistir, verifique se o servidor local está em execução."
+          : "Não foi possível conectar ao servidor (WattFlow) para buscar os dispositivos. Verifique se o servidor local está em execução e recarregue a página. A API EcoFlow é consultada pelo servidor, não pelo navegador.",
       });
     } finally {
       setIsDiscoveringDevices(false);
@@ -473,7 +507,7 @@ export default function SettingsPage() {
 
       const keyResponse = await fetch("/api/push/public-key");
       const keyContentType = keyResponse.headers.get("content-type") || "";
-      let keyJson: any = null;
+      let keyJson: { publicKey?: string; message?: string } | null = null;
       if (keyContentType.includes("application/json")) {
         keyJson = await keyResponse.json();
       } else {
@@ -512,7 +546,7 @@ export default function SettingsPage() {
       });
 
       const saveContentType = saveResponse.headers.get("content-type") || "";
-      let saveJson: any = null;
+      let saveJson: { success?: boolean; message?: string } | null = null;
       if (saveContentType.includes("application/json")) {
         saveJson = await saveResponse.json();
       } else {
@@ -559,7 +593,7 @@ export default function SettingsPage() {
       });
 
       const contentType = response.headers.get("content-type") || "";
-      let json: any = null;
+      let json: { success?: boolean; message?: string } | null = null;
       if (contentType.includes("application/json")) {
         json = await response.json();
       } else {
@@ -607,12 +641,46 @@ export default function SettingsPage() {
   const [ecoFlowStatus, setEcoFlowStatus] = useState<EcoFlowStatus | null>(null);
   const [criticalAlertChannel, setCriticalAlertChannel] = useState("");
 
-  // Projeção de payback exibida no mock (CAPEX amortizado vs meta em anos)
+  // Amortização REAL via GET /api/finance/payback (mesma fonte do widget da home
+  // e da curva em Estatísticas). A meta em meses é só referência configurada —
+  // NÃO mede dinheiro economizado.
+  const [paybackData, setPaybackData] = useState<PaybackAnalysisResponse | null>(null);
+  const [paybackLoading, setPaybackLoading] = useState(true);
+  const [paybackError, setPaybackError] = useState<string | null>(null);
+  const [paybackReloadKey, setPaybackReloadKey] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      setPaybackLoading(true);
+      setPaybackError(null);
+      try {
+        const res = await fetch("/api/finance/payback", { cache: "no-store" });
+        const json = await res.json();
+        if (cancelled) return;
+        if (res.ok && json.success && json.data) {
+          setPaybackData(json.data as PaybackAnalysisResponse);
+        } else {
+          setPaybackData(null);
+          setPaybackError(json?.message || "Não foi possível carregar a amortização real.");
+        }
+      } catch {
+        if (!cancelled) {
+          setPaybackData(null);
+          setPaybackError("Falha de rede ao carregar a amortização real.");
+        }
+      } finally {
+        if (!cancelled) setPaybackLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [paybackReloadKey]);
+
   const paybackProjection = useMemo(() => {
-    const capex = Number(totalCapexBrl) || 0;
-    const months = Math.max(1, Math.round((Number(targetPaybackYears) || 0) * 12));
+    const targetMonths = Math.max(1, Math.round((Number(targetPaybackYears) || 0) * 12));
     let elapsedMonths = 0;
-    let projectedLabel = "—";
     if (installationDate) {
       const start = new Date(`${installationDate}T00:00:00`);
       if (!Number.isNaN(start.getTime())) {
@@ -621,15 +689,32 @@ export default function SettingsPage() {
           0,
           (now.getFullYear() - start.getFullYear()) * 12 + (now.getMonth() - start.getMonth())
         );
-        const projected = new Date(start);
-        projected.setMonth(projected.getMonth() + months);
-        const raw = projected.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
-        projectedLabel = raw.charAt(0).toUpperCase() + raw.slice(1).replace(" de ", " / ");
       }
     }
-    const pct = Math.max(0, Math.min(100, (elapsedMonths / months) * 100));
-    return { months, elapsedMonths, pct, projectedLabel, amortized: (capex * pct) / 100 };
-  }, [totalCapexBrl, targetPaybackYears, installationDate]);
+
+    const isConfigured = Boolean(paybackData?.isConfigured && paybackData.totalCapexBrl > 0);
+    const pct = isConfigured
+      ? Math.max(0, Math.min(100, paybackData!.amortizationPercentage))
+      : null;
+    const amortized = isConfigured ? paybackData!.amortizedAmountBrl : null;
+
+    let breakEvenLabel: string | null = null;
+    if (isConfigured && paybackData) {
+      const iso = paybackData.isBreakEvenAchieved
+        ? paybackData.actualBreakEvenDateIso
+        : (paybackData.simplePayback.estimatedBreakEvenDateIso ??
+          paybackData.discountedPayback.estimatedBreakEvenDateIso);
+      if (iso) {
+        const d = new Date(iso);
+        if (!Number.isNaN(d.getTime())) {
+          const raw = d.toLocaleDateString("pt-BR", { month: "long", year: "numeric" });
+          breakEvenLabel = raw.charAt(0).toUpperCase() + raw.slice(1).replace(" de ", " / ");
+        }
+      }
+    }
+
+    return { targetMonths, elapsedMonths, pct, amortized, breakEvenLabel, isConfigured };
+  }, [paybackData, targetPaybackYears, installationDate]);
 
   const pushStatusLabel = !isPushSupported
     ? "Não Suportado"
@@ -693,6 +778,7 @@ export default function SettingsPage() {
   };
 
   const handleRecalculate = () => {
+    setPaybackReloadKey((key) => key + 1);
     toast({
       title: "Projeção Recalculada",
       description: "Os balizadores de ROI, Break-Even e Payback foram reprocessados.",
@@ -891,7 +977,8 @@ export default function SettingsPage() {
                   >
                     <option value="https://api.ecoflow.com">Global / Brasil (api.ecoflow.com)</option>
                     <option value="https://api-e.ecoflow.com">Europa (api-e.ecoflow.com)</option>
-                    <option value="https://api-a.ecoflow.com">América do Norte (api-a.ecoflow.com)</option>
+                    {/* Sem api-a.ecoflow.com (América do Norte): fora da allowlist server-side
+                        (ecoflowAllowlist.ts) — a opção falhava sempre com 400. Remoção intencional. */}
                   </select>
                   <ChevronDown
                     className="absolute right-2.5 top-2.5 w-[18px] h-[18px] text-on-surface-variant pointer-events-none"
@@ -1148,10 +1235,20 @@ export default function SettingsPage() {
                       <Send className="w-5 h-5 text-tertiary" aria-hidden="true" />
                       <span className="font-body-lg text-body-lg font-semibold text-on-surface">Telegram Bot</span>
                     </div>
-                    <span className="font-label-caps text-label-caps text-primary bg-surface-container-lowest px-2 py-0.5 rounded flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                      Online
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`font-label-caps text-label-caps bg-surface-container-lowest px-2 py-0.5 rounded flex items-center gap-1 ${isTelegramActive ? "text-primary" : "text-on-surface-variant"}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${isTelegramActive ? "bg-primary" : "bg-outline-variant"}`} />
+                        {isTelegramActive ? "Online" : "Desabilitado"}
+                      </span>
+                      <ToggleSwitch
+                        size="sm"
+                        checked={isTelegramActive}
+                        onChange={setIsTelegramActive}
+                        ariaLabel="Habilitar canal Telegram"
+                      />
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <label
@@ -1230,10 +1327,20 @@ export default function SettingsPage() {
                         WhatsApp (CallMeBot)
                       </span>
                     </div>
-                    <span className="font-label-caps text-label-caps text-primary bg-surface-container-lowest px-2 py-0.5 rounded flex items-center gap-1">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-                      Ativo
-                    </span>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`font-label-caps text-label-caps bg-surface-container-lowest px-2 py-0.5 rounded flex items-center gap-1 ${isWhatsAppActive ? "text-primary" : "text-on-surface-variant"}`}
+                      >
+                        <span className={`w-1.5 h-1.5 rounded-full ${isWhatsAppActive ? "bg-primary" : "bg-outline-variant"}`} />
+                        {isWhatsAppActive ? "Ativo" : "Desabilitado"}
+                      </span>
+                      <ToggleSwitch
+                        size="sm"
+                        checked={isWhatsAppActive}
+                        onChange={setIsWhatsAppActive}
+                        ariaLabel="Habilitar canal WhatsApp"
+                      />
+                    </div>
                   </div>
                   <div className="space-y-1">
                     <label
@@ -1457,7 +1564,7 @@ export default function SettingsPage() {
                 </div>
               </div>
               <span className="font-label-caps text-label-caps text-on-surface-variant bg-surface-container px-2 py-1 rounded whitespace-nowrap self-start sm:self-auto">
-                MODELO FINANCEIRO PEUKERT v1.8
+                Economia real desde a instalação
               </span>
             </div>
 
@@ -1526,7 +1633,40 @@ export default function SettingsPage() {
                   />
                 </div>
                 <p className="font-caption text-caption text-on-surface-variant truncate" title={capexNotes || undefined}>
-                  {capexNotes || "4x Painéis 300W + Delta Pro + ATS 63A."}
+                  {capexNotes || "Hardware do sistema (painéis + EcoFlow + ATS)."}
+                </p>
+              </div>
+
+              {/* Param 2b: Potência dos Painéis (Wp) — base da previsão de geração solar */}
+              <div className="p-space-md rounded-[4px] bg-surface-container space-y-space-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <label
+                    htmlFor="solar-panel-capacity"
+                    className="font-label-caps text-label-caps text-on-surface-variant uppercase"
+                  >
+                    Potência total dos painéis (Wp)
+                  </label>
+                  <span className="font-label-caps text-label-caps text-tertiary bg-surface-container-lowest px-1.5 rounded whitespace-nowrap">
+                    Geração estimada
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    id="solar-panel-capacity"
+                    type="number"
+                    step="50"
+                    min="0"
+                    placeholder="0 = não configurado"
+                    value={solarPanelCapacityWatts}
+                    onChange={(e) => setSolarPanelCapacityWatts(parseInt(e.target.value, 10) || 0)}
+                    className="w-full h-10 pl-3 pr-3 rounded bg-surface-container-lowest text-on-surface font-telemetry-lg text-telemetry-lg focus:outline-none focus:bg-surface-container-high transition-colors"
+                  />
+                  <span className="absolute right-3 font-telemetry-md text-telemetry-md text-on-surface-variant pointer-events-none">
+                    Wp
+                  </span>
+                </div>
+                <p className="font-caption text-caption text-on-surface-variant">
+                  Usado na previsão diária: Wp × HSP × 85%, limitado à entrada solar do dispositivo.
                 </p>
               </div>
 
@@ -1553,45 +1693,84 @@ export default function SettingsPage() {
                 <p className="font-caption text-caption text-on-surface-variant">Início do ciclo contábil.</p>
               </div>
 
-              {/* Param 4: Meta de Payback */}
+              {/* Param 4: Amortização real (GET /api/finance/payback) */}
               <div className="p-space-md rounded-[4px] bg-surface-container space-y-space-xs">
                 <div className="flex items-center justify-between gap-2">
                   <div className="font-label-caps text-label-caps text-on-surface-variant uppercase">
-                    Meta de Payback
+                    Amortização Real do CAPEX
                   </div>
                   <span className="font-label-caps text-label-caps text-primary bg-primary-container/20 px-1.5 rounded whitespace-nowrap">
-                    {paybackProjection.months} meses
+                    {paybackLoading
+                      ? "Carregando…"
+                      : paybackProjection.isConfigured
+                        ? `${(paybackProjection.pct ?? 0).toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}%`
+                        : "Sem dados"}
                   </span>
                 </div>
-                <div className="font-telemetry-lg text-telemetry-lg text-primary">{paybackProjection.projectedLabel}</div>
-                <div className="space-y-1 pt-1">
-                  <div
-                    role="progressbar"
-                    aria-label="Progresso de amortização do payback"
-                    aria-valuenow={Math.round(paybackProjection.pct)}
-                    aria-valuemin={0}
-                    aria-valuemax={100}
-                    className="w-full h-2 rounded bg-surface-container-lowest overflow-hidden flex"
-                  >
-                    <div className="h-full bg-primary" style={{ width: `${paybackProjection.pct.toFixed(2)}%` }} />
-                  </div>
-                  <div className="flex items-center justify-between font-caption text-caption text-on-surface-variant">
-                    <span>
-                      {paybackProjection.pct.toLocaleString("pt-BR", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                      % amortizado
-                    </span>
-                    <span className="text-on-surface font-medium">
-                      {currencySymbol}{" "}
-                      {paybackProjection.amortized.toLocaleString("pt-BR", {
-                        minimumFractionDigits: 2,
-                        maximumFractionDigits: 2,
-                      })}
-                    </span>
-                  </div>
+                <div className="font-telemetry-lg text-telemetry-lg text-primary">
+                  {paybackLoading
+                    ? "Calculando…"
+                    : paybackProjection.isConfigured
+                      ? (paybackProjection.breakEvenLabel ?? "—")
+                      : "—"}
                 </div>
+                <div className="space-y-1 pt-1">
+                  {paybackLoading ? (
+                    <p className="font-caption text-caption text-on-surface-variant" role="status">
+                      Consultando a economia real acumulada…
+                    </p>
+                  ) : paybackError ? (
+                    <p className="font-caption text-caption text-error" role="alert">
+                      {paybackError} Use “Recalcular” para tentar de novo.
+                    </p>
+                  ) : !paybackProjection.isConfigured ? (
+                    <p className="font-caption text-caption text-on-surface-variant">
+                      Cadastre o CAPEX e a data de instalação para liberar a amortização real.
+                    </p>
+                  ) : (
+                    <>
+                      <div
+                        role="progressbar"
+                        aria-label="Progresso real de amortização do CAPEX"
+                        aria-valuenow={Math.round(paybackProjection.pct ?? 0)}
+                        aria-valuemin={0}
+                        aria-valuemax={100}
+                        className="w-full h-2 rounded bg-surface-container-lowest overflow-hidden flex"
+                      >
+                        <div
+                          className="h-full bg-primary"
+                          style={{ width: `${paybackProjection.pct ?? 0}%` }}
+                        />
+                      </div>
+                      <div className="flex items-center justify-between font-caption text-caption text-on-surface-variant">
+                        <span>
+                          {(paybackProjection.pct ?? 0).toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                          % amortizado
+                        </span>
+                        <span className="text-on-surface font-medium">
+                          {currencySymbol}{" "}
+                          {(paybackProjection.amortized ?? 0).toLocaleString("pt-BR", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </div>
+                      <p className="font-caption text-caption text-on-surface-variant">
+                        Break-even estimado: {paybackProjection.breakEvenLabel ?? "—"}
+                      </p>
+                    </>
+                  )}
+                </div>
+                <p className="font-caption text-caption text-outline">
+                  Meta configurada: {paybackProjection.targetMonths} meses — referência, não é o valor
+                  amortizado.
+                </p>
               </div>
             </div>
 
@@ -1600,7 +1779,8 @@ export default function SettingsPage() {
               <div className="flex items-center gap-2">
                 <Calculator className="w-5 h-5 text-secondary shrink-0" aria-hidden="true" />
                 <span className="font-body-sm text-body-sm text-on-surface-variant">
-                  Os cálculos usam degradação linear de 0,5%/ano nos painéis e 3.500 ciclos na bateria LiFePO4.
+                  Amortização calculada sobre a economia real (tarifa × kWh compensados desde a
+                  instalação), com correção de inflação tarifária configurada.
                 </span>
               </div>
               <button
@@ -1609,7 +1789,7 @@ export default function SettingsPage() {
                 className="px-4 py-2 rounded font-body-sm text-body-sm font-semibold bg-surface-container text-on-surface hover:bg-surface-container-high transition-colors flex items-center gap-2 shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-4 h-4" aria-hidden="true" />
-                <span>Recalcular Projeção Financeira Peukert</span>
+                <span>Recalcular Projeção Financeira</span>
               </button>
             </div>
           </section>

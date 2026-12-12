@@ -12,6 +12,8 @@ import {
 interface SessionsResponseBody {
   success: boolean;
   message: string;
+  // V9/AL-05 (F8A): codigo machine-readable do 501 unsupported.
+  error?: string;
   data?: {
     sessions?: unknown[];
     revokedCount?: number;
@@ -59,14 +61,23 @@ export default async function handleSessions(
   }
 
   if (request.method === "DELETE") {
-    if (!enforceCsrfProtection(request, response)) {
+    if (!enforceCsrfProtection(request, response, sessionMeta.transport)) {
       return;
     }
     const revokedCount = await revokeOtherSessions(prisma, userId, sessionMeta.jti);
+    if (revokedCount === null) {
+      // V9/AL-05 (F8A): registry unsupported — nunca 200 fingindo revogacao.
+      response.status(501).json({
+        success: false,
+        error: "session_revoke_unsupported",
+        message: "Revogação de sessões não suportada pelo servidor neste momento.",
+      });
+      return;
+    }
     response.status(200).json({
       success: true,
       message: "Sessões secundárias revogadas. A sessão atual permanece ativa.",
-      data: { revokedCount: revokedCount ?? 0 },
+      data: { revokedCount },
     });
     return;
   }

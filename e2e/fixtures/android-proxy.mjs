@@ -21,12 +21,15 @@ const ALLOWED_UPSTREAM_PATHS = new Set([
   '/api/statistics/history', '/api/test-control',
   '/api/storm-mode', '/api/sync', '/api/settings',
   '/api/statistics', '/api/battery/health',
+  // Upstream writes (POST only, validated in the router)
+  '/api/devices/discover', '/api/test-notification',
   // Upstream reads (GET/HEAD only)
   '/api/health',
   '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
+  '/api/statistics/aggregates', '/api/statistics/export', '/api/reports/export',
   // Auth paths
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
-  '/api/auth/2fa', '/api/auth/logout', '/api/auth/profile',
+  '/api/auth/2fa', '/api/auth/logout', '/api/auth/logout-device', '/api/auth/refresh', '/api/auth/profile',
   // Pages
   '/', '/login', '/register', '/profile', '/settings', '/statistics', '/automations', '/kiosk',
 ]);
@@ -40,10 +43,16 @@ const fixtureMethods = new Map([
 const upstreamReads = new Set([
   '/api/health',
   '/api/tariff/status', '/api/finance/payback', '/api/automations', '/api/appliances',
+  '/api/statistics/aggregates', '/api/statistics/export', '/api/reports/export',
+]);
+// Upstream writes (passthrough completo; metodo validado no roteador)
+const upstreamWrites = new Map([
+  ['/api/automations', 'POST'], ['/api/settings', 'POST'],
+  ['/api/devices/discover', 'POST'], ['/api/test-notification', 'POST'],
 ]);
 const authPaths = new Set([
   '/api/auth/register', '/api/auth/login', '/api/auth/login-2fa', '/api/auth/me',
-  '/api/auth/2fa', '/api/auth/logout', '/api/auth/profile',
+  '/api/auth/2fa', '/api/auth/logout', '/api/auth/logout-device', '/api/auth/refresh', '/api/auth/profile',
 ]);
 const pages = new Set(['/', '/login', '/register', '/profile', '/settings', '/statistics', '/automations', '/kiosk']);
 const localHosts = new Set(['127.0.0.1:3000', '127.0.0.1:3001']);
@@ -56,17 +65,19 @@ function json(response, status, body, headers = {}) {
 function proxy(request, response, path) {
   // Validação estrita contra allowlist estática para quebrar taint SSRF (CWE-918)
   // Usa o valor DA allowlist (safePath), nunca o path controlado pelo usuário
-  const safePath = ALLOWED_UPSTREAM_PATHS.has(path) ? path : null;
+  const safePath = ALLOWED_UPSTREAM_PATHS.has(path.split('?')[0]) ? path : null;
   if (!safePath) {
     json(response, 400, { success: false, message: 'Caminho não permitido para proxy.' });
     return;
   }
 
-  const headers = Object.fromEntries(['accept', 'content-type', 'content-length', 'cookie', 'origin', 'referer']
+  const headers = Object.fromEntries(['accept', 'content-type', 'content-length', 'cookie', 'origin', 'referer', 'authorization']
     .filter(name => request.headers[name] !== undefined)
     .map(name => [name, request.headers[name]]));
   headers['x-forwarded-host'] = request.headers.host;
-  const incoming = upstreamRequest(`${upstream}${safePath}`, { method: request.method, headers }, result => {
+  // safePath vem da allowlist estatica; new URL resolve contra o upstream fixo (sem concat livre).
+  const targetUrl = new URL(safePath, upstream);
+  const incoming = upstreamRequest(targetUrl, { method: request.method, headers }, result => {
     const { connection, 'transfer-encoding': transferEncoding, ...responseHeaders } = result.headers;
     response.writeHead(result.statusCode, responseHeaders);
     result.pipe(response);
@@ -81,7 +92,7 @@ function proxy(request, response, path) {
 
 async function authenticatedUser(request) {
   const response = await fetch(`${upstream}/api/auth/me`, {
-    headers: { cookie: request.headers.cookie ?? '' }, redirect: 'error', signal: AbortSignal.timeout(5000),
+    headers: { cookie: request.headers.cookie ?? '', ...(request.headers.authorization ? { authorization: request.headers.authorization } : {}) }, redirect: 'error', signal: AbortSignal.timeout(5000),
   });
   if (!response.ok) throw new Error('Falha ao consultar a sessão local.');
   const data = await response.json();
@@ -230,6 +241,10 @@ createServer(async (request, response) => {
       return;
     }
     const { pathname, search, searchParams } = new URL(request.url, upstream);
+    if (upstreamWrites.get(pathname) === request.method) {
+      proxy(request, response, `${pathname}${search}`);
+      return;
+    }
     const method = fixtureMethods.get(pathname);
     if (!method) {
       const isRead = request.method === 'GET' || request.method === 'HEAD';

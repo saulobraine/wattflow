@@ -1,0 +1,37 @@
+# Smoke M3 — Automações no emulador (backend descartável real + proxy) (E2EGuardian)
+
+- **Data:** 2026-12-09 · **Branch:** `feat/android-native` @ `c837815` (correções M3 na working tree) · **Dispositivo:** `emulator-5554` (AVD `televault`, API 35, preexistente — não iniciado nem encerrado)
+- **APK:** `:app:assembleDevDebug` BUILD SUCCESSFUL; pacote `app.wattflow.android.dev.debug`, instalado com `pm clear`.
+- **Ambiente:** backend Next dev em `127.0.0.1:3000` sobre PostgreSQL descartável próprio (gate redigido antes do `prisma:push` exit 0; schema com a idempotencyKey do M2 via push), `DISABLE_LOCAL_CRON=true`, `ALLOW_PUBLIC_REGISTRATION=true`, health HTTP 200 `healthy`, conta sintética registrada via API (201). Proxy em `127.0.0.1:3001` modo `success`: cópia em `%TEMP%` do proxy do repo + log de requisições (`Req METODO path key=...`) **e** repasse de escrita para `POST /api/automations` — o fixture do repo retorna 404 para essa rota (escrita fora da lógica de allowlist em `android-proxy.mjs` L238-239, lido nesta fatia), o que impediria qualquer save real; o patch da cópia adiciona só essa condição e a linha de log, comportamento do backend real preservado, fixture do repo intacto. `adb reverse tcp:3000 tcp:3001` ativo. **Isolamento de nomes/porta:** uma fatia paralela ocupava `55432` com container `wattflow-f5d-pg` e limpou diretórios `%TEMP%\wattflow-f5d-*` no meio da execução (perda de uma primeira evidência do A1, refeita); esta execução usou nomes próprios `wattflow-f5dg-*`, porta `55439`, conta `f5dg.smoke@` e temp `f5dg-*`, sem tocar na fatia paralela.
+- **Veredito: A1 PASS · A2 PASS · A3 PASS · A4 PASS · A5 PASS** — oráculos por contagem no log do proxy/backend e por GET direto subsequente.
+
+**Contagens brutas centrais** (íntegra em `smoke-m3-evidence/counts.txt`):
+
+```
+Req POST /api/auth/login key=-
+Req GET /api/automations key=-
+Req POST /api/automations key=4d4c2114-7a09-42d0-8130-8f034587faba   <- A2 (1 POST, toque duplo)
+Req POST /api/automations key=38efde7c-a8d5-41af-b935-43158c5358d9   <- A3 (1 POST, 409)
+Req GET /api/automations key=-                                       <- A3 reload
+backend: POST /api/automations 200 (seed) · 200 (A2) · 200 (ator A3) · 409 (app A3)
+```
+
+## Cenários
+
+| # | Cenário | Veredito | Evidência e oráculo |
+|---|---|---|---|
+| A1 | Abrir Automações carrega valores do servidor (≠ defaults quando divergem) | **PASS** | Defaults do servidor no GET inicial: `turnOnThreshold:90, turnOffThreshold:30`. Semeado via API (Bearer, `expectedUpdatedAt` da versão inicial, `isAutomationActive:true` obrigatório): `seed 200 → 88/33`, GET direto confirma `88/33` com `updatedAt 2026-12-09T12:39:06.158Z`. Na tela do app: valores `88%`/`33%` e explicação "Liga a bateria em 88% · volta à rede em 33%." — iguais ao GET direto e diferentes dos defaults (`a1-screen.xml`; proxy logou o `GET /api/automations` da abertura) |
+| A2 | Editar limiar + Salvar: exatamente 1 POST; GET reflete; duplo toque não duplica | **PASS** | Slider Liga 88→**95%** (rótulo e explicação atualizados; barra "Alterações não salvas" visível — `a2-edited.xml`). Salvar com dois toques rápidos: proxy registrou **exatamente 1** `Req POST /api/automations key=4d4c2114-7a09-42d0-8130-8f034587faba` (delta de backend +1: 1 seed → 2). Feedback "Automations saved successfully." + Dispensar, barra de dirty some. GET direto subsequente: `turnOnThreshold:95`, `updatedAt 2026-12-09T12:40:15.249Z` (novo) |
+| A3 | Conflito: edição local + alteração por outro ator → Salvar mostra 409 com versão do servidor, nada sobrescrito; Recarregar descarta e mostra o valor do servidor | **PASS** | Edição local 95→**67%** (dirty). Outro ator (API direta, `expectedUpdatedAt` vigente): POST 200 com `turnOnThreshold:66`, `updatedAt 2026-12-09T12:40:45.336Z`. Salvar no app → backend `POST 409` (1 POST via proxy, chave `38efde7c-...`); tela exibe "As automações mudaram no servidor" + "Conflito de versão: as automações foram alteradas por outra sessão. Recarregue e tente novamente." + "**Versão atual do servidor: 2026-12-09T12:40:45.336Z. Suas alterações não foram salvas.**", formulário e edição 67% intactos (`a3-conflict.xml`). GET direto: `66` intacto (nada persistido por cima). "Recarregar do servidor" → diálogo "Descartar alterações?" → "Descartar e recarregar do servidor": tela passa a **66%** (valor do servidor), dirty some, `Req GET /api/automations` do reload no log (`a3-after-reload2.xml`) |
+| A4 | Load-failure: erro visível, Salvar bloqueado, 0 POST | **PASS** | Backend derrubado + Recarregar: estado de erro "Não foi possível carregar as automações" + mensagem do servidor ("Não foi possível consultar o ambiente sintético.", 502 do proxy sem upstream) + "Salvar está bloqueado até a leitura concluir. Nenhum valor padrão está sendo exibido como atual." + "Tentar de novo" (`a4-loaderror.xml`). Toque em Salvar nesse estado: **0 POST** (proxy delta 0 na janela; nenhum valor default exibido como atual). Backend religado (health 200) + "Tentar de novo" → Loaded 66% de volta (recuperação provada em A5) |
+| A5 | Offline após carregar: editar/salvar bloqueado sem POST e sem fila (ao religar, nada dispara sozinho) | **PASS** | Proxy derrubado com a tela Loaded: edição local funciona (slider →95%, dirty). Salvar → feedback "Sem conexão ao salvar. Nada foi enfileirado — se o servidor processou, tentar de novo com a mesma intenção é seguro." + Tentar novamente/Dispensar; **delta de POSTs no backend = 0** na tentativa. Proxy religado e 14s sem toque: **zero** requisições enfileiradas (log do novo segmento só com a linha de startup), edição local preservada sem envio automático (`a5-after-save-offline.xml`, `a5-offline.png`) |
+
+Arquivos prováveis em caso de regressão futura, mapeados pelas observações desta execução: a tela (`ui/automations/AutomationsScreen.kt`), o VM (`ui/automations/AutomationsViewModel.kt`), o contrato (`data/remote/dto/AutomationsDtos.kt`) e o repository (`data/repository/AutomationsRepository.kt`); no fixture, o roteamento de escrita (`e2e/fixtures/android-proxy.mjs`, handler principal) — candidato a promoção: incluir `POST /api/automations` no repasse do fixture do repo, como feito na cópia temporária desta fatia.
+
+## Evidências
+
+`docs/android-native/smoke-m3-evidence/` (11 arquivos, sem segredos): dumps de A1 (tela semeada), A2 (editado + salvo), A3 (conflito + pós-reload), A4 (erro de carga), A5 (recuperado + tentativa offline), screencap do offline, `health.json` e `counts.txt` (GETs/seed, log integral do proxy, linhas POST do backend). Logs completos e respostas com tokens ficaram só no `%TEMP%` e foram apagados. Nota de incidente: uma primeira passagem do A1 teve seus arquivos temporários removidos por limpeza de fatia paralela no `%TEMP%`; o A1 foi refeito do zero no ambiente isolado acima — todas as evidências listadas são da segunda passagem, íntegra.
+
+## Teardown (executado e conferido)
+
+Proxy e backend encerrados pelas árvores de PID (todas as subidas); `adb reverse --remove tcp:3000` executado (`reverse --list` vazio); container `wattflow-f5dg-pg` e volume `wattflow_f5dg_pgdata` removidos; diretórios temporários `f5dg-evidence`/`f5dg-proxy` apagados. **Portas 3000, 3001 e 55439 livres** (nenhum listener). A porta **55432 segue ocupada pelo container `wattflow-f5d-pg` da fatia paralela** — não é desta execução e foi deixado intocado, conforme a regra de processos alheios protegidos. O emulador `emulator-5554` segue em execução (preexistente, não iniciado por esta missão).

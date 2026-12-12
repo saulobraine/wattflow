@@ -83,9 +83,72 @@ export const profilePatchBodySchema = z.object({
 export const passkeyPostBodySchema = z.object({
   action: z.string().trim().min(1, "Ação de passkey obrigatória.").max(32, "Ação inválida."),
   passkeyId: z.string().trim().max(128, "ID de passkey excede 128 caracteres.").optional(),
+  // WebAuthn (registro): credencial serializada pelo cliente — limites folgados
+  // para attestationObject/signature e pequenos para name/transports.
+  credentialId: z.string().trim().max(2048, "credentialId excede o limite.").optional(),
+  publicKey: z.string().trim().max(8192, "publicKey excede o limite.").optional(),
+  name: z.string().trim().max(64, "Nome da passkey excede 64 caracteres.").optional(),
+  transports: z.array(z.string().trim().max(32)).max(8).optional(),
+  attestationObject: z.string().trim().max(16384, "attestationObject excede o limite.").optional(),
+  clientDataJSON: z.string().trim().max(8192, "clientDataJSON excede o limite.").optional(),
+  authenticatorData: z.string().trim().max(8192, "authenticatorData excede o limite.").optional(),
+  signature: z.string().trim().max(8192, "signature excede o limite.").optional(),
+  userHandle: z.string().trim().max(2048, "userHandle excede o limite.").nullable().optional(),
+  rememberMe: z.boolean().optional(),
+});
+
+// Login por passkey (sem sessão prévia): autenticação userless + 2FA pendente opcional.
+export const passkeyLoginPostBodySchema = z.object({
+  action: z.enum(["CHALLENGE", "AUTHENTICATE"], { message: "Ação de login por passkey inválida." }),
+  credentialId: z.string().trim().max(2048, "credentialId excede o limite.").optional(),
+  authenticatorData: z.string().trim().max(8192, "authenticatorData excede o limite.").optional(),
+  clientDataJSON: z.string().trim().max(8192, "clientDataJSON excede o limite.").optional(),
+  signature: z.string().trim().max(8192, "signature excede o limite.").optional(),
+  userHandle: z.string().trim().max(2048, "userHandle excede o limite.").nullable().optional(),
+  transports: z.array(z.string().trim().max(32)).max(8).optional(),
+  challengeToken: z.string().trim().max(2048, "challengeToken excede o limite.").optional(),
+  rememberMe: z.boolean().optional(),
+});
+
+// F9A/M7 Fase 0: registro de aparelho para push FCM. `userId` NUNCA vem do
+// corpo (derivado do Bearer — B-10); campo `userId` presente e rejeitado com
+// 400 tipado no handler antes deste schema.
+export const mobilePushTokenPostBodySchema = z.object({
+  token: z
+    .string({ message: "Token de push é obrigatório." })
+    .trim()
+    .min(1, "Token de push é obrigatório.")
+    .max(4096, "Token de push excede o tamanho máximo."),
+  deviceId: z
+    .string({ message: "Identificador do aparelho é obrigatório." })
+    .trim()
+    .min(1, "Identificador do aparelho é obrigatório.")
+    .max(128, "Identificador do aparelho excede 128 caracteres."),
+  platform: z
+    .string({ message: "Plataforma é obrigatória." })
+    .trim()
+    .min(1, "Plataforma é obrigatória.")
+    .max(32, "Plataforma excede 32 caracteres."),
+  appVersion: z.string().trim().max(32, "Versão do app excede 32 caracteres.").optional(),
+});
+
+export const mobilePushTokenDeleteBodySchema = z.object({
+  token: z
+    .string({ message: "Token de push é obrigatório." })
+    .trim()
+    .min(1, "Token de push é obrigatório.")
+    .max(4096, "Token de push excede o tamanho máximo."),
 });
 
 export const settingsPostBodySchema = z.object({
+  // SEN-01/P0-4 (F5A): versao otimista — ISO do `updatedAt` lido no GET. Presente,
+  // a escrita e condicional e stale = 409 `settings_conflict`. Ausente = legado web.
+  // M3D-B1 (F5G): null explicito aceito e tratado como ausente (primeira config).
+  expectedUpdatedAt: z
+    .string({ message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .datetime({ offset: true, message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .nullable()
+    .optional(),
   ecoflowEndpointRegion: z
     .string({
       message:
@@ -116,6 +179,8 @@ export const settingsPostBodySchema = z.object({
   whatsappApiKey: z.string().max(256, "API Key do WhatsApp excede 256 caracteres.").optional(),
   isNotificationActive: z.boolean().optional(),
   isWebPushActive: z.boolean().optional(),
+  isTelegramActive: z.boolean().optional(),
+  isWhatsAppActive: z.boolean().optional(),
   atsLifespanCycles: z
     .number({ message: "Vida útil da ATS deve ser um número." })
     .int("A vida útil deve ser um número inteiro.")
@@ -139,6 +204,12 @@ export const settingsPostBodySchema = z.object({
     .int("A capacidade da bateria deve ser um número inteiro em Wh.")
     .min(200, "Capacidade mínima de 200Wh.")
     .max(50000, "Capacidade máxima de 50.000Wh.")
+    .optional(),
+  solarPanelCapacityWatts: z
+    .number({ message: "Potência total dos painéis deve ser um número." })
+    .int("A potência dos painéis deve ser um número inteiro em Wp.")
+    .min(0, "Potência dos painéis não pode ser negativa.")
+    .max(50000, "Potência máxima dos painéis de 50.000Wp.")
     .optional(),
   isStormModeActive: z.boolean({ message: "Flag isStormModeActive deve ser booleana." }).optional(),
   isDailyReportActive: z.boolean({ message: "Flag isDailyReportActive deve ser booleana." }).optional(),
@@ -443,6 +514,41 @@ export const automationsPostBodySchema = z.object({
     .int("Janela de histerese deve ser um número inteiro em minutos.")
     .min(2, "Janela de histerese deve ser de no mínimo 2 minutos.")
     .max(30, "Janela de histerese não pode exceder 30 minutos.")
+    .optional(),
+  // F5A (M3): versao otimista (mesmo contrato do settings) + secao advanced
+  // (regras que a tela de automacoes salvava num SEGUNDO POST /api/settings —
+  // agora no MESMO POST transacional, eliminando o partial save silencioso C07).
+  expectedUpdatedAt: z
+    .string({ message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .datetime({ offset: true, message: "expectedUpdatedAt deve ser um ISO 8601 valido (versao otimista)." })
+    .nullable()
+    .optional(),
+  advanced: settingsPostBodySchema
+    .pick({
+      isAutoStormActive: true,
+      autoStormReserveThreshold: true,
+      autoStormRainThresholdMm: true,
+      autoStormPrechargeAc: true,
+      isSmartChargingActive: true,
+      minAcChargingWatts: true,
+      maxAcChargingWatts: true,
+      chargeOnlyOffPeak: true,
+      cloudyPrechargeActive: true,
+      isTimeOfUseActive: true,
+      isDynamicTariffActive: true,
+      timeOfUseWeekdaysOnly: true,
+      peakStartTime: true,
+      peakEndTime: true,
+      intermediateStartTime: true,
+      intermediateEndTime: true,
+      peakDischargeReserveLimit: true,
+      peakReserveThreshold: true,
+      blockAcChargingDuringPeak: true,
+      isDaylightOnlyActive: true,
+      isAdaptiveHysteresisActive: true,
+      minAdaptiveThreshold: true,
+      maxAdaptiveThreshold: true,
+    })
     .optional(),
 });
 

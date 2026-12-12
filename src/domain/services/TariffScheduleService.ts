@@ -1,5 +1,15 @@
 export type TariffPeriod = "PEAK" | "INTERMEDIATE" | "OFF_PEAK";
 
+// SEN-37 (F6A): instancia unica reutilizada — construir Intl por leitura de
+// telemetria e o custo nomeado no achado. Opcoes identicas as de antes.
+const BRASILIA_TIME_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Sao_Paulo",
+  hour12: false,
+  weekday: "short",
+  hour: "2-digit",
+  minute: "2-digit",
+});
+
 export interface DynamicTariffConfig {
   isDynamicTariffActive?: boolean;
   isTimeOfUseActive?: boolean;
@@ -78,13 +88,7 @@ export class TariffScheduleService {
     timeInMinutes: number;
     timeString: string;
   } {
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Sao_Paulo",
-      hour12: false,
-      weekday: "short",
-      hour: "2-digit",
-      minute: "2-digit",
-    });
+    const formatter = BRASILIA_TIME_FORMATTER;
 
     const parts = formatter.formatToParts(date);
     let weekdayStr = "";

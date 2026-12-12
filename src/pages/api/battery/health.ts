@@ -140,26 +140,26 @@ export default async function handleBatteryHealth(
     const streamService = EcoFlowMqttStreamService.getInstance();
     const liveTelemetry = streamService.getLatestTelemetry(extractedUserId, 300_000);
 
-    let temp =
+    const temp =
       liveTelemetry?.batteryTempCelsius ??
       latestLog?.batteryTempCelsius ??
       configuration.lastBatteryTempCelsius ??
       null;
 
-    let cycles =
+    const cycles =
       liveTelemetry?.batteryCycles ??
       latestLog?.batteryCycles ??
       configuration.lastBatteryCycles ??
       null;
 
-    let soh =
+    const soh =
       liveTelemetry?.batterySoh ??
       latestLog?.batterySoh ??
       configuration.lastBatterySoh ??
       null;
 
-    let volts = liveTelemetry?.batteryVolts ?? null;
-    let amps = liveTelemetry?.batteryAmps ?? null;
+    const volts = liveTelemetry?.batteryVolts ?? null;
+    const amps = liveTelemetry?.batteryAmps ?? null;
 
     if (temp === null && cycles === null && soh === null) {
       const now = Date.now();

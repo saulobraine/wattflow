@@ -1,0 +1,24 @@
+﻿branch=feat/android-native head=4eba0ce (working tree com fixes)
+GATE-BANCO: postgresql: 127.0.0.1 55432 /wattflow_f4d_test
+=== segmento A proxy do repo (success) ===
+Smoke Android em http://127.0.0.1:3001 (success)
+Controle sintÃ©tico #1: ECOFLOW_ON (success)
+=== segmento B copia %TEMP% com log de requisicao (success) ===
+Smoke Android em http://127.0.0.1:3001 (success)
+ControlReq action=ECOFLOW_OFF key=0871ac87-474a-4ce9-a776-fa2c4c916d65
+Controle sintÃ©tico #1: ECOFLOW_OFF (success)
+StormMode sintetico: active=true key=a8e92b1d-d8d7-4c34-b3b0-6d060f0bf057
+StormMode sintetico: active=false key=0c683c47-4e86-40c6-9025-a68429567344
+=== segmento failure ===
+Smoke Android em http://127.0.0.1:3001 (failure)
+ControlReq action=ECOFLOW_ON key=e1a57ae4-2fc4-41cb-8a12-7bb9ccc97e74
+Controle sintÃ©tico #1: ECOFLOW_ON (failure)
+=== segmento rate-limit ===
+Smoke Android em http://127.0.0.1:3001 (rate-limit)
+ControlReq action=ECOFLOW_ON key=0be08578-ce2d-4812-bd92-5ba4219eeba6
+Controle sintÃ©tico #1: ECOFLOW_ON (rate-limit)
+ControlReq action=ECOFLOW_ON key=0be08578-ce2d-4812-bd92-5ba4219eeba6
+Controle sintÃ©tico #2: ECOFLOW_ON (rate-limit)
+=== segmento pos-offline (religado, sem toque) ===
+Smoke Android em http://127.0.0.1:3001 (success)
+backend_test_control_posts_total=0

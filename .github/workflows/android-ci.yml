@@ -1,0 +1,151 @@
+name: Android CI
+
+on:
+  pull_request:
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ci.yml"
+  push:
+    branches: [main, develop, feat/android-native]
+    paths:
+      - "android/**"
+      - ".github/workflows/android-ci.yml"
+  workflow_dispatch:
+    inputs:
+      release:
+        description: "Build de release assinado (env production; exige secrets de origem/assinatura). Deixe desmarcado para rodar só a verificação."
+        type: boolean
+        default: false
+        required: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Lint + Unit + Assemble Debug
+    if: ${{ !(github.event_name == 'workflow_dispatch' && inputs.release) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: android-verify-${{ github.ref }}
+      cancel-in-progress: true
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17 (Temurin) + cache Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Setup Android SDK (platform 36 + build-tools 36)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
+
+      - name: Lint + testes JVM + assemble debug
+        # bash gradlew: robusto mesmo se o bit executavel nao sobreviver ao checkout
+        # (Windows/core.fileMode). O bit +x no indice git e a correcao duravel.
+        run: bash gradlew lintDevDebug testDevDebugUnitTest assembleDevDebug
+
+      - name: Upload relatórios e APK debug
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-verify-${{ github.sha }}
+          path: |
+            android/app/build/reports/lint-results-devDebug.html
+            android/app/build/reports/tests/**
+            android/app/build/test-results/**
+            android/app/build/outputs/apk/dev/debug/*.apk
+          retention-days: 14
+          if-no-files-found: ignore
+
+  release:
+    name: Release manual assinado (bundle + assemble)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: production
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup JDK 17 (Temurin) + cache Gradle
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+          cache: gradle
+
+      - name: Setup Android SDK (platform 36 + build-tools 36)
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
+
+      - name: Validar secrets de origem e assinatura (fail-fast)
+        env:
+          WATTFLOW_CANONICAL_ORIGIN: ${{ secrets.WATTFLOW_CANONICAL_ORIGIN }}
+          WATTFLOW_UPLOAD_KEYSTORE_B64: ${{ secrets.WATTFLOW_UPLOAD_KEYSTORE_B64 }}
+          WATTFLOW_UPLOAD_KEY_ALIAS: ${{ secrets.WATTFLOW_UPLOAD_KEY_ALIAS }}
+          WATTFLOW_UPLOAD_STORE_PASSWORD: ${{ secrets.WATTFLOW_UPLOAD_STORE_PASSWORD }}
+          WATTFLOW_UPLOAD_KEY_PASSWORD: ${{ secrets.WATTFLOW_UPLOAD_KEY_PASSWORD }}
+        run: |
+          for v in WATTFLOW_CANONICAL_ORIGIN WATTFLOW_UPLOAD_KEYSTORE_B64 WATTFLOW_UPLOAD_KEY_ALIAS WATTFLOW_UPLOAD_STORE_PASSWORD WATTFLOW_UPLOAD_KEY_PASSWORD; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Secret obrigatorio ausente: $v. Release abortado antes do Gradle (fail-fast, como a propriedade wattflowCanonicalOrigin no build)."
+              exit 1
+            fi
+          done
+
+      - name: Decodificar keystore para o runner (fora do repo)
+        env:
+          WATTFLOW_UPLOAD_KEYSTORE_B64: ${{ secrets.WATTFLOW_UPLOAD_KEYSTORE_B64 }}
+        run: |
+          printf '%s' "$WATTFLOW_UPLOAD_KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          test -s "$RUNNER_TEMP/upload.jks"
+
+      - name: Bundle + assemble release assinados
+        env:
+          WATTFLOW_CANONICAL_ORIGIN: ${{ secrets.WATTFLOW_CANONICAL_ORIGIN }}
+          WATTFLOW_UPLOAD_KEY_ALIAS: ${{ secrets.WATTFLOW_UPLOAD_KEY_ALIAS }}
+          WATTFLOW_UPLOAD_STORE_PASSWORD: ${{ secrets.WATTFLOW_UPLOAD_STORE_PASSWORD }}
+          WATTFLOW_UPLOAD_KEY_PASSWORD: ${{ secrets.WATTFLOW_UPLOAD_KEY_PASSWORD }}
+        run: |
+          bash gradlew bundleProdRelease assembleProdRelease \
+            "-PwattflowCanonicalOrigin=$WATTFLOW_CANONICAL_ORIGIN" \
+            "-Psigning.storeFile=$RUNNER_TEMP/upload.jks" \
+            "-Psigning.keyAlias=$WATTFLOW_UPLOAD_KEY_ALIAS" \
+            "-Psigning.storePassword=$WATTFLOW_UPLOAD_STORE_PASSWORD" \
+            "-Psigning.keyPassword=$WATTFLOW_UPLOAD_KEY_PASSWORD" \
+            "-PversionCode=${{ github.run_number }}"
+
+      - name: Verificar fingerprint do APK de release
+        run: |
+          set -o pipefail
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --print-certs \
+            app/build/outputs/apk/prod/release/app-prod-release.apk | grep "SHA-256 digest"
+
+      - name: Upload AAB, APK e mapping do release
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-release-${{ github.sha }}
+          path: |
+            android/app/build/outputs/bundle/prodRelease/*.aab
+            android/app/build/outputs/apk/prod/release/*.apk
+            android/app/build/outputs/mapping/prodRelease/mapping.txt
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Remover keystore do runner
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.jks"

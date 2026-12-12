@@ -1,0 +1,27 @@
+✓ Compiled /api/auth/login in 145ms (214 modules)
+POST /api/auth/login 200 in 307ms
+✓ Compiled /api/auth/profile in 291ms (216 modules)
+GET /api/auth/profile 200 in 397ms
+POST /api/auth/login 200 in 202ms
+GET /api/auth/profile 200 in 454ms
+PATCH /api/auth/profile 401 in 122ms
+○ Compiling /api/auth/2fa ...
+✓ Compiled /api/auth/2fa in 514ms (214 modules)
+POST /api/auth/2fa 200 in 3195ms
+POST /api/auth/2fa 401 in 67ms
+POST /api/auth/2fa 400 in 73ms
+POST /api/auth/2fa 200 in 125ms
+✓ Compiled /api/auth/refresh in 209ms (204 modules)
+POST /api/auth/refresh 401 in 336ms
+✓ Compiled /api/auth/login in 56ms (211 modules)
+POST /api/auth/login 200 in 235ms
+✓ Compiled /api/auth/login-2fa in 185ms (215 modules)
+POST /api/auth/login-2fa 200 in 351ms
+✓ Compiled /api/auth/profile in 232ms (251 modules)
+GET /api/auth/profile 200 in 413ms
+✓ Compiled /api/auth/2fa in 182ms (254 modules)
+POST /api/auth/2fa 401 in 367ms
+POST /api/auth/2fa 200 in 107ms
+GET /api/auth/profile 200 in 25ms
+✓ Compiled /api/auth/refresh in 148ms (250 modules)
+POST /api/auth/refresh 401 in 223ms

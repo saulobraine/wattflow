@@ -1,0 +1,7 @@
+﻿branch=feat/android-native head=0ed4df3 (fix D1 na working tree)
+GATE-BANCO: postgresql: 127.0.0.1 55432 /wattflow_f3h_test
+health HTTP 200 {"status":"healthy"}
+logout-device log lines (backend):
+POST /api/auth/logout-device 200 in 206ms   <- 1o Sair pos-ativacao TOTP via cookie
+POST /api/auth/logout-device 200 in 107ms   <- 2o Sair pos-login TOTP completo
+total_logout_device=2, ambos 200, nenhum 401

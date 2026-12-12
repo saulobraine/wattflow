@@ -32,7 +32,7 @@ interface KioskTelemetryData {
     formattedRuntime: string;
     isRecharging: boolean;
     isIdle: boolean;
-    status: "CHARGING" | "DISCHARGING" | "IDLE" | "DEPLETED";
+    status: "CHARGING" | "DISCHARGING" | "IDLE" | "DEPLETED" | "FULL";
   };
   bmsAnalytics?: {
     temperatureCelsius: number | null;
@@ -63,7 +63,7 @@ export default function KioskPage() {
   const [isWakeLockActive, setIsWakeLockActive] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [showControls, setShowControls] = useState(true);
-  const wakeLockRef = useRef<any>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
   const controlsTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // 1. Relógio Digital de Alta Precisão (HH:mm:ss) e Data
@@ -89,7 +89,7 @@ export default function KioskPage() {
   const requestWakeLock = useCallback(async () => {
     if (typeof window !== "undefined" && "wakeLock" in navigator) {
       try {
-        wakeLockRef.current = await (navigator as any).wakeLock.request("screen");
+        wakeLockRef.current = await navigator.wakeLock.request("screen");
         setIsWakeLockActive(true);
         wakeLockRef.current.addEventListener("release", () => {
           setIsWakeLockActive(false);
@@ -590,11 +590,14 @@ export default function KioskPage() {
                 <div className="w-full py-2 px-4 rounded-[12px] bg-primary/10 border border-primary/30 text-center flex items-center justify-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-primary animate-pulse" />
                   <span className="font-mono text-xs font-bold text-primary tracking-wide">
-                    {telemetry?.autonomyEstimate?.formattedRuntime
-                      ? telemetry.autonomyEstimate.isRecharging
-                        ? "Geração supera consumo • Carregando"
-                        : `Autonomia: ~${telemetry.autonomyEstimate.formattedRuntime}`
-                      : "Monitoramento Contínuo Ativo"}
+                    {telemetry?.autonomyEstimate?.isRecharging
+                      ? "Geração supera consumo • Recarregando"
+                      : telemetry?.autonomyEstimate?.status === "FULL"
+                        ? "Bateria cheia • Manutenção"
+                        : telemetry?.autonomyEstimate?.formattedRuntime &&
+                            !telemetry.autonomyEstimate.isIdle
+                          ? `Autonomia: ~${telemetry.autonomyEstimate.formattedRuntime}`
+                          : "Monitoramento Contínuo Ativo"}
                   </span>
                 </div>
 
@@ -726,7 +729,7 @@ export default function KioskPage() {
                 </div>
                 <div className="font-mono text-xs font-semibold text-on-surface-variant uppercase">Painéis PV</div>
                 <div className="font-mono text-xl font-black text-secondary mt-1">{solarWatts !== null ? `${solarWatts} W` : "—"}</div>
-                <div className="font-mono text-label-caps text-outline mt-0.5">4x Painéis 300W</div>
+                <div className="font-mono text-label-caps text-outline mt-0.5">Arranjo PV</div>
 
                 <div className="hidden lg:flex absolute -right-3 top-1/2 -translate-y-1/2 z-10 w-6 h-6 rounded-full bg-black border border-secondary/50 text-secondary items-center justify-center text-xs font-bold">
                   <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />

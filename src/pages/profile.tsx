@@ -44,6 +44,21 @@ interface PasskeyItem {
   lastUsedAt: string | null;
 }
 
+function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+  const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+  const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+  const binary = atob(padded);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+  return bytes;
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+  return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
 interface ProfileData {
   id: string;
   email: string;
@@ -496,21 +511,18 @@ export default function ProfilePage() {
         throw new Error(challengeJson.message || "Falha ao gerar desafio WebAuthn.");
       }
 
-      const { challenge, userId, userEmail, userName } = challengeJson.data;
+      const { challenge, userId, userEmail, userName, rpId, rpName } = challengeJson.data;
 
-      // Converte o desafio e o userId de base64url para Uint8Array
-      const challengeBuffer = Uint8Array.from(atob(challenge.replace(/-/g, "+").replace(/_/g, "/")), (c) =>
-        c.charCodeAt(0)
-      );
-      const userBuffer = Uint8Array.from(userId, (c: string) => c.charCodeAt(0));
+      const challengeBuffer = base64UrlToBytes(challenge);
+      const userBuffer = new TextEncoder().encode(userId);
 
-      // 2. Chamar a API nativa do navegador
+      // 2. Chamar a API nativa do navegador (RP ID vem do servidor/env, nunca hardcoded)
       const credential = (await navigator.credentials.create({
         publicKey: {
           challenge: challengeBuffer,
           rp: {
-            name: "WattFlow Orquestrador",
-            id: window.location.hostname,
+            name: rpName || "WattFlow",
+            id: rpId || window.location.hostname,
           },
           user: {
             id: userBuffer,
@@ -523,7 +535,7 @@ export default function ProfilePage() {
           ],
           authenticatorSelection: {
             residentKey: "preferred",
-            userVerification: "preferred",
+            userVerification: "required",
           },
           timeout: 60000,
           attestation: "none",
@@ -535,23 +547,23 @@ export default function ProfilePage() {
       }
 
       const responseAttestation = credential.response as AuthenticatorAttestationResponse;
-      const rawIdBase64 = btoa(String.fromCharCode(...new Uint8Array(credential.rawId)))
-        .replace(/\+/g, "-")
-        .replace(/\//g, "_")
-        .replace(/=+$/, "");
+      const credentialIdBase64 = bytesToBase64Url(new Uint8Array(credential.rawId));
+      const attestationObjectBase64 = bytesToBase64Url(new Uint8Array(responseAttestation.attestationObject));
+      const clientDataJSONBase64 = bytesToBase64Url(new Uint8Array(responseAttestation.clientDataJSON));
+      const transports =
+        (credential as PublicKeyCredential & { getTransports?: () => string[] }).getTransports?.() ??
+        undefined;
 
-      const publicKeyBase64 = btoa(
-        String.fromCharCode(...new Uint8Array(responseAttestation.attestationObject))
-      );
-
-      // 3. Salvar no servidor
+      // 3. Salvar no servidor (attestationObject + clientDataJSON para verificação completa)
       const registerRes = await fetch("/api/auth/passkey", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "REGISTER",
-          credentialId: rawIdBase64,
-          publicKey: publicKeyBase64,
+          credentialId: credentialIdBase64,
+          attestationObject: attestationObjectBase64,
+          clientDataJSON: clientDataJSONBase64,
+          transports,
           name: passkeyName.trim() || undefined,
         }),
       });
@@ -608,10 +620,29 @@ export default function ProfilePage() {
     }
   };
 
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedSecret(true);
-    setTimeout(() => setCopiedSecret(false), 2000);
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2000);
+    } catch {
+      // Fallback para contextos sem permissão de clipboard (iframe/HTTP).
+      const textarea = document.createElement("textarea");
+      textarea.value = text;
+      textarea.style.position = "fixed";
+      textarea.style.opacity = "0";
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand("copy");
+        setCopiedSecret(true);
+        setTimeout(() => setCopiedSecret(false), 2000);
+      } catch {
+        toast({ title: "Falha ao copiar", description: "Copie a chave manualmente.", variant: "destructive" });
+      } finally {
+        document.body.removeChild(textarea);
+      }
+    }
   };
 
   // ------- TELA 07 — estados derivados (Stitch) -------

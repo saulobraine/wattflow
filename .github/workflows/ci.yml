@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   test:
-    name: Type-check + Unit + Coverage
+    name: Type-check + Lint + Unit + Coverage + Build
     runs-on: ubuntu-latest
     env:
       DATABASE_URL: "postgresql://user:pass@localhost:5432/wattflow"
@@ -43,8 +43,14 @@ jobs:
       - name: Type-check
         run: npx tsc --noEmit
 
+      - name: Lint (G4)
+        run: npm run lint
+
       - name: Unit tests + coverage
         run: npx vitest run --coverage
+
+      - name: Build (G1)
+        run: npm run build
 
       - name: Upload coverage artifacts
         if: always()
@@ -56,3 +62,144 @@ jobs:
             coverage/coverage-summary.json
             coverage/
           retention-days: 14
+
+  e2e:
+    name: Playwright (security-hardening)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: wattflow_test
+        ports:
+          - "5432:5432"
+        options: --health-cmd "pg_isready -U user -d wattflow_test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/wattflow_test"
+      DIRECT_URL: "postgresql://user:pass@localhost:5432/wattflow_test"
+      ENCRYPTION_KEY: "4f8a2c1e9d7b6a3f0e5c8d1a2b4c6e8f9a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d"
+      AUTH_SECRET: "ci-auth-secret-token-with-at-least-32-chars"
+      CRON_SECRET_TOKEN: "ci-cron-secret-token-with-at-least-32-chars"
+      ALLOW_PUBLIC_REGISTRATION: "true"
+      DISABLE_LOCAL_CRON: "true"
+      E2E_DISABLE_LOCAL_CRON: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: Gate do Postgres efêmero (espelha prep-smoke/etapa0)
+        run: |
+          case "$DATABASE_URL" in
+            *127.0.0.1:5432/wattflow_test*|*localhost:5432/wattflow_test*)
+              echo "postgresql: 127.0.0.1 5432 /wattflow_test" ;;
+            *)
+              echo "::error::DATABASE_URL nao aponta para o Postgres efemero deste job. Abortando antes do prisma push."
+              exit 1 ;;
+          esac
+
+      - name: Prisma push no banco efêmero
+        run: npx prisma db push
+
+      - name: Build
+        run: npm run build
+
+      - name: Cache do Chromium do Playwright
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: |
+            playwright-${{ runner.os }}-
+
+      - name: Instalar Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Playwright (security-hardening)
+        run: npx playwright test e2e/security-hardening.spec.ts
+
+      - name: Upload artifacts do Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            test-results/**
+            playwright-report/**
+          retention-days: 14
+          if-no-files-found: ignore
+
+  real-pg:
+    name: Real PG proof (R-M2-1)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: user
+          POSTGRES_PASSWORD: pass
+          POSTGRES_DB: wattflow_realpg_test
+        ports:
+          - "5432:5432"
+        options: --health-cmd "pg_isready -U user -d wattflow_realpg_test" --health-interval 5s --health-timeout 3s --health-retries 10
+    env:
+      DATABASE_URL: "postgresql://user:pass@localhost:5432/wattflow_realpg_test"
+      DIRECT_URL: "postgresql://user:pass@localhost:5432/wattflow_realpg_test"
+      WF_REAL_PG_URL: "postgresql://user:pass@localhost:5432/wattflow_realpg_test"
+      ENCRYPTION_KEY: "4f8a2c1e9d7b6a3f0e5c8d1a2b4c6e8f9a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d"
+      AUTH_SECRET: "ci-auth-secret-token-with-at-least-32-chars"
+      CRON_SECRET_TOKEN: "ci-cron-secret-token-with-at-least-32-chars"
+      ALLOW_PUBLIC_REGISTRATION: "true"
+      DISABLE_LOCAL_CRON: "true"
+      NODE_ENV: test
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prisma generate
+        run: npx prisma generate
+
+      - name: Gate do Postgres efêmero (espelha prep-smoke/etapa0)
+        run: |
+          case "$DATABASE_URL" in
+            *127.0.0.1:5432/wattflow_realpg_test*|*localhost:5432/wattflow_realpg_test*) ;;
+            *) echo "::error::DATABASE_URL nao aponta para o Postgres efemero deste job. Abortando antes do prisma push."; exit 1 ;;
+          esac
+          case "$WF_REAL_PG_URL" in
+            *127.0.0.1:5432/wattflow_realpg_test*|*localhost:5432/wattflow_realpg_test*)
+              echo "postgresql: 127.0.0.1 5432 /wattflow_realpg_test" ;;
+            *) echo "::error::WF_REAL_PG_URL nao aponta para o Postgres efemero deste job (prova gated ficaria skipped). Abortando."; exit 1 ;;
+          esac
+
+      - name: Prisma push no banco efêmero
+        run: npx prisma db push
+
+      - name: Prova real em Postgres (R-M2-1, SEN-12, SEN-01, idempotência)
+        # Arquivo movido para src/__tests__/pages-api/ (f3c18c8). O include do
+        # vitest.config.mts (src/**/*.test.ts) casa *.it.test.ts via filtro
+        # posicional — sem o path correto, "No test files found" (run 48869153195).
+        run: npx vitest run src/__tests__/pages-api/realPgM2Proof.it.test.ts

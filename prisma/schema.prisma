@@ -25,6 +25,9 @@ model User {
   passkeys                UserPasskey[]
   webPushSubscriptions    WebPushSubscription[]
   sessions                Session[]
+  mobileSessionFamilies   MobileSessionFamily[]
+  mobileDevices           MobileDevice[]
+  idempotencyKeys         IdempotencyKey[]
 
   @@map("users")
 }
@@ -43,6 +46,55 @@ model Session {
 
   @@index([userId, revokedAt])
   @@map("sessions")
+}
+
+/// Família de refresh mobile (Bearer dual): uma linha por transporte/login no aparelho.
+/// O hash condiciona a rotação atômica; o refresh corrente fica cifrado (enc:v1) apenas
+/// para a tolerância single-predecessor devolver o sucessor após perda de resposta (plano §2.4/B-02).
+model MobileSessionFamily {
+  id                      String    @id @default(uuid())
+  userId                  String
+  sessionJti              String    @unique
+  currentRefreshHash      String
+  currentRefreshEnc       String
+  predecessorRefreshHash  String?
+  predecessorGraceUntil   DateTime?
+  predecessorUsedAt       DateTime?
+  consumedRefreshHashes   String[]  @default([])
+  rememberMe              Boolean   @default(true)
+  tokenVersion            Int
+  accessExpiresAt         DateTime
+  revokedAt               DateTime?
+  expiresAt               DateTime
+  lastRotatedAt           DateTime?
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, revokedAt])
+  @@map("mobile_session_families")
+}
+
+/// Deduplicacao de POSTs de controle por Idempotency-Key (SEN-06/P0-8):
+/// uma linha por usuario+acao+chave; replay devolve o resultado gravado sem
+/// segundo efeito fisico. Retencao de 24h (expiresAt); limpeza ao acessar.
+model IdempotencyKey {
+  id             String   @id @default(uuid())
+  userId         String
+  action         String   @db.VarChar(64)
+  key            String   @db.VarChar(128)
+  requestHash    String
+  status         String   @db.VarChar(16)
+  responseStatus Int?
+  responseBody   Json?
+  expiresAt      DateTime
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, action, key])
+  @@index([expiresAt])
+  @@map("idempotency_keys")
 }
 
 model UserPasskey {
@@ -81,6 +133,10 @@ model UserConfiguration {
   energyCostPerKwh     Float              @default(0.92)
   currencySymbol       String             @default("R$")
   batteryCapacityWh    Int                @default(2048)
+  // Potência total instalada dos painéis (Wp): base da previsão de geração solar diária
+  // (Wp/1000 × HSP × 0,85), limitada ao teto de entrada solar do dispositivo.
+  // 0 = não configurado: a previsão usa apenas o teto do dispositivo.
+  solarPanelCapacityWatts Int             @default(0)
   isStormModeActive    Boolean            @default(false)
   isDailyReportActive  Boolean            @default(true)
   dailyReportTime      String             @default("21:00")
@@ -170,6 +226,8 @@ model UserConfiguration {
   whatsappApiKey       String             @default("")
   isNotificationActive Boolean            @default(true)
   isWebPushActive      Boolean            @default(true)
+  isTelegramActive     Boolean            @default(true)
+  isWhatsAppActive     Boolean            @default(true)
   createdAt            DateTime           @default(now())
   updatedAt            DateTime           @updatedAt
   syncExecutionLogs    SyncExecutionLog[]
@@ -191,6 +249,9 @@ model ApplianceLoadProfile {
   updatedAt            DateTime          @updatedAt
   userConfiguration    UserConfiguration @relation(fields: [userConfigurationId], references: [id], onDelete: Cascade)
 
+  // SEN-44 (F7C): nome unico por configuracao — o auto-seed de defaults vira
+  // replay idempotente (createMany skipDuplicates) sob GETs concorrentes.
+  @@unique([userConfigurationId, name])
   @@map("appliance_load_profiles")
 }
 
@@ -281,4 +342,27 @@ model WebPushSubscription {
 
   @@index([userId])
   @@map("web_push_subscriptions")
+}
+
+/// Registro de aparelho mobile para push FCM (M7 Fase 0, plano §2.7).
+/// O token FCM em claro NUNCA e persistido: `tokenHash` (SHA-256, unico —
+/// chave de upsert/transferencia de posse) + `tokenEncrypted` em repouso.
+/// Revogacao e logica (`revokedAt`) para auditoria; o teto de 10 aparelhos
+/// por usuario conta apenas registros nao revogados.
+model MobileDevice {
+  id             String    @id @default(uuid())
+  userId         String
+  deviceId       String
+  tokenHash      String    @unique
+  tokenEncrypted String
+  platform       String
+  appVersion     String?
+  lastSeenAt     DateTime  @default(now())
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("mobile_devices")
 }

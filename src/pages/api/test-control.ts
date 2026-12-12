@@ -21,6 +21,14 @@ import {
   sendRateLimitExceeded,
 } from "../../infrastructure/security/rateLimiter";
 import { testControlPostBodySchema } from "../../infrastructure/security/apiSchemas";
+import {
+  IDEMPOTENCY_KEY_MAX_LENGTH,
+  beginIdempotencyKey,
+  completeIdempotencyKey,
+  hashIdempotencyRequest,
+  normalizeIdempotencyKey,
+  releaseIdempotencyKey,
+} from "../../infrastructure/security/idempotencyStore";
 
 const ONE_MINUTE_MS = 60 * 1000;
 const AC_SWITCH_COOLDOWN_MS = 10 * 1000;
@@ -30,6 +38,7 @@ const MAX_TEST_CONTROL_PER_USER = 20;
 interface TestControlApiResponse {
   success: boolean;
   message: string;
+  error?: string;
   data?: EcoFlowTestResult;
 }
 
@@ -173,6 +182,55 @@ export default async function handleTestControl(
     return;
   }
 
+  // SEN-06: deduplicacao por Idempotency-Key ANTES do cooldown fisico — replay
+  // nao executa nada, logo nao pode ser barrado pelo cooldown de 10s. Cooldown
+  // nega a execucao nova: libera o claim para retry posterior com a mesma chave.
+  const idempotencyKey = normalizeIdempotencyKey(request.headers["idempotency-key"]);
+  if (idempotencyKey && idempotencyKey.length > IDEMPOTENCY_KEY_MAX_LENGTH) {
+    response.status(400).json({
+      success: false,
+      message: `Chave de idempotência excede ${IDEMPOTENCY_KEY_MAX_LENGTH} caracteres.`,
+      error: "invalid_idempotency_key",
+    });
+    return;
+  }
+
+  let idempotencyRecordId: string | null = null;
+  if (idempotencyKey) {
+    const begin = await beginIdempotencyKey(prisma, {
+      userId: extractedUserId,
+      action: "test-control",
+      key: idempotencyKey,
+      requestHash: hashIdempotencyRequest({
+        actionTarget,
+        ecoflowSerialNumber: effectiveEcoFlowSerial,
+        ecoflowEndpointRegion: effectiveEcoFlowRegion,
+      }),
+    });
+    if (begin.kind === "replay") {
+      response.setHeader("x-idempotency-replayed", "true");
+      response.status(begin.status).json(begin.body as TestControlApiResponse);
+      return;
+    }
+    if (begin.kind === "mismatch") {
+      response.status(409).json({
+        success: false,
+        message: "Chave de idempotência reutilizada com um payload diferente.",
+        error: "idempotency_key_reused",
+      });
+      return;
+    }
+    if (begin.kind === "in_progress") {
+      response.status(409).json({
+        success: false,
+        message: "Já existe uma requisição em andamento com esta chave de idempotência. Tente novamente.",
+        error: "idempotency_in_progress",
+      });
+      return;
+    }
+    idempotencyRecordId = begin.recordId;
+  }
+
   const isPhysicalAcToggle = actionTarget === "ECOFLOW_ON" || actionTarget === "ECOFLOW_OFF";
   if (isPhysicalAcToggle) {
     const normalizedSerialForCooldown = effectiveEcoFlowSerial.trim().toUpperCase();
@@ -181,6 +239,7 @@ export default async function handleTestControl(
       AC_SWITCH_COOLDOWN_MS
     );
     if (!cooldownResult.allowed) {
+      await releaseIdempotencyKey(prisma, idempotencyRecordId).catch(() => undefined);
       sendRateLimitExceeded(
         response,
         cooldownResult.retryAfterSeconds,
@@ -221,13 +280,26 @@ export default async function handleTestControl(
       }
     }
 
-    response.status(200).json({
+    const responseBody: TestControlApiResponse = {
       success: result.isSuccess,
       message: result.summaryMessage,
       data: result,
-    });
+    };
+
+    if (idempotencyRecordId) {
+      try {
+        await completeIdempotencyKey(prisma, idempotencyRecordId, 200, responseBody);
+      } catch (completeError: unknown) {
+        console.warn("[TestControl API] Falha ao gravar resultado de idempotencia:", {
+          code: (completeError as { code?: unknown })?.code ?? "unknown",
+        });
+      }
+    }
+
+    response.status(200).json(responseBody);
   } catch (caughtError: unknown) {
     console.error("[TestControl API] Erro interno durante execução de teste:", caughtError);
+    await releaseIdempotencyKey(prisma, idempotencyRecordId).catch(() => undefined);
     response.status(500).json({
       success: false,
       message: "Erro interno ao executar o comando de teste no dispositivo.",

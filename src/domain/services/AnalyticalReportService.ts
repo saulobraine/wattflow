@@ -121,6 +121,19 @@ const MONTH_NAMES_PT = [
  * cálculo de duty cycle da chave ATS, métricas de saúde BMS e exportação
  * estruturada em CSV (RFC 4180 pt-BR) e visualização executiva para impressão A4 / PDF.
  */
+// SEN-37 (F6A): instancia unica reutilizada no caminho de relatorio/export
+// (opcoes identicas as anteriores; extracao de partes em America/Sao_Paulo).
+const BRASILIA_PARTS_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+});
+
 export class AnalyticalReportService {
   private static instance: AnalyticalReportService | null = null;
 
@@ -759,16 +772,7 @@ export class AnalyticalReportService {
     minute: number;
     second: number;
   } {
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-    });
+    const formatter = BRASILIA_PARTS_FORMATTER;
     const parts = formatter.formatToParts(date);
     let year = 2026;
     let month = 1;

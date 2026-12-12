@@ -12,7 +12,31 @@ export interface InspectedSessionToken {
   jti: string | null;
 }
 
-type TokenScope = "session" | "2fa_challenge";
+type TokenScope = "session" | "2fa_challenge" | "mobile_access" | "mobile_refresh";
+
+export const MOBILE_ACCESS_TTL_MS = 20 * 60 * 1000;
+export const MOBILE_REFRESH_REMEMBER_ME_DAYS = 30;
+export const MOBILE_REFRESH_SHORT_DAYS = 1;
+
+export interface CreateMobileAccessTokenParams {
+  userId: string;
+  email: string;
+  tokenVersion: number;
+  familyJti: string;
+  ttlMs?: number;
+  expiresAt?: number;
+}
+
+export interface CreateMobileRefreshTokenParams {
+  userId: string;
+  email: string;
+  tokenVersion: number;
+  familyJti: string;
+  refreshJti: string;
+  rememberMe: boolean;
+  ttlMs?: number;
+  expiresAt?: number;
+}
 
 interface RawTokenPayload {
   userId: string;
@@ -103,6 +127,71 @@ export class AuthenticationTokenService {
     return this.inspectScopedToken(rawToken, "session", expectedTokenVersion);
   }
 
+  public createMobileAccessToken(params: CreateMobileAccessTokenParams): string {
+    const normalizedVersion =
+      Number.isInteger(params.tokenVersion) && params.tokenVersion >= 0
+        ? params.tokenVersion
+        : 0;
+    const expiresAt = params.expiresAt ?? Date.now() + (params.ttlMs ?? MOBILE_ACCESS_TTL_MS);
+    return this.signPayload({
+      userId: params.userId,
+      email: params.email,
+      scope: "mobile_access",
+      tokenVersion: normalizedVersion,
+      expiresAt,
+      jti: params.familyJti,
+    });
+  }
+
+  public createMobileRefreshToken(params: CreateMobileRefreshTokenParams): string {
+    const normalizedVersion =
+      Number.isInteger(params.tokenVersion) && params.tokenVersion >= 0
+        ? params.tokenVersion
+        : 0;
+    const defaultTtl =
+      (params.rememberMe
+        ? MOBILE_REFRESH_REMEMBER_ME_DAYS
+        : MOBILE_REFRESH_SHORT_DAYS) *
+      24 *
+      60 *
+      60 *
+      1000;
+    const expiresAt = params.expiresAt ?? Date.now() + (params.ttlMs ?? defaultTtl);
+    return this.signPayload({
+      userId: params.userId,
+      email: params.email,
+      scope: "mobile_refresh",
+      tokenVersion: normalizedVersion,
+      expiresAt,
+      jti: params.refreshJti,
+    });
+  }
+
+  /** Aceita escopos `session` e `mobile_access` (transporte Bearer, H1 do contrato mobile). */
+  public inspectBearerAccessToken(
+    rawToken: string,
+    expectedTokenVersion?: number
+  ): InspectedSessionToken | null {
+    if (typeof rawToken !== "string" || rawToken.trim().length === 0) {
+      return null;
+    }
+    return this.inspectScopedToken(
+      rawToken.trim(),
+      ["session", "mobile_access"],
+      expectedTokenVersion
+    );
+  }
+
+  public inspectMobileRefreshToken(
+    rawToken: string,
+    expectedTokenVersion?: number
+  ): InspectedSessionToken | null {
+    if (typeof rawToken !== "string" || rawToken.trim().length === 0) {
+      return null;
+    }
+    return this.inspectScopedToken(rawToken.trim(), "mobile_refresh", expectedTokenVersion);
+  }
+
   public verifySessionToken(
     sessionToken: UserSessionToken,
     expectedTokenVersion?: number
@@ -148,7 +237,7 @@ export class AuthenticationTokenService {
 
   private inspectScopedToken(
     rawToken: string,
-    requiredScope: TokenScope,
+    requiredScope: TokenScope | readonly TokenScope[],
     expectedTokenVersion?: number
   ): InspectedSessionToken | null {
     const tokenParts = rawToken.split(".");
@@ -203,14 +292,15 @@ export class AuthenticationTokenService {
 
   private validateTokenClaims(
     parsedPayload: RawTokenPayload,
-    requiredScope: TokenScope,
+    requiredScope: TokenScope | readonly TokenScope[],
     expectedTokenVersion?: number
   ): InspectedSessionToken | null {
     const payloadScope = parsedPayload.scope;
     const payloadUserId = parsedPayload.userId;
     const payloadEmail = parsedPayload.email;
 
-    if (payloadScope !== requiredScope || typeof payloadUserId !== "string") {
+    const acceptedScopes = Array.isArray(requiredScope) ? requiredScope : [requiredScope];
+    if (!acceptedScopes.includes(payloadScope) || typeof payloadUserId !== "string") {
       return null;
     }
 

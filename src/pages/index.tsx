@@ -457,7 +457,7 @@ export default function DashboardPage() {
         {/* TOP OPERATIONAL BAR & COMMAND STRIP */}
         <section
           aria-label="Status Geral do Sistema"
-          className="animate-card stagger-1 w-full flex flex-col xl:flex-row xl:items-center justify-between gap-space-md py-space-lg mb-space-md border-b border-outline-variant/30"
+          className="relative z-50 animate-card stagger-1 w-full flex flex-col xl:flex-row xl:items-center justify-between gap-space-md py-space-lg mb-space-md border-b border-outline-variant/30"
         >
           <div className="flex flex-col gap-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -717,7 +717,13 @@ export default function DashboardPage() {
                     : "bg-surface-container text-tertiary border-tertiary/30"
                 }`}
               >
-                {autonomyData?.isRecharging ? "Fluxo Líquido +" : "Autonomia Preditiva"}
+                {autonomyData?.mode === "FULL"
+                  ? "Bateria Cheia"
+                  : autonomyData?.isRecharging
+                    ? "Recarregando"
+                    : autonomyData && !autonomyData.isIdle
+                      ? "Autonomia Preditiva"
+                      : "Estável"}
               </span>
             </div>
 
@@ -727,16 +733,26 @@ export default function DashboardPage() {
                   <div className="h-8 w-28 bg-surface-container rounded-[2px] animate-pulse" />
                   <div className="h-3 w-36 bg-surface-container/70 rounded-[2px] animate-pulse" />
                 </div>
+              ) : autonomyData?.mode === "FULL" ? (
+                <>
+                  <span className="font-telemetry-xl text-[36px] leading-tight font-bold text-primary tracking-tight">
+                    Bateria Cheia
+                  </span>
+                  <span className="font-caption text-caption text-on-surface-variant mt-1">
+                    SOC 100% — excedente solar em manutenção
+                  </span>
+                </>
               ) : autonomyData?.isRecharging ? (
                 <>
                   <span className="font-telemetry-xl text-[36px] leading-tight font-bold text-primary tracking-tight">
-                    Carregando
+                    ~{autonomyData.formattedChargeTime ?? autonomyData.formattedRuntime}
                   </span>
                   <span className="font-caption text-caption text-on-surface-variant mt-1">
-                    {netWatts !== null ? `Geração supera consumo (${netWatts >= 0 ? `+${netWatts}W` : `${netWatts}W`} líq.)` : "Geração supera consumo (—)"}
+                    Tempo para recarregar até 100%
+                    {autonomyData.netChargeWatts > 0 ? ` (líq. +${autonomyData.netChargeWatts}W)` : ""}
                   </span>
                 </>
-              ) : autonomyData?.formattedRuntime ? (
+              ) : autonomyData && !autonomyData.isIdle && autonomyData.formattedRuntime ? (
                 <>
                   <span className="font-telemetry-xl text-[36px] leading-tight font-bold text-tertiary tracking-tight">
                     ~{autonomyData.formattedRuntime}
@@ -759,7 +775,13 @@ export default function DashboardPage() {
               <div className="flex justify-between font-body-sm text-body-sm text-on-surface-variant">
                 <span>Status Operacional:</span>
                 <span className="font-telemetry-md text-primary font-bold">
-                  {autonomyData?.isRecharging ? "Recarga Ativa" : autonomyData?.formattedRuntime ? "Descarga" : "Standby"}
+                  {autonomyData?.mode === "FULL"
+                    ? "Cheio / Manutenção"
+                    : autonomyData?.isRecharging
+                      ? "Recarregando"
+                      : autonomyData && !autonomyData.isIdle && autonomyData.formattedRuntime
+                        ? "Descarga"
+                        : "Estável"}
                 </span>
               </div>
               <div className="flex justify-between font-caption text-caption text-outline">

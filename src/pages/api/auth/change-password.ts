@@ -32,6 +32,8 @@ const MAX_CHANGE_PASSWORD_PER_USER = 5;
 interface ChangePasswordResponseBody {
   success: boolean;
   message: string;
+  // F8K: codigo machine-readable aditivo (invalid_current_password no 400).
+  error?: string;
 }
 
 export default async function handleChangePassword(
@@ -133,6 +135,8 @@ export default async function handleChangePassword(
     if (!isCurrentValid) {
       response.status(400).json({
         success: false,
+        // F8K: aditivo — mesmo codigo dos 401s; status 400/mensagem intactos.
+        error: "invalid_current_password",
         message: "A senha atual digitada está incorreta.",
       });
       return;

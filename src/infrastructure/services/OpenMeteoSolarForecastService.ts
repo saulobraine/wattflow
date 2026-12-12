@@ -79,6 +79,68 @@ export function getWeatherDescriptionByCode(code: number): string {
   }
 }
 
+/**
+ * Entrada solar máxima (Wp) por linha EcoFlow. O repo não persiste o modelo
+ * do dispositivo nem um catálogo de specs — esta tabela é a fonte local,
+ * derivada do modelo informado (River 2 Pro = 220 W). Unknown = sem teto:
+ * a previsão usa a potência dos painéis configurada, sem limitar.
+ * ponytail: adicionar campo de modelo na configuração quando a UI expuser
+ * a seleção do dispositivo; migrar esta tabela para lá.
+ */
+export const SOLAR_INPUT_MAX_WATTS: ReadonlyArray<{ match: RegExp; maxWatts: number; label: string }> = [
+  { match: /river\s*2\s*pro/i, maxWatts: 220, label: "River 2 Pro" },
+  { match: /river\s*2\s*max/i, maxWatts: 500, label: "River 2 Max" },
+  { match: /river\s*2/i, maxWatts: 220, label: "River 2" },
+  { match: /delta\s*pro\s*3/i, maxWatts: 1600, label: "Delta Pro 3" },
+  { match: /delta\s*pro/i, maxWatts: 1600, label: "Delta Pro" },
+  { match: /delta\s*2\s*max/i, maxWatts: 1000, label: "Delta 2 Max" },
+  { match: /delta\s*2/i, maxWatts: 500, label: "Delta 2" },
+  { match: /delta\s*max/i, maxWatts: 1600, label: "Delta Max" },
+];
+
+/** Resolução do teto solar a partir do nome do modelo/produto do dispositivo. */
+export function resolveSolarInputMaxWatts(
+  deviceModel?: string | null
+): { maxWatts: number; label: string } | null {
+  if (!deviceModel) return null;
+  const found = SOLAR_INPUT_MAX_WATTS.find((entry) => entry.match.test(deviceModel));
+  return found ? { maxWatts: found.maxWatts, label: found.label } : null;
+}
+
+/**
+ * Capacidade efetiva da previsão = min(painéis configurados, teto de entrada
+ * solar do dispositivo). Helper único usado por forecast, statistics e
+ * orquestrador — nunca a capacidade de bateria.
+ * `panelCapacityWatts <= 0` = não configurado: sem total de painéis de que
+ * se tenha fonte, a previsão usa só o teto do dispositivo (nunca inventa Wp).
+ */
+export function resolveEffectiveSolarCapacityWatts(
+  panelCapacityWatts: number,
+  deviceModel?: string | null
+): {
+  effectiveCapacityWatts: number;
+  panelCapacityWatts: number;
+  solarInputMaxWatts: number | null;
+  solarInputMaxLabel: string | null;
+  isCapped: boolean;
+  isPanelCapacityConfigured: boolean;
+} {
+  const panels = Math.max(0, panelCapacityWatts);
+  const configured = panels > 0;
+  const ceiling = resolveSolarInputMaxWatts(deviceModel);
+  const maxWatts = ceiling?.maxWatts ?? null;
+  const effective =
+    maxWatts === null ? panels : configured ? Math.min(panels, maxWatts) : maxWatts;
+  return {
+    effectiveCapacityWatts: effective,
+    panelCapacityWatts: panels,
+    solarInputMaxWatts: maxWatts,
+    solarInputMaxLabel: ceiling?.label ?? null,
+    isCapped: configured && maxWatts !== null && panels > maxWatts,
+    isPanelCapacityConfigured: configured,
+  };
+}
+
 export interface SolarForecastResult {
   irradianceMj: number;
   sunshineDurationSeconds: number;
@@ -92,6 +154,13 @@ export interface SolarForecastResult {
   peakSunHours: number;
   irradianceKwhM2: number;
   estimatedDailyGenerationKwh: number;
+  /** Capacidade efetiva usada no cálculo (painéis limitados ao teto solar do dispositivo). */
+  effectiveSolarCapacityWatts?: number;
+  solarPanelCapacityWatts?: number;
+  solarInputMaxWatts?: number | null;
+  solarInputMaxLabel?: string | null;
+  isSolarCapacityCapped?: boolean;
+  isPanelCapacityConfigured?: boolean;
   sunrise?: string | null;
   sunset?: string | null;
   isDaylight?: boolean;
@@ -206,11 +275,27 @@ interface LocalDateParts {
   day: number;
 }
 
+// SEN-37 (F6A): formatadores parametrizados por fuso sao caros por chamada;
+// cache por (perfil|fuso) preserva opcoes identicas reutilizando a instancia.
+const formatterCache = new Map<string, Intl.DateTimeFormat>();
+function cachedFormatter(
+  key: string,
+  locale: string,
+  timeZone: string,
+  options: Intl.DateTimeFormatOptions
+): Intl.DateTimeFormat {
+  let formatter = formatterCache.get(key);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { timeZone, ...options });
+    formatterCache.set(key, formatter);
+  }
+  return formatter;
+}
+
 /** Components YYYY-MM-DD de `now` no fuso informado (independe do TZ do processo). */
 function partsOfInstant(date: Date, timeZone: string): LocalDateParts {
   try {
-    const parts = new Intl.DateTimeFormat("en-CA", {
-      timeZone,
+    const parts = cachedFormatter(`ymd|${timeZone}`, "en-CA", timeZone, {
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
@@ -286,8 +371,7 @@ function parseHm(value: string): number | null {
  */
 function offsetAt(instant: Date, timeZone: string): number {
   try {
-    const parts = new Intl.DateTimeFormat("en-US", {
-      timeZone,
+    const parts = cachedFormatter(`offset|${timeZone}`, "en-US", timeZone, {
       hour12: false,
       year: "numeric",
       month: "2-digit",
@@ -339,8 +423,7 @@ function isWithinLocalDay(
 }
 
 function localMinutesOfDay(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  const parts = cachedFormatter(`hm|${timeZone}`, "en-US", timeZone, {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",
@@ -354,8 +437,7 @@ function localMinutesOfDay(instant: Date, timeZone: string): number {
  * parede do instante (independe do fuso do processo).
  */
 function localMillisOfDay(instant: Date, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  const parts = cachedFormatter(`hms|${timeZone}`, "en-US", timeZone, {
     hour12: false,
     hour: "2-digit",
     minute: "2-digit",
@@ -541,24 +623,42 @@ export class OpenMeteoSolarForecastService {
     }
   }
 
+  /**
+   * Métricas de geração. `options.deviceModel` aplica o teto de entrada solar
+   * do dispositivo sobre a potência instalada dos painéis; sem modelo, usa
+   * os painéis cheios (compatível com chamadas legadas/testes puros).
+   */
   public calculateGenerationMetrics(
     radiationMj: number,
-    solarCapacityWatts = 400
+    solarCapacityWatts = 0,
+    options?: { deviceModel?: string | null }
   ): {
     peakSunHours: number;
     irradianceKwhM2: number;
     estimatedDailyGenerationKwh: number;
+    effectiveSolarCapacityWatts: number;
+    solarPanelCapacityWatts: number;
+    solarInputMaxWatts: number | null;
+    solarInputMaxLabel: string | null;
+    isSolarCapacityCapped: boolean;
+    isPanelCapacityConfigured: boolean;
   } {
     const peakSunHours = Number((radiationMj / 3.6).toFixed(2));
     const irradianceKwhM2 = peakSunHours;
-    const capacity = Math.max(0, solarCapacityWatts);
+    const resolved = resolveEffectiveSolarCapacityWatts(solarCapacityWatts, options?.deviceModel);
     const estimatedDailyGenerationKwh = Number(
-      ((capacity / 1000) * peakSunHours * 0.85).toFixed(2)
+      ((resolved.effectiveCapacityWatts / 1000) * peakSunHours * 0.85).toFixed(2)
     );
     return {
       peakSunHours,
       irradianceKwhM2,
       estimatedDailyGenerationKwh,
+      effectiveSolarCapacityWatts: resolved.effectiveCapacityWatts,
+      solarPanelCapacityWatts: resolved.panelCapacityWatts,
+      solarInputMaxWatts: resolved.solarInputMaxWatts,
+      solarInputMaxLabel: resolved.solarInputMaxLabel,
+      isSolarCapacityCapped: resolved.isCapped,
+      isPanelCapacityConfigured: resolved.isPanelCapacityConfigured,
     };
   }
 
@@ -567,8 +667,8 @@ export class OpenMeteoSolarForecastService {
     longitude: number,
     minAdaptiveThreshold = 20,
     maxAdaptiveThreshold = 50,
-    solarCapacityWatts = 400,
-    options?: { timeZone?: string }
+    solarCapacityWatts = 0,
+    options?: { timeZone?: string; deviceModel?: string | null }
   ): Promise<SolarForecastResult> {
     // Fuso do usuario: quando omitido usa o padrao do Brasil, nunca o fuso do processo.
     const timeZone = options?.timeZone ?? DEFAULT_LOCAL_TIME_ZONE;
@@ -584,7 +684,8 @@ export class OpenMeteoSolarForecastService {
       );
       const metrics = this.calculateGenerationMetrics(
         cached.result.irradianceMj,
-        solarCapacityWatts
+        solarCapacityWatts,
+        { deviceModel: options?.deviceModel }
       );
       return {
         ...cached.result,
@@ -592,6 +693,12 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: metrics.peakSunHours,
         irradianceKwhM2: metrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: metrics.estimatedDailyGenerationKwh,
+        effectiveSolarCapacityWatts: metrics.effectiveSolarCapacityWatts,
+        solarPanelCapacityWatts: metrics.solarPanelCapacityWatts,
+        solarInputMaxWatts: metrics.solarInputMaxWatts,
+        solarInputMaxLabel: metrics.solarInputMaxLabel,
+        isSolarCapacityCapped: metrics.isSolarCapacityCapped,
+        isPanelCapacityConfigured: metrics.isPanelCapacityConfigured,
         isDaylight: isWithinDaylightWindow(
           cached.result.sunrise,
           cached.result.sunset,
@@ -674,10 +781,9 @@ export class OpenMeteoSolarForecastService {
         radiationMj,
         effectiveTurnOffThreshold
       );
-      const metrics = this.calculateGenerationMetrics(
-        radiationMj,
-        solarCapacityWatts
-      );
+      const metrics = this.calculateGenerationMetrics(radiationMj, solarCapacityWatts, {
+        deviceModel: options?.deviceModel,
+      });
 
       const result: SolarForecastResult = {
         irradianceMj: Number(radiationMj.toFixed(2)),
@@ -692,6 +798,12 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: metrics.peakSunHours,
         irradianceKwhM2: metrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: metrics.estimatedDailyGenerationKwh,
+        effectiveSolarCapacityWatts: metrics.effectiveSolarCapacityWatts,
+        solarPanelCapacityWatts: metrics.solarPanelCapacityWatts,
+        solarInputMaxWatts: metrics.solarInputMaxWatts,
+        solarInputMaxLabel: metrics.solarInputMaxLabel,
+        isSolarCapacityCapped: metrics.isSolarCapacityCapped,
+        isPanelCapacityConfigured: metrics.isPanelCapacityConfigured,
         sunrise,
         sunset,
         isDaylight,
@@ -729,7 +841,8 @@ export class OpenMeteoSolarForecastService {
       const fallbackRadiationMj = 10.0;
       const fallbackMetrics = this.calculateGenerationMetrics(
         fallbackRadiationMj,
-        solarCapacityWatts
+        solarCapacityWatts,
+        { deviceModel: options?.deviceModel }
       );
       const fallbackSunrise = "06:00";
       const fallbackSunset = "18:00";
@@ -753,6 +866,12 @@ export class OpenMeteoSolarForecastService {
         peakSunHours: fallbackMetrics.peakSunHours,
         irradianceKwhM2: fallbackMetrics.irradianceKwhM2,
         estimatedDailyGenerationKwh: fallbackMetrics.estimatedDailyGenerationKwh,
+        effectiveSolarCapacityWatts: fallbackMetrics.effectiveSolarCapacityWatts,
+        solarPanelCapacityWatts: fallbackMetrics.solarPanelCapacityWatts,
+        solarInputMaxWatts: fallbackMetrics.solarInputMaxWatts,
+        solarInputMaxLabel: fallbackMetrics.solarInputMaxLabel,
+        isSolarCapacityCapped: fallbackMetrics.isSolarCapacityCapped,
+        isPanelCapacityConfigured: fallbackMetrics.isPanelCapacityConfigured,
         sunrise: fallbackSunrise,
         sunset: fallbackSunset,
         isDaylight: fallbackIsDaylight,

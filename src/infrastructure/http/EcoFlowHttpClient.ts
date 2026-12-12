@@ -220,6 +220,7 @@ export class EcoFlowHttpClient {
     const alternateUrl = this.resolveAlternativeEndpoint(this.baseApiUrl);
     const isAuthOr401 =
       primaryAttempt.errorMessage?.toLowerCase().includes("accesskey") ||
+      primaryAttempt.errorMessage?.toLowerCase().includes("signature") ||
       primaryAttempt.errorMessage?.includes("401");
 
     if (isAuthOr401) {
@@ -279,10 +280,17 @@ export class EcoFlowHttpClient {
       };
 
       if (json.code !== "0" || !Array.isArray(json.data)) {
+        const ecoflowDetail = json.message ?? json.code;
+        const normalizedDetail = String(ecoflowDetail).toLowerCase();
+        const isAuthFailure =
+          normalizedDetail.includes("accesskey") || normalizedDetail.includes("signature");
+        const authHint = isAuthFailure
+          ? " Verifique Access Key/Secret no Developer Portal da EcoFlow (a assinatura HMAC é calculada no servidor com o Secret salvo)."
+          : "";
         return {
           isSuccessful: false,
           devices: [],
-          errorMessage: `[EcoFlow] Erro ao listar dispositivos: ${json.message ?? json.code}`,
+          errorMessage: `[EcoFlow] Erro ao listar dispositivos (código ${json.code} em ${targetBaseUrl}): ${ecoflowDetail}.${authHint}`,
         };
       }
 
@@ -357,17 +365,32 @@ export class EcoFlowHttpClient {
   /**
    * Modula dinamicamente a potência de recarga AC (Slow / Fast Charging Watts).
    * Feature 3.2: Solar Smart Charging (Etapa 4).
+   *
+   * SEN-04 (regra final, borda de entrada): o dominio aceito e inteiro em
+   * [0, 3600]W. 0W e EXPLICITAMENTE permitido = recarga AC suspensa (corte
+   * termico/bloqueio de ponta) e e enviado como 0W ao dispositivo. Valores
+   * negativos ou nao-finitos sao REJEITADOS sem enviar comando. Acima de 3600W
+   * vale o clamp explicito no teto do dominio. Chamadores devem persistir
+   * `appliedWatts` (o valor efetivamente enviado), nunca um valor divergente.
    */
   public async setAcChargingSpeed(
     serialNumber: DeviceSerialNumber,
     watts: number
-  ): Promise<{ isSuccess: boolean; feedbackMessage: string }> {
+  ): Promise<{ isSuccess: boolean; feedbackMessage: string; appliedWatts?: number | null }> {
+    if (typeof watts !== "number" || !Number.isFinite(watts) || watts < 0) {
+      return {
+        isSuccess: false,
+        feedbackMessage: `[EcoFlow] Velocidade de recarga invalida: ${String(watts)}W. Informe um inteiro entre 0W e 3600W.`,
+        appliedWatts: null,
+      };
+    }
+
     let rawSerialNumber = "";
     serialNumber.transferSerialNumber((serialString: string) => {
       rawSerialNumber = serialString;
     });
 
-    const clampedWatts = Math.max(100, Math.min(3600, Math.round(watts)));
+    const clampedWatts = Math.min(3600, Math.round(watts));
     const timestampString = Date.now().toString();
     const nonceString = Math.floor(100000 + Math.random() * 900000).toString();
     const requestId = Math.floor(100 + Math.random() * 900);
@@ -390,6 +413,7 @@ export class EcoFlowHttpClient {
       return {
         isSuccess: true,
         feedbackMessage: `[EcoFlow] Potência de recarga AC ajustada para ${clampedWatts}W (moduleType 5 acChgCfg).`,
+        appliedWatts: clampedWatts,
       };
     }
 
@@ -410,12 +434,14 @@ export class EcoFlowHttpClient {
       return {
         isSuccess: true,
         feedbackMessage: `[EcoFlow] Potência de recarga AC ajustada para ${clampedWatts}W (acChgCfg).`,
+        appliedWatts: clampedWatts,
       };
     }
 
     return {
       isSuccess: false,
       feedbackMessage: `[EcoFlow] Falha ao modular recarga AC: ${standardResult.errorMessage || fallbackResult.errorMessage || "Erro na API EcoFlow"}`,
+      appliedWatts: null,
     };
   }
 
