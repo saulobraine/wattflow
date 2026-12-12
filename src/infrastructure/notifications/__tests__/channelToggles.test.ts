@@ -33,7 +33,7 @@ function isTelegramUrl(input: unknown): boolean {
   try {
     return new URL(String(input)).hostname === "api.telegram.org";
   } catch {
-    return String(input).includes("api.telegram.org");
+    return false;
   }
 }
 
@@ -41,7 +41,7 @@ function isWhatsAppUrl(input: unknown): boolean {
   try {
     return new URL(String(input)).hostname === "api.callmebot.com";
   } catch {
-    return String(input).includes("callmebot");
+    return false;
   }
 }
 
