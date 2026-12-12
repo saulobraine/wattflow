@@ -49,7 +49,7 @@ export function hasBearerSessionToken(request: NextApiRequest): boolean {
   if (typeof headerValue !== "string") {
     return false;
   }
-  const match = /^Bearer\s+(.+)$/i.exec(headerValue.trim());
+  const match = /^Bearer\s+([^\s]+)$/i.exec(headerValue.trim());
   if (!match) {
     return false;
   }

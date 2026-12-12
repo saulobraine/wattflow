@@ -29,10 +29,25 @@ const PAYLOAD: NotificationPayload = {
 const TELEGRAM_OK = { ok: true };
 const WHATSAPP_OK = "Message queued";
 
+function isTelegramUrl(input: unknown): boolean {
+  try {
+    return new URL(String(input)).hostname === "api.telegram.org";
+  } catch {
+    return String(input).includes("api.telegram.org");
+  }
+}
+
+function isWhatsAppUrl(input: unknown): boolean {
+  try {
+    return new URL(String(input)).hostname === "api.callmebot.com";
+  } catch {
+    return String(input).includes("callmebot");
+  }
+}
+
 function installFetchMocks() {
   return vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
-    const url = String(input);
-    if (url.includes("api.telegram.org")) {
+    if (isTelegramUrl(input)) {
       return { ok: true, json: async () => TELEGRAM_OK } as Response;
     }
     return { ok: true, text: async () => WHATSAPP_OK } as Response;
@@ -40,11 +55,11 @@ function installFetchMocks() {
 }
 
 function telegramCalls(fetchMock: ReturnType<typeof installFetchMocks>): number {
-  return fetchMock.mock.calls.filter(([input]) => String(input).includes("api.telegram.org")).length;
+  return fetchMock.mock.calls.filter(([input]) => isTelegramUrl(input)).length;
 }
 
 function whatsappCalls(fetchMock: ReturnType<typeof installFetchMocks>): number {
-  return fetchMock.mock.calls.filter(([input]) => String(input).includes("callmebot")).length;
+  return fetchMock.mock.calls.filter(([input]) => isWhatsAppUrl(input)).length;
 }
 
 describe("NotificationDispatcher — toggles individuais Telegram/WhatsApp", () => {

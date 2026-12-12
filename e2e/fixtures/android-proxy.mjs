@@ -75,7 +75,9 @@ function proxy(request, response, path) {
     .filter(name => request.headers[name] !== undefined)
     .map(name => [name, request.headers[name]]));
   headers['x-forwarded-host'] = request.headers.host;
-  const incoming = upstreamRequest(`${upstream}${safePath}`, { method: request.method, headers }, result => {
+  // safePath vem da allowlist estatica; new URL resolve contra o upstream fixo (sem concat livre).
+  const targetUrl = new URL(safePath, upstream);
+  const incoming = upstreamRequest(targetUrl, { method: request.method, headers }, result => {
     const { connection, 'transfer-encoding': transferEncoding, ...responseHeaders } = result.headers;
     response.writeHead(result.statusCode, responseHeaders);
     result.pipe(response);
