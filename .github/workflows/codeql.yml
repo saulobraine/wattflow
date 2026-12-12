@@ -1,0 +1,90 @@
+name: "CodeQL"
+
+# Advanced setup (substitui o default setup dinamico do GitHub).
+# Motivo: o default setup resolvia java-kotlin para build-mode "none" e o
+# autobuilder executava apenas a resolucao de dependencias do Gradle
+# (BUILD SUCCESSFUL sem compilar Kotlin) -> "no-source-code-seen-during-build",
+# exit 32 no database finalize (runs 48821711438 e 48862328659).
+# Aqui java-kotlin usa build-mode manual com compilacao explicita das fontes;
+# javascript-typescript e actions permanecem build-mode none (buildless),
+# sem rebaixar queries/severidade em nenhuma linguagem.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+  schedule:
+    - cron: "39 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  security-events: write
+  packages: read
+  actions: read
+  contents: read
+
+concurrency:
+  group: codeql-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - language: javascript-typescript
+            build-mode: none
+          - language: java-kotlin
+            build-mode: manual
+          - language: actions
+            build-mode: none
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@v4
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      # Somente java-kotlin: compila as fontes de verdade no runner para o
+      # extractor rastrear a compilacao. Mesmas tasks que o Android CI roda
+      # verde (compileDevDebugKotlin + compileDevJavaWithJavac).
+      # O setup-java Temurin 17 explicito e obrigatorio: sem ele o runner usa
+      # o JDK default (run 48869153301: Gradle 8.11.1 sob JDK 25 -> warnings
+      # "restricted method" e FAILURE imediato, * What went wrong: 25.0.5.1).
+      # Apos o setup-java, JAVA_HOME aponta para o Temurin 17 instalado.
+      - name: Setup JDK 17 (Temurin) (somente java-kotlin)
+        if: ${{ matrix.language == 'java-kotlin' }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Setup Android SDK (somente java-kotlin)
+        if: ${{ matrix.language == 'java-kotlin' }}
+        uses: android-actions/setup-android@v3
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0 platform-tools"
+
+      - name: Build Android (somente java-kotlin)
+        if: ${{ matrix.language == 'java-kotlin' }}
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:compileDevDebugKotlin :app:compileDevDebugJavaWithJavac \
+            --no-daemon -Dorg.gradle.jvmargs="-Xmx2g"
+        env:
+          # Sem ANDROID_HOME o plugin Android falha na configuracao (sdk.dir).
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+
+      - name: Perform CodeQL Analysis
+        uses: github/codeql-action/analyze@v4
+        with:
+          category: "/language:${{ matrix.language }}"

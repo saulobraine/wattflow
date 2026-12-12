@@ -9,6 +9,8 @@ import { revokeSessionById } from "../../../../infrastructure/auth/sessionRegist
 interface RevokeResponseBody {
   success: boolean;
   message: string;
+  // V9/AL-05 (F8A): codigo machine-readable do 501 unsupported.
+  error?: string;
 }
 
 /**
@@ -27,10 +29,7 @@ export default async function handleRevokeSession(
     return;
   }
 
-  if (!enforceCsrfProtection(request, response)) {
-    return;
-  }
-
+  // B-03: extrair antes do CSRF para decidir pelo transporte já validado.
   let sessionMeta: Awaited<ReturnType<typeof extractSessionWithMetaFromRequest>> = null;
   try {
     sessionMeta = await extractSessionWithMetaFromRequest(request);
@@ -43,6 +42,10 @@ export default async function handleRevokeSession(
 
   if (!sessionMeta) {
     response.status(401).json({ success: false, message: "Não autenticado." });
+    return;
+  }
+
+  if (!enforceCsrfProtection(request, response, sessionMeta.transport)) {
     return;
   }
 
@@ -72,6 +75,16 @@ export default async function handleRevokeSession(
     response.status(404).json({
       success: false,
       message: "Sessão não encontrada ou já revogada.",
+    });
+    return;
+  }
+
+  if (outcome === "unsupported") {
+    // V9/AL-05 (F8A): registry sem delegate de revogacao — nunca 200 sem revogar.
+    response.status(501).json({
+      success: false,
+      error: "session_revoke_unsupported",
+      message: "Revogação de sessão não suportada pelo servidor neste momento.",
     });
     return;
   }

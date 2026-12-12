@@ -1,0 +1,9 @@
+﻿branch=feat/android-native head=4eba0ce (fixes B1/B2 na working tree)
+GATE-BANCO: postgresql: 127.0.0.1 55432 /wattflow_f4g_test
+health HTTP 200 {"status":"healthy"}
+=== proxy log (copia %TEMP% do proxy do repo + log de requisicao; success) ===
+Smoke Android em http://127.0.0.1:3001 (success)
+StormMode sintetico: active=true key=bbf13abb-3d50-4620-b467-e352e717e158
+StormMode sintetico: active=false key=90de60db-0022-4f44-be7c-d765b0d4b025
+ControlReq action=ECOFLOW_ON key=b12a160d-2dd0-41ff-bce8-91a69d9d69fe
+Controle sintÃ©tico #1: ECOFLOW_ON (success)

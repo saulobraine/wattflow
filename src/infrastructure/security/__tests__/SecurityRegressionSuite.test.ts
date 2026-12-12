@@ -6,11 +6,13 @@ const {
   mockFindUniqueUserConfig,
   mockUpsertUserConfig,
   mockUpdateUserConfig,
+  mockUpdateManyUserConfig,
 } = vi.hoisted(() => ({
   mockFindManyUserConfig: vi.fn(),
   mockFindUniqueUserConfig: vi.fn(),
   mockUpsertUserConfig: vi.fn(),
   mockUpdateUserConfig: vi.fn(),
+  mockUpdateManyUserConfig: vi.fn(),
 }));
 
 vi.mock("../../../infrastructure/database/prismaClient", () => ({
@@ -27,6 +29,7 @@ vi.mock("../../../infrastructure/database/prismaClient", () => ({
       findUnique: mockFindUniqueUserConfig,
       upsert: mockUpsertUserConfig,
       update: mockUpdateUserConfig,
+      updateMany: mockUpdateManyUserConfig,
     },
     syncExecutionLog: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -234,6 +237,10 @@ describe("Security Regression Suite - Storm Mode Race Condition & Idempotency", 
       ecoflowAccessKey: "test-ak",
       ecoflowSerialNumber: "test-sn",
     });
+
+    // SEN-05/F4A: claim atomico via updateMany condicional — ja esta no estado
+    // desejado, logo o claim nao vence (count 0) e nada e comutado/contado.
+    mockUpdateManyUserConfig.mockResolvedValueOnce({ count: 0 });
 
     const req = {
       method: "POST",

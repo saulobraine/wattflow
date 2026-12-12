@@ -12,6 +12,7 @@ import { DEFAULT_SESSION_VALIDITY_DAYS } from "../../../domain/services/Authenti
 import {
   extractSessionWithMetaFromRequest,
   getAuthenticationTokenService,
+  hasBearerAuthorization,
   PERSISTENT_SESSION_MAX_AGE_SECONDS,
   setSessionCookie,
   SHORT_SESSION_MAX_AGE_SECONDS,
@@ -27,6 +28,8 @@ interface MeResponseBody {
     email: string;
     fullName?: string | null;
   };
+  authTransport?: string;
+  mobileExpiresAt?: string;
 }
 
 export default async function handleMe(
@@ -51,6 +54,15 @@ export default async function handleMe(
   }
 
   if (!sessionMeta) {
+    // B-05: com Authorization presente e inválido/expirado é 401 explícito;
+    // o 200-anônimo vale apenas quando nenhuma credencial foi apresentada.
+    if (hasBearerAuthorization(request)) {
+      response.status(401).json({
+        isAuthenticated: false,
+        message: "Credencial Bearer inválida ou expirada.",
+      });
+      return;
+    }
     response.status(200).json({ isAuthenticated: false });
     return;
   }
@@ -76,6 +88,7 @@ export default async function handleMe(
 
   const remainingMs = sessionMeta.expiresAt - Date.now();
   if (
+    sessionMeta.transport === "cookie" &&
     remainingMs > SHORT_SESSION_MAX_AGE_SECONDS * 1000 &&
     remainingMs < SLIDING_REFRESH_THRESHOLD_MS
   ) {
@@ -100,5 +113,14 @@ export default async function handleMe(
       email: user.email,
       fullName: user.fullName,
     },
+    // mobileExpiresAt ecoa a expiração do token apresentado: com escopo `session`
+    // via Bearer é o prazo web (30d/1d), não o do access mobile — para o access
+    // mobile, o cliente deve preferir `accessExpiresAt` do par mobileSession.
+    ...(sessionMeta.transport === "bearer"
+      ? {
+          authTransport: "bearer",
+          mobileExpiresAt: new Date(sessionMeta.expiresAt).toISOString(),
+        }
+      : {}),
   });
 }

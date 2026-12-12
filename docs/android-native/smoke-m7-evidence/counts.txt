@@ -1,0 +1,44 @@
+Smoke M7 (F9F) - contagens e oraculos, valores sinteticos ficticios
+s2f POST sem auth body={"success":false,"message":"NÃ£o autenticado."}
+s2f DELETE sem auth body={"success":false,"message":"NÃ£o autenticado."}
+regE(flag off) body={"success":false,"message":"O cadastro pÃºblico de novas contas estÃ¡ desabilitado neste servidor."}
+loginE body={"success":false,"message":"Credenciais de acesso incorretas."}
+
+--- backend-out.log: push-token + register ---
+POST /api/auth/register 201 in 6084ms
+POST /api/auth/register 201 in 155ms
+✓ Compiled /api/mobile/devices/push-token in 503ms (253 modules)
+POST /api/mobile/devices/push-token 401 in 614ms
+POST /api/mobile/devices/push-token 401 in 9ms
+POST /api/mobile/devices/push-token 401 in 6ms
+POST /api/mobile/devices/push-token 401 in 6ms
+DELETE /api/mobile/devices/push-token 401 in 7ms
+DELETE /api/mobile/devices/push-token 401 in 7ms
+POST /api/mobile/devices/push-token 401 in 6ms
+DELETE /api/mobile/devices/push-token 401 in 7ms
+DELETE /api/mobile/devices/push-token 401 in 9ms
+POST /api/mobile/devices/push-token 401 in 5ms
+DELETE /api/mobile/devices/push-token 401 in 6ms
+POST /api/mobile/devices/push-token 200 in 113ms
+POST /api/mobile/devices/push-token 200 in 33ms
+POST /api/mobile/devices/push-token 400 in 28ms
+POST /api/mobile/devices/push-token 200 in 96ms
+DELETE /api/mobile/devices/push-token 200 in 39ms
+DELETE /api/mobile/devices/push-token 404 in 26ms
+POST /api/mobile/devices/push-token 200 in 51ms
+DELETE /api/mobile/devices/push-token 404 in 48ms
+DELETE /api/mobile/devices/push-token 200 in 25ms
+POST /api/mobile/devices/push-token 401 in 7ms
+DELETE /api/mobile/devices/push-token 401 in 7ms
+POST /api/auth/register 400 in 356ms
+POST /api/auth/register 409 in 49ms
+POST /api/auth/register 201 in 257ms
+POST /api/auth/register 201 in 364ms
+
+--- backend-out3.log: register/login + test-notification ---
+POST /api/auth/login 200 in 1847ms
+POST /api/auth/register 403 in 212ms
+POST /api/auth/login 401 in 98ms
+POST /api/auth/register 403 in 8ms
+POST /api/test-notification 400 in 2302ms
+POST /api/test-notification 200 in 163ms

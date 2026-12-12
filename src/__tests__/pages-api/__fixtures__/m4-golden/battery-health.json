@@ -1,0 +1,33 @@
+{
+  "success": true,
+  "data": {
+    "currentTempCelsius": 25.3,
+    "maxRecordedTempCelsius": 31.2,
+    "thermalRiskLevel": "OPTIMAL",
+    "isThermalProtectionActive": true,
+    "isThermalThrottleActive": false,
+    "isThermalCutoffActive": false,
+    "thermalWarningThreshold": 42,
+    "thermalShutdownThreshold": 48,
+    "thermalThrottleSpeedWatts": 200,
+    "bmsSohPercentage": 98,
+    "bmsCycleCount": 103,
+    "nominalLifespanCycles": 3000,
+    "remainingCyclesEstimate": 2897,
+    "estimatedHealthPercentage": 98,
+    "estimatedYearsRemaining": 7.9,
+    "dailyCycleRate": 1,
+    "voltageVolts": 52.6,
+    "amperageAmps": null,
+    "powerWatts": null,
+    "recentThermalTrend": [
+      {
+        "time": "18:00",
+        "temperatureCelsius": 25.3
+      }
+    ],
+    "isAnalyticalBms": true,
+    "hardwareStatus": "Sensores Térmicos Físicos Conectados",
+    "isVoltageEstimated": true
+  }
+}

@@ -1,9 +1,15 @@
 name: Deploy WattFlow (VPS Production)
 
+# Gate P1: deploy so apos CI verde em main (workflow_run). Sem push:main direto —
+# merge com CI vermelho nao publica SHA nao validado. O reset na VPS usa o
+# head_sha do run disparador (validado), nao origin/main cega.
 on:
-  push:
-    branches:
-      - main
+  workflow_run:
+    workflows: ["CI"]
+    branches: [main]
+    types: [completed]
+  # Escape manual documentado: dispatch IGNORA o gate de CI (risco aceito e visivel).
+  # Sem SHA validado, reseta para origin/main.
   workflow_dispatch:
 
 permissions:
@@ -18,17 +24,20 @@ jobs:
   deploy:
     name: Deploy via SSH to VPS
     runs-on: ubuntu-latest
+    # workflow_run: so roda com CI success. workflow_dispatch: escape sempre roda.
+    if: ${{ github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success' }}
     steps:
       - name: Executar Deploy Remoto na VPS
         uses: appleboy/ssh-action@7eaf76671a0d7eec5d98ee897acda4f968735a17 # v1.2.0
         env:
           VPS_TARGET_DIR: ${{ secrets.VPS_TARGET_DIR }}
+          DEPLOY_SHA: ${{ github.event.workflow_run.head_sha || github.sha }}
         with:
           host: ${{ secrets.VPS_HOST }}
           username: ${{ secrets.VPS_USERNAME }}
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ secrets.VPS_SSH_PORT || 22 }}
-          envs: VPS_TARGET_DIR
+          envs: VPS_TARGET_DIR,DEPLOY_SHA
           script_stop: true
           command_timeout: 15m
           script: |
@@ -53,9 +62,9 @@ jobs:
               git remote add origin https://github.com/saulobraine/wattflow.git || git remote set-url origin https://github.com/saulobraine/wattflow.git
             fi
 
-            echo "📥 Atualizando código fonte com git pull origin main..."
+            echo "📥 Alinhando ao SHA validado ${DEPLOY_SHA} (workflow_run head_sha; dispatch manual usa github.sha)..."
             git fetch origin main
-            git reset --hard origin/main
+            git reset --hard "${DEPLOY_SHA}"
 
             # 3. Garantir existência e permissões estritas do arquivo .env
             if [ ! -f .env ]; then

@@ -27,6 +27,8 @@ const MAX_DISCOVER_PER_USER = 20;
 export interface DiscoverDevicesApiResponse {
   success: boolean;
   message?: string;
+  // A1 (F7C): codigo machine-readable dos erros tipados (ex.: endpoint fora da allowlist).
+  error?: string;
   devices?: EcoFlowBoundDevice[];
   count?: number;
 }
@@ -153,7 +155,22 @@ export default async function handleDiscoverDevices(
         ? body.endpointRegion
         : savedConfiguration?.ecoflowEndpointRegion ?? "https://api.ecoflow.com";
 
-    const resolvedBaseUrl = resolveEcoFlowEndpointRegion(requestedEndpoint);
+    // A1 (F7C): endpoint fora da allowlist e input do usuario -> 400 tipado,
+    // nunca 500 generico. Mensagem estatica: nao ecoa host/segredo do corpo.
+    let resolvedBaseUrl: string;
+    try {
+      resolvedBaseUrl = resolveEcoFlowEndpointRegion(requestedEndpoint);
+    } catch {
+      response.status(400).json({
+        success: false,
+        error: "invalid_endpoint_region",
+        message:
+          "Região de endpoint EcoFlow inválida ou não permitida. Utilize apenas https://api.ecoflow.com ou https://api-e.ecoflow.com.",
+        devices: [],
+        count: 0,
+      });
+      return;
+    }
 
     const credentials = new EcoFlowCredentials(
       new AccessKey(effectiveAccessKey),
@@ -182,11 +199,13 @@ export default async function handleDiscoverDevices(
       count: discoveryResult.devices.length,
     });
   } catch (error: unknown) {
+    // ponytail: mensagem ao usuario generica e estavel — detalhe (incl. possiveis
+    // segredos de configuracao) fica apenas no log do servidor, nunca na resposta.
     console.error("[DiscoverDevices API] Erro ao buscar dispositivos:", error);
-    const message = error instanceof Error ? error.message : "Erro interno ao processar a busca de dispositivos.";
     response.status(500).json({
       success: false,
-      message,
+      message:
+        "Erro interno do servidor ao buscar dispositivos. Tente novamente em instantes; se persistir, verifique o log do servidor.",
     });
   }
 }

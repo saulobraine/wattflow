@@ -34,6 +34,9 @@ scratch_*
 
 # Maestri runtime
 .maestri/
+.claude
+.gemini
+.mcp.json
 
 # Playwright
 /playwright-report/

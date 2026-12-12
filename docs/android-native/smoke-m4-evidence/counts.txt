@@ -1,0 +1,42 @@
+branch=feat/android-native @ 55beab5 (working tree M4 nao commitado; fixture F6A nao commitado)
+PREFLIGHT host=127.0.0.1 port=55441 db=wattflow_f6i_test allowlist=True porta_livre=True
+GATE postgresql://wattflow@127.0.0.1:55441/wattflow_f6i_test (redigido)
+schema: prisma migrate diff --from-empty -> SQL -> psql ON_ERROR_STOP=1 (11 tabelas); SEM prisma db push (gotcha F6A)
+backend env: ENCRYPTION_KEY hex aleatoria 32B (so processo descartavel); health=200
+conta: register=201 login_direto=200 mobileSession emitido (Bearer so em %TEMP%, apagado no teardown)
+SEED: sync_execution_logs=11 (1h..29d; SOC 45-88; solar 300-1250W; acoes ENABLE_ECOFLOW_AC/BATTERY_LOW_RECHARGE) + telemetry_hourly_aggregates=4 + telemetry_daily_aggregates=3 + config ecoflowAccessKey/Serial sinteticos + totalCapexBrl=15000 installationDate=now-30d via POST /api/finance/payback (limpa cache em memoria do backend: 1o GET cacheava isConfigured=false)
+probes diretas pre-app: export7d CSV 200 BOM=True 171 linhas c/ valores; payback isConfigured=True savingsBrl=6.06 curvePoints=38 (apos POST); aggregates hour buckets=1 (janela 24h padrao); reports pdf HTML 8269B
+topologia adb reverse: S1-S6 device3000->host3000 (build padrao loopback); S4 corte = svc wifi disable + reverse removido dos dois mapeamentos; S8 device3000->host3001 (proxy sintetico) conforme android/README.md:43
+
+--- contagens finais backend-out.log ---
+backend [POST /api/auth/login] = 3
+backend [GET /api/auth/me] = 14
+backend [GET /api/statistics/history] = 11
+backend [GET /api/statistics ] = 11
+backend [GET /api/statistics/export] = 5
+backend [GET /api/reports/export] = 6
+backend [GET /api/finance/payback] = 15
+backend [POST /api/finance/payback] = 1
+backend [GET /api/dashboard-status] = 2
+backend [GET /api/telemetry/stream] = 2
+
+--- backend linhas statistics/export reports ---
+GET /api/statistics/export?range=7d 200 in 774ms
+GET /api/reports/export?format=pdf&period=7d 200 in 167ms
+GET /api/statistics/export?range=24h&format=csv 200 in 419ms
+GET /api/statistics/export?range=24h&format=csv 200 in 147ms
+GET /api/statistics/export?range=24h&format=csv 200 in 35ms
+GET /api/statistics/export?range=24h&format=csv 200 in 23ms
+GET /api/reports/export?period=24h&format=pdf 200 in 194ms
+GET /api/reports/export?period=24h&format=pdf 200 in 34ms
+GET /api/reports/export?period=24h&format=pdf 200 in 20ms
+GET /api/reports/export?period=24h&format=pdf 200 in 26ms
+GET /api/reports/export?period=24h&format=pdf 200 in 15ms
+
+--- proxy-out.log ---
+Smoke Android em http://127.0.0.1:3001 (success)
+Controle sintÃ©tico #1: ECOFLOW_ON (success)
+
+S1: Resumo 24h (0,98 kWh gerada; pico 1.200W; 96 pontos) -> chips Ano (12 pts) Hoje x ontem (43 pts) volta 24h; payback +1 GET backend por load. S2: tap 7d + tap 30d em 150ms -> Resumo 30 dias (180 pts, pico 1.250W); payback +2 (voos 7d e 30d executados, ultimo aplicado). S3: N/A sob seed prescrito (todos ranges populados; branch vazio StatisticsScreen.kt:356 so com historico vazio). S4: stale rotulado Sem conexao no momento... + cache 24h intacto; backend posts/payback congelados no corte (5->5, 12->12); religar -> fresh payback +1 sem stale. S5: 4 taps app, exatamente 1 GET statistics/export por toque (backend 200 em todos); taps 1-3 exportError intermitente; tap4 OK: chooser Sharing 1 file estatisticas-24h.csv (Drive/Gmail/Quick Share), arquivo cache 6668B header pt-BR Data_Hora,... 97 linhas, BOM ef bb bf. S6: 5 taps app, 1 GET reports/export por toque (backend 200 em todos); 4 falhas exportError intermitentes; 5o sucesso: card Relatorio (pagina do servidor) + WebView + texto PDF gerado localmente pelo sistema (ExportCard) -> Imprimir em PDF abre preview do sistema (Select a printer, Page 1 of 1). S7: N/A via fixture (modos so afetam test-control; rotas stats sem fonte 429; logica 429 M4T-2 existe no codigo ViewModel/Screen mas nao exercitavel nesta topologia sem alterar rig). S8: Dashboard LIVE sintetico 72%/620W (4s) -> 87%/910W (16s, Ao Vivo Polling); AC LIGAR via dialogo (digitar LIGAR) = exatamente 1 POST test-control (proxy Controle sintetico #1 ECOFLOW_ON success) + Aguardando confirmacao do equipamento; storm tap sem flip do rotulo em 3s durante readback pendente (ressalva); logout -> login; force-stop+relaunch -> login (sem restore zumbi).
+
+teardown: proxy+backend encerrados pelos pidfiles; reverses removidos; container wattflow-f6i-pg + volume wattflow_f6i_pgdata removidos; %TEMP% f6i-evidence apagado; portas 3000/3001/55441 livres; 55432 (fatia paralela wattflow-f5d-pg) intocada; emulador preexistente nao encerrado.

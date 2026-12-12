@@ -33,6 +33,12 @@ export interface WeatherWidgetData extends WeatherForecastResponseData {
   peakSunHours?: number | null;
   irradianceKwhM2?: number | null;
   estimatedDailyGenerationKwh?: number | null;
+  solarPanelCapacityWatts?: number | null;
+  effectiveSolarCapacityWatts?: number | null;
+  solarInputMaxWatts?: number | null;
+  solarInputMaxLabel?: string | null;
+  isSolarCapacityCapped?: boolean | null;
+  isPanelCapacityConfigured?: boolean | null;
   isDaylightOnlyActive?: boolean;
   sunrise?: string | null;
   sunset?: string | null;
@@ -310,6 +316,46 @@ export function WeatherWidget({ className = "", compact = false }: WeatherWidget
                     ~{data.estimatedDailyGenerationKwh.toFixed(1)} kWh
                   </span>
                 </div>
+                <p
+                  className="text-[11px] text-slate-500 mt-0.5"
+                  title="Não considera inclinação, orientação nem sombreamento dos painéis."
+                >
+                  {data.isSolarCapacityCapped &&
+                  data.solarInputMaxWatts !== null &&
+                  data.solarInputMaxWatts !== undefined ? (
+                    <>
+                      Estimativa: {data.solarInputMaxWatts} W (limite solar do{" "}
+                      {data.solarInputMaxLabel ?? "dispositivo"}) ×{" "}
+                      {data.peakSunHours !== null && data.peakSunHours !== undefined
+                        ? data.peakSunHours.toFixed(1)
+                        : "—"}{" "}
+                      HSP × 85% (Open-Meteo, hoje) — entrada solar é o limite;
+                      não considera inclinação/sombreamento
+                    </>
+                  ) : data.isPanelCapacityConfigured === false ||
+                    ((data.solarPanelCapacityWatts ?? 0) === 0 &&
+                      (data.effectiveSolarCapacityWatts ?? 0) === 0) ? (
+                    <>
+                      Estimativa por teto do dispositivo ×{" "}
+                      {data.peakSunHours !== null && data.peakSunHours !== undefined
+                        ? data.peakSunHours.toFixed(1)
+                        : "—"}{" "}
+                      HSP × 85% (Open-Meteo, hoje) — potência dos painéis não
+                      configurada; não considera inclinação/sombreamento
+                    </>
+                  ) : (
+                    <>
+                      Estimativa:{" "}
+                      {data.effectiveSolarCapacityWatts ?? data.solarPanelCapacityWatts ?? "—"}{" "}
+                      Wp ×{" "}
+                      {data.peakSunHours !== null && data.peakSunHours !== undefined
+                        ? data.peakSunHours.toFixed(1)
+                        : "—"}{" "}
+                      HSP × 85% (Open-Meteo, hoje) — não considera
+                      inclinação/sombreamento
+                    </>
+                  )}
+                </p>
               </div>
             </div>
 

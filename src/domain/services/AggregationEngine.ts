@@ -100,20 +100,23 @@ const MONTHS_PT = [
   "Dez",
 ];
 
+// SEN-37 (F6A): instancia unica reutilizada (opcoes identicas as anteriores).
+const BRASILIA_PARTS_FORMATTER = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/Sao_Paulo",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
 export class AggregationEngine {
   /**
    * Extrai ano, mês, dia, hora e minuto no fuso horário oficial de Brasília (America/Sao_Paulo).
    */
   public static getBrasiliaParts(date: Date): BrasiliaDateParts {
-    const formatter = new Intl.DateTimeFormat("en-US", {
-      timeZone: "America/Sao_Paulo",
-      year: "numeric",
-      month: "2-digit",
-      day: "2-digit",
-      hour: "2-digit",
-      minute: "2-digit",
-      hour12: false,
-    });
+    const formatter = BRASILIA_PARTS_FORMATTER;
     const parts = formatter.formatToParts(date);
     let year = 2026;
     let month = 1;

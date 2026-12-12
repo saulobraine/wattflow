@@ -31,6 +31,8 @@ const MAX_EMAIL_CHANGE_PER_USER = 5;
 interface ProfileResponseBody {
   success: boolean;
   message: string;
+  // F8K: codigo machine-readable aditivo (ex.: invalid_current_password).
+  error?: string;
   data?: {
     id: string;
     email: string;
@@ -218,6 +220,9 @@ export default async function handleProfile(
           if (!isPasswordValid) {
             response.status(401).json({
               success: false,
+              // F8K: aditivo — distingue credencial errada de sessao expirada
+              // (401 de expiracao segue SEM este codigo) p/ o TokenAuthenticator.
+              error: "invalid_current_password",
               message: "Senha atual incorreta.",
             });
             return;

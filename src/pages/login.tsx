@@ -148,13 +148,116 @@ export default function LoginPage() {
     });
   };
 
-  const handlePasskeyLogin = () => {
-    toast({
-      title: "Passkey indisponível",
-      description:
-        "O login com Passkey / Hardware FIDO2 será habilitado quando a verificação WebAuthn estiver ativa no servidor.",
-      variant: "default",
-    });
+  const [isPasskeyLoading, setIsPasskeyLoading] = useState(false);
+
+  function base64UrlToBytes(value: string): Uint8Array<ArrayBuffer> {
+    const normalized = value.replace(/-/g, "+").replace(/_/g, "/");
+    const padded = normalized.padEnd(Math.ceil(normalized.length / 4) * 4, "=");
+    const binary = atob(padded);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
+
+  function bytesToBase64Url(bytes: Uint8Array): string {
+    let binary = "";
+    for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+    return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  const handlePasskeyLogin = async () => {
+    if (!window.PublicKeyCredential) {
+      const message = "Este navegador não suporta passkeys (WebAuthn).";
+      setErrorMessage(message);
+      toast({ title: "Passkey indisponível", description: message, variant: "destructive" });
+      return;
+    }
+
+    setIsPasskeyLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const challengeRes = await fetch("/api/auth/passkey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "CHALLENGE", rememberMe }),
+      });
+      const challengeJson = await challengeRes.json().catch(() => ({}));
+      if (!challengeJson.success || !challengeJson.data?.challenge) {
+        throw new Error(challengeJson.message || "Falha ao gerar desafio WebAuthn.");
+      }
+
+      const { challenge, rpId } = challengeJson.data;
+      const credential = (await navigator.credentials.get({
+        publicKey: {
+          challenge: base64UrlToBytes(challenge),
+          rpId: rpId || window.location.hostname,
+          userVerification: "required",
+          timeout: 60000,
+        },
+      })) as PublicKeyCredential | null;
+
+      if (!credential) {
+        throw new Error("A autenticação por passkey foi cancelada.");
+      }
+
+      const assertion = credential.response as AuthenticatorAssertionResponse;
+      const authRes = await fetch("/api/auth/passkey", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "AUTHENTICATE",
+          credentialId: bytesToBase64Url(new Uint8Array(credential.rawId)),
+          authenticatorData: bytesToBase64Url(new Uint8Array(assertion.authenticatorData)),
+          clientDataJSON: bytesToBase64Url(new Uint8Array(assertion.clientDataJSON)),
+          signature: bytesToBase64Url(new Uint8Array(assertion.signature)),
+          userHandle: assertion.userHandle
+            ? bytesToBase64Url(new Uint8Array(assertion.userHandle))
+            : null,
+          transports:
+            (credential as PublicKeyCredential & { getTransports?: () => string[] }).getTransports?.() ??
+            undefined,
+          rememberMe,
+        }),
+      });
+      const authJson = await authRes.json().catch(() => ({}));
+
+      if (!authRes.ok || !authJson.success) {
+        const message = authJson.message || "Falha na autenticação por passkey.";
+        setErrorMessage(message);
+        toast({ title: "Falha no login", description: message, variant: "destructive" });
+        return;
+      }
+
+      if (authJson.requiresTwoFactor && authJson.challengeToken) {
+        setChallengeToken(authJson.challengeToken);
+        setTotpToken("");
+        toast({
+          title: "Passkey verificada",
+          description: "Informe o código TOTP de 6 dígitos para concluir o login.",
+          variant: "default",
+        });
+        return;
+      }
+
+      toast({
+        title: "Login realizado",
+        description: "Bem-vindo de volta ao WattFlow.",
+        variant: "success",
+      });
+      await refreshUser();
+      transitionNavigate(router, "/");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : "Erro ao autenticar com passkey.";
+      // AbortError do prompt do autenticador = cancelamento pelo usuário, sem ruído de erro.
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      setErrorMessage(message);
+      toast({ title: "Falha no login", description: message, variant: "destructive" });
+    } finally {
+      setIsPasskeyLoading(false);
+    }
   };
 
   return (
@@ -200,9 +303,6 @@ export default function LoginPage() {
 
               <div className="flex items-center justify-center gap-2 mb-2">
                 <h1 className="text-2xl font-bold tracking-tight text-white font-sans">WattFlow</h1>
-                <span className="font-mono text-[10px] font-semibold tracking-wider px-1.5 py-0.5 rounded-[4px] bg-emerald-500/10 border border-emerald-500/30 text-emerald-400">
-                  V2.4 PRO
-                </span>
               </div>
               <p className="text-xs text-slate-400 max-w-sm mx-auto leading-relaxed">
                 Acesse sua conta para gerenciar seu orquestrador de energia
@@ -400,11 +500,12 @@ export default function LoginPage() {
                   <div className="pt-1">
                     <button
                       type="button"
+                      disabled={isPasskeyLoading}
                       onClick={handlePasskeyLogin}
                       className="w-full py-2 px-3 min-h-[44px] sm:min-h-0 rounded-[6px] bg-obsidian-850 hover:bg-obsidian-750 border border-obsidian-600/70 text-slate-300 font-mono text-[11px] flex items-center justify-center gap-2 text-center transition-colors cursor-pointer"
                     >
                       <Fingerprint className="w-3.5 h-3.5 text-emerald-400 shrink-0" aria-hidden="true" />
-                      <span>Autenticar com Passkey / Hardware FIDO2</span>
+                      <span>{isPasskeyLoading ? "Aguardando passkey..." : "Autenticar com Passkey / Hardware FIDO2"}</span>
                     </button>
                   </div>
                 </form>
@@ -437,7 +538,7 @@ export default function LoginPage() {
         {/* Global Footer */}
         <footer className="w-full relative z-10 px-6 py-4 border-t border-obsidian-600/30 flex flex-col sm:flex-row items-center justify-between text-[11px] text-slate-500 font-mono gap-2">
           <div>SISTEMA ATS INTEGRADO • ECOFLOW POWER OCEAN</div>
-          <div>wattflow - desenvolvido com ♥ por Braine</div>
+          <div>wattflow - desenvolvido com ♥ por Braine • V2.4 PRO</div>
         </footer>
       </div>
     </>

@@ -1,6 +1,6 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../../infrastructure/database/prismaClient";
-import { extractUserFromRequest } from "../../../infrastructure/auth/sessionHelper";
+import { extractSessionWithMetaFromRequest } from "../../../infrastructure/auth/sessionHelper";
 import { EcoFlowMqttStreamService } from "../../../infrastructure/services/EcoFlowMqttStreamService";
 import {
   buildKioskTelemetryExtras,
@@ -26,9 +26,9 @@ export default async function handleTelemetryStream(
     return;
   }
 
-  let sessionUser: Awaited<ReturnType<typeof extractUserFromRequest>> = null;
+  let sessionMeta: Awaited<ReturnType<typeof extractSessionWithMetaFromRequest>> = null;
   try {
-    sessionUser = await extractUserFromRequest(request);
+    sessionMeta = await extractSessionWithMetaFromRequest(request);
   } catch (authError: unknown) {
     const authMessage =
       authError instanceof Error
@@ -41,7 +41,7 @@ export default async function handleTelemetryStream(
     return;
   }
 
-  if (!sessionUser) {
+  if (!sessionMeta) {
     response.status(401).json({
       success: false,
       message: "Usuário não autenticado.",
@@ -50,9 +50,15 @@ export default async function handleTelemetryStream(
   }
 
   let extractedUserId = "";
-  sessionUser.provideIdentity((userId) => {
+  sessionMeta.identity.provideIdentity((userId) => {
     extractedUserId = userId;
   });
+
+  // SEN-12/R3: parametros da revalidacao periodica (<=15s) durante a conexao.
+  const initialTokenVersion = sessionMeta.tokenVersion;
+  const sessionJti = sessionMeta.jti;
+  const sessionTransport = sessionMeta.transport;
+  const sessionExpiresAt = sessionMeta.expiresAt;
 
   if (!extractedUserId) {
     response.status(401).json({
@@ -94,10 +100,13 @@ export default async function handleTelemetryStream(
     : null;
   response.write(`event: telemetry\ndata: ${JSON.stringify(initialPayload)}\n\n`);
 
+  let isCleanedUp = false;
+
   // 2. Subscrição de eventos em tempo real
   const unsubscribe = streamService.subscribeTelemetry(
     extractedUserId,
     (liveSnapshot) => {
+      if (isCleanedUp) return;
       try {
         const isExtrasStale = Date.now() - extrasRefreshedAt >= 60000;
         if (isExtrasStale) {
@@ -117,26 +126,85 @@ export default async function handleTelemetryStream(
     }
   );
 
-  // 3. Heartbeat periódico a cada 15 segundos para manter a conexão ativa em proxies e NAT
+  // 3. Heartbeat periódico a cada 15 segundos para manter a conexão ativa em proxies e NAT.
+  // SEN-12/R3: a cada heartbeat a sessao e REVALIDADA (extracao completa: tokenVersion,
+  // linha da sessao revogada/expirada) e, no transporte Bearer, a familia mobile e
+  // conferida (logout-device a revoga sem tocar a linha da sessao). Revogada ou com o
+  // access expirado => encerra e limpa (sem vazar listener/timer). Erro transiente de
+  // banco apenas adia a decisao para o proximo tick (registrado, stream nao cai).
   const HEARTBEAT_INTERVAL_MS = 15000;
-  const heartbeatTimer = setInterval(() => {
-    try {
-      response.write(": keep-alive\n\n");
-    } catch (heartbeatError) {
-      console.warn("[SSE Stream] Falha no heartbeat:", heartbeatError);
-    }
-  }, HEARTBEAT_INTERVAL_MS);
-
-  // 4. Prevenção rigorosa de memory leaks no encerramento da conexão
-  let isCleanedUp = false;
+  let heartbeatTimer: ReturnType<typeof setInterval> | null = null;
   const cleanup = () => {
     if (isCleanedUp) {
       return;
     }
     isCleanedUp = true;
-    clearInterval(heartbeatTimer);
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
     unsubscribe();
   };
+
+  const isSessionStillValid = async (): Promise<boolean> => {
+    // ExtractedSessionMeta.expiresAt e epoch ms (numero), nao Date.
+    if (typeof sessionExpiresAt === "number" && Date.now() >= sessionExpiresAt) {
+      return false;
+    }
+    const currentMeta = await extractSessionWithMetaFromRequest(request, prisma);
+    if (!currentMeta || currentMeta.tokenVersion !== initialTokenVersion) {
+      return false;
+    }
+    if (sessionTransport === "bearer" && sessionJti) {
+      const familyDelegate = (
+        prisma as unknown as {
+          mobileSessionFamily?: {
+            findFirst?: (args: unknown) => Promise<{ revokedAt: Date | null } | null>;
+          };
+        }
+      ).mobileSessionFamily;
+      if (typeof familyDelegate?.findFirst === "function") {
+        const family = await familyDelegate.findFirst({
+          where: { sessionJti },
+          select: { revokedAt: true },
+        });
+        if (family && family.revokedAt !== null) {
+          return false;
+        }
+      }
+    }
+    return true;
+  };
+
+  heartbeatTimer = setInterval(() => {
+    void (async () => {
+      if (isCleanedUp) return;
+      let stillValid: boolean;
+      try {
+        stillValid = await isSessionStillValid();
+      } catch (revalidationError) {
+        console.warn("[SSE Stream] Falha transiente ao revalidar a sessao:", revalidationError);
+        stillValid = true;
+      }
+      if (isCleanedUp) return;
+      if (!stillValid) {
+        cleanup();
+        try {
+          if (typeof response.end === "function") {
+            response.end();
+          }
+        } catch (endError) {
+          console.warn("[SSE Stream] Falha ao encerrar stream revogado:", endError);
+        }
+        return;
+      }
+      try {
+        response.write(": keep-alive\n\n");
+      } catch (heartbeatError) {
+        console.warn("[SSE Stream] Falha no heartbeat:", heartbeatError);
+      }
+    })();
+  }, HEARTBEAT_INTERVAL_MS);
 
   request.on("close", cleanup);
   request.on("finish", cleanup);

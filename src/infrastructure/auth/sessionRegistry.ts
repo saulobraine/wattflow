@@ -42,6 +42,69 @@ function resolveDelegate(database: SessionDatabase): SessionDelegate | null {
   return delegate ?? null;
 }
 
+interface MobileFamilyRevokeDelegate {
+  updateMany?: (args: unknown) => Promise<{ count: number }>;
+}
+
+function resolveMobileFamilyDelegate(
+  database: SessionDatabase
+): MobileFamilyRevokeDelegate | null {
+  const delegate = (
+    database as unknown as { mobileSessionFamily?: MobileFamilyRevokeDelegate }
+  ).mobileSessionFamily;
+  return delegate ?? null;
+}
+
+/**
+ * R1-01: revogar a sessão pela lista também revoga a família mobile vinculada
+ * ao `jti`, para o `/refresh` morrer junto. Best-effort defensivo (delegate pode
+ * não existir pré-migração): falha só loga o código, nunca quebra a revogação web.
+ */
+async function revokeMobileFamilyBySessionJti(
+  database: SessionDatabase,
+  sessionJti: string
+): Promise<void> {
+  const delegate = resolveMobileFamilyDelegate(database);
+  if (typeof delegate?.updateMany !== "function") {
+    return;
+  }
+  try {
+    await delegate.updateMany({
+      where: { sessionJti, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+  } catch (familyRevokeError: unknown) {
+    console.warn("[SessionRegistry] Falha ao revogar família mobile vinculada:", {
+      code: (familyRevokeError as { code?: unknown })?.code ?? "unknown",
+    });
+  }
+}
+
+async function revokeOtherMobileFamilies(
+  database: SessionDatabase,
+  userId: string,
+  currentJti: string | null
+): Promise<void> {
+  const delegate = resolveMobileFamilyDelegate(database);
+  if (typeof delegate?.updateMany !== "function") {
+    return;
+  }
+  try {
+    await delegate.updateMany({
+      where: {
+        userId,
+        revokedAt: null,
+        ...(currentJti !== null ? { sessionJti: { not: currentJti } } : {}),
+      },
+      data: { revokedAt: new Date() },
+    });
+  } catch (familyRevokeError: unknown) {
+    console.warn("[SessionRegistry] Falha ao revogar famílias mobile alheias:", {
+      code: (familyRevokeError as { code?: unknown })?.code ?? "unknown",
+    });
+  }
+}
+
 export function generateSessionId(): string {
   return randomUUID();
 }
@@ -169,6 +232,9 @@ export async function revokeSessionById(
     where: { id: row.id },
     data: { revokedAt: new Date() },
   });
+  if (row.jti) {
+    await revokeMobileFamilyBySessionJti(database, row.jti);
+  }
   return "revoked";
 }
 
@@ -191,5 +257,6 @@ export async function revokeOtherSessions(
     },
     data: { revokedAt: new Date() },
   });
+  await revokeOtherMobileFamilies(database, userId, currentJti);
   return result.count;
 }

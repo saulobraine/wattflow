@@ -1,0 +1,39 @@
+branch=feat/android-native @ 55beab5 (working tree M4+F6M nao commitado)
+fix F6M presente: StatisticsRepository.readExportOnceWithTerminalRetry (so IOException, max 2 chamadas) + simbolo readExportOnceWithTerminalRetry encontrado no classes12.dex do APK instalado
+PREFLIGHT host=127.0.0.1 port=55442 db=wattflow_f6o_test allowlist=True porta_livre=True
+GATE postgresql://wattflow@127.0.0.1:55442/wattflow_f6o_test (redigido)
+schema migrate diff->psql (11 tabelas); backend env sintetico chave aleatoria 32B; SEM proxy nesta missao (reverse 3000->3000 direto)
+conta f6o-synthetic@example.test register=201 login=200 token em %TEMP% (apagado); SEED = receita F6I: 11 sync_execution_logs (1h-29d) + 4 hourly + 3 daily + config chave/serial sinteticos + POST payback capex15000 (limpa cache)
+probes diretas: payback isConfigured=True savings=6.05 curve=38; export24h 200 BOM=ef bb bf bytes=6668 (baseline backend antes dos toques do app: statistics/export=1 reports/export=0)
+
+--- regressao chips ---
+stats24 resumo=24 horas chart picoSolar=1.200 W picoSaida=450 W pontos=96
+chip30 tap=True resumo=30 dias chart picoSolar=1.250 W picoSaida=600 W pontos=180
+chip24 tap=True resumo=24 horas pontos=96 (volta ok)
+
+--- R5 CSV (toques do app, delta de GET /api/statistics/export no backend) ---
+tap1: gets 1->2 delta=1 chooser=True exportError=False | chooser: Sharing 1 file | estatisticas-24h.csv | No recommended people to share with | Quick Share | Drive | Gmail
+arquivo (captura byte-true via exec-out+redirect do host): bytes=6668 bom=ef bb bf linhas=97 header=Data_Hora,Bateria_SOC_Percent,Geracao_Solar_Watts,Consumo_Residencial_Watts,Saldo_Liquido_Watts,Fonte_Ativa,Faixa_Tarifaria,Economia_Estimada_BRL
+tap2: gets 2->3 delta=1 chooser=False exportError=True (Nao foi possivel gerar o CSV. Tente novamente.)
+tap3 (diagnostico pos-protocolo): gets 3->4 delta=1 chooser=False exportError=True; logcat sem Exception (catch silencioso)
+sequencia R5 app: [success(1 GET), fail(1 GET), fail-diag(1 GET)] - retry F6M nunca disparou (delta sempre 1)
+
+--- R6 PDF (delta de GET /api/reports/export; baseline 0) ---
+tap1: gets 0->1 delta=1 exportError=True (Nao foi possivel carregar o relatorio. Tente novamente.)
+tap2: gets 1->2 delta=1 exportError=True
+tap3: gets 2->3 delta=1 exportError=True
+sequencia R6 app: [fail, fail, fail] - preview WebView/PrintManager nao abertos; backend 200 nas 3 (linhas abaixo)
+
+--- backend GET reports/export ---
+GET /api/reports/export?period=24h&format=pdf 200 in 241ms
+GET /api/reports/export?period=24h&format=pdf 200 in 22ms
+GET /api/reports/export?period=24h&format=pdf 200 in 24ms
+--- backend GET statistics/export ---
+GET /api/statistics/export?range=24h 200 in 278ms
+GET /api/statistics/export?range=24h&format=csv 200 in 354ms
+GET /api/statistics/export?range=24h&format=csv 200 in 29ms
+GET /api/statistics/export?range=24h&format=csv 200 in 29ms
+
+contagens finais backend: statistics/export=4 reports/export=3
+
+teardown: backend encerrado pelo pidfile; reverse tcp:3000 removido; container wattflow-f6o-pg + volume wattflow_f6o_pgdata removidos; %TEMP% f6o-evidence apagado (token/jar/chave/capturas); portas livres conferidas no teardown do relatorio; 55432 paralela e emulador preexistente intocados.

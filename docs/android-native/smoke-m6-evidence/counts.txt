@@ -1,0 +1,53 @@
+F8I smoke M6 - contagens (descartavel, loopback)
+gerado: 2026-12-09 14:39:32
+Fase A = backend-out.log (pre-restart) + backend-out2.log (pos-restart por rate-limit 2FA); Fase B = proxy fixture success (3001)
+Proxy (fase B): 
+Controle sintético #1: ECOFLOW_ON (success)
+
+--- FASE A pre-restart ---
+  1  DELETE /api/auth/sessions 200
+  1  DELETE /api/auth/sessions/80e06f25-bc78-4b04-9433-b6fc688122ee 200
+  7  GET /api/auth/profile 200
+  1  GET /api/auth/profile 401
+  9  GET /api/auth/sessions 200
+  1  GET /api/auth/sessions 401
+  1  GET /api/automations 200
+  6  GET /api/dashboard-status 200
+  1  GET /api/dashboard-status 401
+  1  GET /api/health 200
+  6  GET /api/settings 200
+  1  GET /api/telemetry/stream 200
+  2  PATCH /api/auth/profile 200
+  4  PATCH /api/auth/profile 401
+  6  POST /api/auth/2fa 200
+  2  POST /api/auth/2fa 400
+  4  POST /api/auth/2fa 401
+  2  POST /api/auth/2fa 429
+  6  POST /api/auth/login 200
+  6  POST /api/auth/refresh 200
+  1  POST /api/auth/refresh 401
+  1  POST /api/auth/register 201
+  1  POST /api/automations 200
+  1  POST /api/settings 200
+  1  POST /api/settings 400
+  1  POST /api/sync 200
+
+--- FASE A pos-restart + Fase B passthrough ---
+ 19  GET /api/auth/me 200
+  2  GET /api/auth/profile 200
+  1  GET /api/auth/profile 401
+  2  GET /api/auth/sessions 200
+  8  GET /api/dashboard-status 200
+  1  GET /api/dashboard-status 401
+  1  GET /api/finance/payback 200
+  1  GET /api/health 200
+  4  GET /api/telemetry/stream 200
+  3  POST /api/auth/2fa 200
+  4  POST /api/auth/2fa 401
+  1  POST /api/auth/change-password 200
+  1  POST /api/auth/change-password 400
+  2  POST /api/auth/login 200
+  1  POST /api/auth/login-2fa 200
+  2  POST /api/auth/logout-device 200
+  6  POST /api/auth/refresh 200
+  1  POST /api/auth/refresh 401

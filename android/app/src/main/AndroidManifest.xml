@@ -1,25 +1,45 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Push FCM Fase 2: pedido em runtime so na API 33+ com priming (M7). -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
+        android:name=".app.WattFlowApplication"
         android:allowBackup="false"
         android:icon="@drawable/wattflow_icon"
         android:label="WattFlow"
+        android:networkSecurityConfig="@xml/network_security_config"
         android:supportsRtl="true"
-        android:theme="@android:style/Theme.Translucent.NoTitleBar">
-        <meta-data android:name="asset_statements" android:resource="@string/asset_statements" />
+        android:theme="@style/Theme.WattFlow">
         <activity
-            android:name=".WattFlowActivity"
+            android:name=".app.MainActivity"
             android:exported="true">
-            <meta-data
-                android:name="android.support.customtabs.trusted.DEFAULT_URL"
-                android:value="@string/wattflow_url" />
-            <meta-data
-                android:name="android.support.customtabs.trusted.FALLBACK_STRATEGY"
-                android:value="customtabs" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- Push FCM Fase 2: mensagens data do servidor (titulo generico,
+             detalhe so dentro do app). Sem google-services.json o servico
+             nunca recebe nada — nenhum crash, push Indisponivel honesto. -->
+        <service
+            android:name=".core.push.WattflowMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
+        <!-- Export M4: compartilhar CSV apenas do cache de exportacao. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
     </application>
 </manifest>

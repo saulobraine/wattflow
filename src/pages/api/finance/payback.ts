@@ -8,6 +8,7 @@ import { paybackPostBodySchema } from "../../../infrastructure/security/apiSchem
 import { PaybackCalculatorService, type PaybackAnalysisResponse } from "../../../domain/services/PaybackCalculatorService";
 import { AnalyticalReportService } from "../../../domain/services/AnalyticalReportService";
 import { AggregationEngine } from "../../../domain/services/AggregationEngine";
+import { loadTelemetryLogsForWindow } from "../../../infrastructure/services/TelemetryRetentionService";
 
 export interface PaybackApiResponse {
   success: boolean;
@@ -164,28 +165,15 @@ export default async function handlePayback(
     const now = new Date();
     const installationDate = configuration.installationDate ?? now;
 
-    // Busca histórico de logs desde a data de instalação para consolidar a economia real acumulada
-    const logs = await prisma.syncExecutionLog.findMany({
-      where: {
-        userConfigurationId: configuration.id,
-        executedAt: {
-          gte: installationDate,
-          lte: now,
-        },
-      },
-      select: {
-        executedAt: true,
-        solarInputWatts: true,
-        outputWatts: true,
-        batteryPercentage: true,
-        actionTriggered: true,
-        executionDetails: true,
-        batteryTempCelsius: true,
-        batterySoh: true,
-        batteryCycles: true,
-      },
-      orderBy: { executedAt: "asc" },
-      take: 5000,
+    // Busca histórico desde a instalação para consolidar a economia real acumulada.
+    // ponytail: usa o loader com agregados diários (padrão de reports/statistics) —
+    // o bruto é podado após a retenção (~30d); ler só o bruto zerava/subcontava
+    // a economia de instalações com mais de 30 dias. Upgrade: somar consumptionKwh
+    // diário direto se a síntese horária virar gargalo de precisão.
+    const logs = await loadTelemetryLogsForWindow(prisma, {
+      userConfigurationId: configuration.id,
+      windowStart: installationDate,
+      windowEnd: now,
     });
 
     const reportService = AnalyticalReportService.getInstance();

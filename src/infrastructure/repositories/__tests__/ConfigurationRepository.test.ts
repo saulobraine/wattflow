@@ -23,6 +23,7 @@ describe("ConfigurationRepository.findAllActiveConfigurations", () => {
 
   it("isolates per-record decryption/mapping failures and returns all valid configurations", async () => {
     const warnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const mockFindMany = vi.fn().mockResolvedValue([
       {
         id: "cfg-valid-1",
@@ -98,14 +99,82 @@ describe("ConfigurationRepository.findAllActiveConfigurations", () => {
     const results = await repo.findAllActiveConfigurations();
 
     expect(results).toHaveLength(2);
+    // B1: registro sem maxAcChargingWatts cai no default 1200 (schema @default(1200)); 0 nunca é válido aqui.
+    expect(results[0].maxAcChargingWatts).toBe(1200);
+    expect(results[1].maxAcChargingWatts).toBe(1200);
     expect(results.map((r) => r.databaseRecordId)).toEqual([
       "cfg-valid-1",
       "cfg-valid-legacy-3",
     ]);
-    expect(warnSpy).toHaveBeenCalledTimes(1);
-    expect(warnSpy.mock.calls[0][0]).toContain("cfg-corrupt-2");
+    // Causa 3: erro ruidoso (não warn silencioso) com recordId/userId.
+    expect(errorSpy).toHaveBeenCalled();
+    expect(errorSpy.mock.calls.flat().join(" ")).toContain("CONFIG_INVALID");
+    expect(errorSpy.mock.calls.flat().join(" ")).toContain("cfg-corrupt-2");
+    expect(warnSpy).not.toHaveBeenCalledWith(expect.stringContaining("cfg-corrupt-2"));
     expect(mockUpdate).toHaveBeenCalledTimes(1);
     expect(mockUpdate.mock.calls[0][0].where).toEqual({ id: "cfg-valid-legacy-3" });
+  });
+
+  it("config lower>=upper gera erro ruidoso visível (CONFIG_INVALID) sem travar o batch", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const mockLogCreate = vi.fn().mockResolvedValue({});
+    const mockFindMany = vi.fn().mockResolvedValue([
+      {
+        id: "cfg-inverted-1",
+        userId: "usr-inv",
+        ecoflowEndpointRegion: "https://api.ecoflow.com",
+        ecoflowAccessKey: "ecoflow-ak-inv",
+        ecoflowAccessSecret: encryptSecret("ecoflow-secret-inv"),
+        ecoflowSerialNumber: "R601ZAB10009",
+        tuyaAccessId: "",
+        tuyaAccessSecret: "",
+        tuyaDeviceId: "",
+        tuyaEndpointRegion: "https://openapi.tuyaus.com",
+        telegramBotToken: encryptSecret("tg-token-inv"),
+        telegramChatId: "999",
+        whatsappPhoneNumber: "",
+        whatsappApiKey: "",
+        isNotificationActive: true,
+        isAutomationActive: true,
+        turnOnThreshold: 30,
+        turnOffThreshold: 80,
+      },
+      {
+        id: "cfg-valid-after-inv",
+        userId: "usr-ok",
+        ecoflowEndpointRegion: "https://api.ecoflow.com",
+        ecoflowAccessKey: "ecoflow-ak-ok",
+        ecoflowAccessSecret: encryptSecret("ecoflow-secret-ok"),
+        ecoflowSerialNumber: "R601ZAB10010",
+        tuyaAccessId: "",
+        tuyaAccessSecret: "",
+        tuyaDeviceId: "",
+        tuyaEndpointRegion: "https://openapi.tuyaus.com",
+        telegramBotToken: encryptSecret("tg-token-ok"),
+        telegramChatId: "888",
+        whatsappPhoneNumber: "",
+        whatsappApiKey: "",
+        isNotificationActive: true,
+        isAutomationActive: true,
+        turnOnThreshold: 80,
+        turnOffThreshold: 20,
+      },
+    ]);
+    const mockUpdate = vi.fn().mockResolvedValue({});
+    const mockPrisma = {
+      userConfiguration: { findMany: mockFindMany, update: mockUpdate },
+      syncExecutionLog: { create: mockLogCreate, findFirst: vi.fn().mockResolvedValue(null) },
+    } as unknown as PrismaClient;
+
+    const repo = new ConfigurationRepository(mockPrisma);
+    const results = await repo.findAllActiveConfigurations();
+
+    expect(results.map((r) => r.databaseRecordId)).toEqual(["cfg-valid-after-inv"]);
+    expect(errorSpy.mock.calls.flat().join(" ")).toContain("CONFIG_INVALID");
+    expect(errorSpy.mock.calls.flat().join(" ")).toContain("cfg-inverted-1");
+    expect(mockLogCreate).toHaveBeenCalledTimes(1);
+    expect(mockLogCreate.mock.calls[0][0].data.actionTriggered).toBe("CONFIG_INVALID");
+    expect(mockLogCreate.mock.calls[0][0].data.userConfigurationId).toBe("cfg-inverted-1");
   });
 
   it("fails closed immediately when ENCRYPTION_KEY is missing", async () => {

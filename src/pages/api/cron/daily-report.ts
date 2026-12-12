@@ -11,8 +11,7 @@ import {
 } from "../../../infrastructure/security/cronAuthHelper";
 import { decryptAndMigrateConfigurationSecrets } from "../../../infrastructure/security/secretMigrationHelper";
 import { NotificationDispatcher } from "../../../infrastructure/notifications/NotificationDispatcher";
-import { SolarReadingCollection, SolarTelemetryPoint } from "../../../domain/models/SolarReadingCollection";
-import { SolarGenerationWatts } from "../../../domain/values/SolarGenerationWatts";
+import { integrateSolarEnergyKwh } from "../../../domain/models/SolarEnergyIntegration";
 
 interface DailyReportResponse {
   success: boolean;
@@ -164,14 +163,9 @@ export default async function handleDailyReportCron(
 
       let todayKwh = 0;
       if (logs24h.length > 0) {
-        const points24h: SolarTelemetryPoint[] = logs24h.map((l) => ({
-          watts: new SolarGenerationWatts(l.solarInputWatts),
-          outputWatts: l.outputWatts ?? 0,
-          batteryPercentage: l.batteryPercentage,
-          timestamp: l.executedAt,
-        }));
-        const col = new SolarReadingCollection(points24h);
-        todayKwh = Number((col.calculateAccumulatedEnergyWattHours(24) / 1000).toFixed(2));
+        // Sample-and-hold (gap ≤ 2h) em vez de média×span: amostragem
+        // concentrada ao meio-dia não projeta a média sobre a noite inteira.
+        todayKwh = Number(integrateSolarEnergyKwh(logs24h).kwh.toFixed(2));
       }
 
       // Mês acumulado
@@ -192,15 +186,7 @@ export default async function handleDailyReportCron(
 
       let monthKwh = todayKwh;
       if (monthLogs.length > 0) {
-        const monthPoints: SolarTelemetryPoint[] = monthLogs.map((l) => ({
-          watts: new SolarGenerationWatts(l.solarInputWatts),
-          batteryPercentage: l.batteryPercentage,
-          outputWatts: l.outputWatts ?? 0,
-          timestamp: l.executedAt,
-        }));
-        const mCol = new SolarReadingCollection(monthPoints);
-        const mHours = Math.max(1, Math.ceil((nowTimestamp - startOfMonth.getTime()) / (1000 * 60 * 60)));
-        monthKwh = Math.max(todayKwh, Number((mCol.calculateAccumulatedEnergyWattHours(mHours) / 1000).toFixed(2)));
+        monthKwh = Math.max(todayKwh, Number(integrateSolarEnergyKwh(monthLogs).kwh.toFixed(2)));
       }
 
       const tariff = config.energyCostPerKwh ?? 0.92;
@@ -295,6 +281,8 @@ export default async function handleDailyReportCron(
           telegramBotToken: decryptedSecrets.telegramBotToken,
           telegramChatId: config.telegramChatId,
           isNotificationActive: config.isNotificationActive,
+          isTelegramActive: (config as { isTelegramActive?: boolean }).isTelegramActive,
+          isWhatsAppActive: (config as { isWhatsAppActive?: boolean }).isWhatsAppActive,
         }
       );
 

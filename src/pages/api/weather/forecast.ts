@@ -3,6 +3,7 @@ import { prisma } from "../../../infrastructure/database/prismaClient";
 import { extractUserFromRequest } from "../../../infrastructure/auth/sessionHelper";
 import {
   OpenMeteoSolarForecastService,
+  resolveEffectiveSolarCapacityWatts,
   type WeatherForecastResponseData,
   type SolarForecastResult,
 } from "../../../infrastructure/services/OpenMeteoSolarForecastService";
@@ -20,6 +21,12 @@ interface WeatherForecastResponseBody {
     peakSunHours?: number | null;
     irradianceKwhM2?: number | null;
     estimatedDailyGenerationKwh?: number | null;
+    solarPanelCapacityWatts?: number | null;
+    effectiveSolarCapacityWatts?: number | null;
+    solarInputMaxWatts?: number | null;
+    solarInputMaxLabel?: string | null;
+    isSolarCapacityCapped?: boolean | null;
+    isPanelCapacityConfigured?: boolean | null;
     isDaylightOnlyActive?: boolean;
     sunrise?: string | null;
     sunset?: string | null;
@@ -108,7 +115,9 @@ export default async function handleWeatherForecast(
         configuration.latitude,
         configuration.longitude,
         configuration.minAdaptiveThreshold ?? 20,
-        configuration.maxAdaptiveThreshold ?? 50
+        configuration.maxAdaptiveThreshold ?? 50,
+        configuration.solarPanelCapacityWatts ?? 0,
+        { deviceModel: (configuration as { deviceModel?: string | null }).deviceModel ?? null }
       );
     } catch {
       // Fallback gracioso caso a chamada solar falhe isoladamente
@@ -127,6 +136,17 @@ export default async function handleWeatherForecast(
         peakSunHours: solarForecast?.peakSunHours ?? null,
         irradianceKwhM2: solarForecast?.irradianceKwhM2 ?? null,
         estimatedDailyGenerationKwh: solarForecast?.estimatedDailyGenerationKwh ?? null,
+        solarPanelCapacityWatts: configuration.solarPanelCapacityWatts ?? 0,
+        effectiveSolarCapacityWatts:
+          solarForecast?.effectiveSolarCapacityWatts ??
+          resolveEffectiveSolarCapacityWatts(
+            configuration.solarPanelCapacityWatts ?? 0,
+            (configuration as { deviceModel?: string | null }).deviceModel ?? null
+          ).effectiveCapacityWatts,
+        solarInputMaxWatts: solarForecast?.solarInputMaxWatts ?? null,
+        solarInputMaxLabel: solarForecast?.solarInputMaxLabel ?? null,
+        isSolarCapacityCapped: solarForecast?.isSolarCapacityCapped ?? null,
+        isPanelCapacityConfigured: solarForecast?.isPanelCapacityConfigured ?? null,
         isDaylightOnlyActive: configuration.isDaylightOnlyActive ?? false,
         sunrise: solarForecast?.sunrise ?? null,
         sunset: solarForecast?.sunset ?? null,

@@ -243,8 +243,10 @@ describe("Comutação noturna da ATS (fim da janela solar)", () => {
         expect.objectContaining({ actionState: "GRID" }),
         expect.anything()
       );
-      expect(userState.latestTelemetry.isAcOutputEnabled).toBe(false);
-      expect(userState.lastEvaluatedAcState).toBe(false);
+      // Sem mutação otimista do snapshot: próximo payload MQTT reconcilia o estado real.
+      expect(userState.latestTelemetry.isAcOutputEnabled).toBe(true);
+      // lastEvaluatedAcState não é atualizado em ENABLE/DISABLE (só reconcilia via payload).
+      expect(userState.lastEvaluatedAcState).toBeNull();
     });
 
     it("não chama a API à noite quando a saída AC já está desligada", async () => {

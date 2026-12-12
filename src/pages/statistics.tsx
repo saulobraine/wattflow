@@ -305,7 +305,7 @@ export default function StatisticsPage() {
       return {
         text: "text-primary",
         bg: "bg-primary",
-        badge: "bg-primary/80 text-primary border-primary/70 shadow-primary/40",
+        badge: "bg-primary/20 text-primary border-primary/70 shadow-primary/40",
         label: "Hardware EMS Ativo / Proteção Térmica Integrada",
       };
     }
@@ -313,7 +313,7 @@ export default function StatisticsPage() {
       return {
         text: "text-primary",
         bg: "bg-primary",
-        badge: "bg-primary/80 text-primary border-primary/60",
+        badge: "bg-primary/20 text-primary border-primary/60",
         label: "Normal / Fria",
       };
     }
@@ -321,14 +321,14 @@ export default function StatisticsPage() {
       return {
         text: "text-secondary",
         bg: "bg-secondary",
-        badge: "bg-secondary/80 text-secondary border-secondary/60",
+        badge: "bg-secondary/20 text-secondary border-secondary/60",
         label: "Aquecimento Moderado",
       };
     }
     return {
       text: "text-error",
       bg: "bg-error",
-      badge: "bg-error/80 text-error border-error/60",
+      badge: "bg-error/20 text-error border-error/60",
       label: "Alerta Térmico Crítico",
     };
   };
@@ -614,7 +614,8 @@ export default function StatisticsPage() {
 
             {/* Card 3: Balanço Instantâneo */}
             {(() => {
-              const spark = buildSparkline((data?.chartPoints ?? []).map((p) => p.netWatts));
+              // Vetor PV -> Delta Pro é estático (sem série/telemetria): a direção
+              // só reflete o sinal instantâneo do balanço, sem oscilar por tick.
               return (
                 <div className="animate-card stagger-4 rounded-[8px] bg-surface-container-low p-space-lg flex flex-col justify-between shadow-sm relative overflow-hidden group hover:bg-surface-container transition-colors">
                   <div className="absolute -right-8 -bottom-8 w-32 h-32 bg-primary/10 rounded-full blur-2xl pointer-events-none" />
@@ -667,25 +668,9 @@ export default function StatisticsPage() {
                           <span className="h-1.5 w-1.5 rounded-full bg-secondary" /> PV
                         </span>
                         <div className="flex-1 flex items-center justify-center overflow-hidden px-2">
-                          {spark.line ? (
-                            <svg
-                              className="w-full h-4 text-primary"
-                              fill="none"
-                              preserveAspectRatio="none"
-                              viewBox="0 0 200 40"
-                              aria-hidden="true"
-                            >
-                              <path
-                                d={spark.line}
-                                stroke="currentColor"
-                                strokeLinecap="round"
-                                strokeWidth="2"
-                                vectorEffect="non-scaling-stroke"
-                              />
-                            </svg>
-                          ) : (
-                            <span className="text-primary font-bold tracking-widest animate-pulse">————▶</span>
-                          )}
+                          <span className="text-primary font-bold tracking-widest" aria-hidden="true">
+                            {isInstantNetPositive ? "————▶" : "◀————"}
+                          </span>
                         </div>
                         <span className="flex items-center gap-1 text-primary font-medium">
                           <span className="h-1.5 w-1.5 rounded-full bg-primary" /> Delta Pro
@@ -1890,7 +1875,7 @@ export default function StatisticsPage() {
                         <ShieldCheck className="w-4 h-4 text-primary" aria-hidden="true" />
                         Hardware EMS Ativo / Proteção Térmica Integrada
                       </span>
-                      <span className="text-[10px] font-mono text-primary bg-primary px-2 py-0.5 rounded-[2px] border border-primary/60">
+                      <span className="text-[10px] font-mono text-primary bg-primary/20 px-2 py-0.5 rounded-[2px] border border-primary/60">
                         EcoFlow River 2
                       </span>
                     </div>
@@ -2054,7 +2039,7 @@ export default function StatisticsPage() {
               </div>
 
               <div className="flex flex-wrap items-center gap-2 self-start sm:self-auto">
-                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold px-3 py-1 rounded-full bg-tertiary/80 text-tertiary border border-tertiary/60 shadow-sm">
+                <span className="inline-flex items-center gap-1.5 text-xs font-mono font-bold px-3 py-1 rounded-full bg-tertiary/20 text-tertiary border border-tertiary/60 shadow-sm">
                   <BatteryCharging className="w-3.5 h-3.5 text-tertiary" aria-hidden="true" />
                   {data.applianceSimulation.activeAppliancesCount} / {data.applianceSimulation.totalAppliancesCount} Aparelhos Ativos
                 </span>

@@ -1,0 +1,4 @@
+﻿GATE-BANCO: postgresql: 127.0.0.1 55432 /wattflow_m1_test
+branch=feat/android-native
+head=0ed4df3
+health HTTP 200 {"status":"healthy"}

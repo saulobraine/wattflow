@@ -1,0 +1,1359 @@
+{
+  "range": "7d",
+  "summary": {
+    "totalSolarGeneratedKwh": 45.31,
+    "totalConsumedKwh": 58.23,
+    "netEnergyKwh": -12.92,
+    "peakSolarWatts": 1014,
+    "peakOutputWatts": 749,
+    "averageBatteryPercentage": 61,
+    "estimatedSavingsBrl": 41.68,
+    "gridAvoidancePercentage": 77.8
+  },
+  "points": [
+    {
+      "timestamp": "2026-12-02T21:00:00.000Z",
+      "label": "02/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 730,
+      "netWatts": -730,
+      "batteryPercentage": 58
+    },
+    {
+      "timestamp": "2026-12-02T22:00:00.000Z",
+      "label": "02/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 613,
+      "netWatts": -613,
+      "batteryPercentage": 64
+    },
+    {
+      "timestamp": "2026-12-02T23:00:00.000Z",
+      "label": "02/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 449,
+      "netWatts": -449,
+      "batteryPercentage": 67
+    },
+    {
+      "timestamp": "2026-12-03T00:00:00.000Z",
+      "label": "02/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 423,
+      "netWatts": -423,
+      "batteryPercentage": 70
+    },
+    {
+      "timestamp": "2026-12-03T01:00:00.000Z",
+      "label": "02/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 239,
+      "netWatts": -239,
+      "batteryPercentage": 74
+    },
+    {
+      "timestamp": "2026-12-03T02:00:00.000Z",
+      "label": "02/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 381,
+      "netWatts": -381,
+      "batteryPercentage": 78
+    },
+    {
+      "timestamp": "2026-12-03T03:00:00.000Z",
+      "label": "03/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 309,
+      "netWatts": -309,
+      "batteryPercentage": 79
+    },
+    {
+      "timestamp": "2026-12-03T04:00:00.000Z",
+      "label": "03/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 445,
+      "netWatts": -445,
+      "batteryPercentage": 83
+    },
+    {
+      "timestamp": "2026-12-03T05:00:00.000Z",
+      "label": "03/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 195,
+      "netWatts": -195,
+      "batteryPercentage": 84
+    },
+    {
+      "timestamp": "2026-12-03T06:00:00.000Z",
+      "label": "03/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 172,
+      "netWatts": -172,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-03T07:00:00.000Z",
+      "label": "03/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 410,
+      "netWatts": -410,
+      "batteryPercentage": 87
+    },
+    {
+      "timestamp": "2026-12-03T08:00:00.000Z",
+      "label": "03/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 495,
+      "netWatts": -495,
+      "batteryPercentage": 87
+    },
+    {
+      "timestamp": "2026-12-03T09:00:00.000Z",
+      "label": "03/12 06:00",
+      "solarWatts": 60,
+      "outputWatts": 447,
+      "netWatts": -387,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-03T10:00:00.000Z",
+      "label": "03/12 07:00",
+      "solarWatts": 289,
+      "outputWatts": 378,
+      "netWatts": -89,
+      "batteryPercentage": 89
+    },
+    {
+      "timestamp": "2026-12-03T11:00:00.000Z",
+      "label": "03/12 08:00",
+      "solarWatts": 474,
+      "outputWatts": 310,
+      "netWatts": 164,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-03T12:00:00.000Z",
+      "label": "03/12 09:00",
+      "solarWatts": 623,
+      "outputWatts": 383,
+      "netWatts": 240,
+      "batteryPercentage": 87
+    },
+    {
+      "timestamp": "2026-12-03T13:00:00.000Z",
+      "label": "03/12 10:00",
+      "solarWatts": 656,
+      "outputWatts": 192,
+      "netWatts": 464,
+      "batteryPercentage": 85
+    },
+    {
+      "timestamp": "2026-12-03T14:00:00.000Z",
+      "label": "03/12 11:00",
+      "solarWatts": 781,
+      "outputWatts": 350,
+      "netWatts": 431,
+      "batteryPercentage": 81
+    },
+    {
+      "timestamp": "2026-12-03T15:00:00.000Z",
+      "label": "03/12 12:00",
+      "solarWatts": 952,
+      "outputWatts": 435,
+      "netWatts": 517,
+      "batteryPercentage": 81
+    },
+    {
+      "timestamp": "2026-12-03T16:00:00.000Z",
+      "label": "03/12 13:00",
+      "solarWatts": 939,
+      "outputWatts": 435,
+      "netWatts": 504,
+      "batteryPercentage": 74
+    },
+    {
+      "timestamp": "2026-12-03T17:00:00.000Z",
+      "label": "03/12 14:00",
+      "solarWatts": 605,
+      "outputWatts": 250,
+      "netWatts": 355,
+      "batteryPercentage": 73
+    },
+    {
+      "timestamp": "2026-12-03T18:00:00.000Z",
+      "label": "03/12 15:00",
+      "solarWatts": 616,
+      "outputWatts": 432,
+      "netWatts": 184,
+      "batteryPercentage": 68
+    },
+    {
+      "timestamp": "2026-12-03T19:00:00.000Z",
+      "label": "03/12 16:00",
+      "solarWatts": 454,
+      "outputWatts": 465,
+      "netWatts": -11,
+      "batteryPercentage": 64
+    },
+    {
+      "timestamp": "2026-12-03T20:00:00.000Z",
+      "label": "03/12 17:00",
+      "solarWatts": 157,
+      "outputWatts": 292,
+      "netWatts": -135,
+      "batteryPercentage": 61
+    },
+    {
+      "timestamp": "2026-12-03T21:00:00.000Z",
+      "label": "03/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 665,
+      "netWatts": -665,
+      "batteryPercentage": 58
+    },
+    {
+      "timestamp": "2026-12-03T22:00:00.000Z",
+      "label": "03/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 600,
+      "netWatts": -600,
+      "batteryPercentage": 54
+    },
+    {
+      "timestamp": "2026-12-03T23:00:00.000Z",
+      "label": "03/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 592,
+      "netWatts": -592,
+      "batteryPercentage": 51
+    },
+    {
+      "timestamp": "2026-12-04T00:00:00.000Z",
+      "label": "03/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 262,
+      "netWatts": -262,
+      "batteryPercentage": 45
+    },
+    {
+      "timestamp": "2026-12-04T01:00:00.000Z",
+      "label": "03/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 403,
+      "netWatts": -403,
+      "batteryPercentage": 44
+    },
+    {
+      "timestamp": "2026-12-04T02:00:00.000Z",
+      "label": "03/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 286,
+      "netWatts": -286,
+      "batteryPercentage": 39
+    },
+    {
+      "timestamp": "2026-12-04T03:00:00.000Z",
+      "label": "04/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 448,
+      "netWatts": -448,
+      "batteryPercentage": 38
+    },
+    {
+      "timestamp": "2026-12-04T04:00:00.000Z",
+      "label": "04/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 291,
+      "netWatts": -291,
+      "batteryPercentage": 33
+    },
+    {
+      "timestamp": "2026-12-04T05:00:00.000Z",
+      "label": "04/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 239,
+      "netWatts": -239,
+      "batteryPercentage": 32
+    },
+    {
+      "timestamp": "2026-12-04T06:00:00.000Z",
+      "label": "04/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 249,
+      "netWatts": -249,
+      "batteryPercentage": 30
+    },
+    {
+      "timestamp": "2026-12-04T07:00:00.000Z",
+      "label": "04/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 210,
+      "netWatts": -210,
+      "batteryPercentage": 28
+    },
+    {
+      "timestamp": "2026-12-04T08:00:00.000Z",
+      "label": "04/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 360,
+      "netWatts": -360,
+      "batteryPercentage": 29
+    },
+    {
+      "timestamp": "2026-12-04T09:00:00.000Z",
+      "label": "04/12 06:00",
+      "solarWatts": 69,
+      "outputWatts": 295,
+      "netWatts": -226,
+      "batteryPercentage": 27
+    },
+    {
+      "timestamp": "2026-12-04T10:00:00.000Z",
+      "label": "04/12 07:00",
+      "solarWatts": 260,
+      "outputWatts": 270,
+      "netWatts": -10,
+      "batteryPercentage": 27
+    },
+    {
+      "timestamp": "2026-12-04T11:00:00.000Z",
+      "label": "04/12 08:00",
+      "solarWatts": 456,
+      "outputWatts": 207,
+      "netWatts": 249,
+      "batteryPercentage": 29
+    },
+    {
+      "timestamp": "2026-12-04T12:00:00.000Z",
+      "label": "04/12 09:00",
+      "solarWatts": 600,
+      "outputWatts": 324,
+      "netWatts": 276,
+      "batteryPercentage": 31
+    },
+    {
+      "timestamp": "2026-12-04T13:00:00.000Z",
+      "label": "04/12 10:00",
+      "solarWatts": 695,
+      "outputWatts": 372,
+      "netWatts": 323,
+      "batteryPercentage": 31
+    },
+    {
+      "timestamp": "2026-12-04T14:00:00.000Z",
+      "label": "04/12 11:00",
+      "solarWatts": 1005,
+      "outputWatts": 327,
+      "netWatts": 678,
+      "batteryPercentage": 34
+    },
+    {
+      "timestamp": "2026-12-04T15:00:00.000Z",
+      "label": "04/12 12:00",
+      "solarWatts": 966,
+      "outputWatts": 217,
+      "netWatts": 749,
+      "batteryPercentage": 37
+    },
+    {
+      "timestamp": "2026-12-04T16:00:00.000Z",
+      "label": "04/12 13:00",
+      "solarWatts": 895,
+      "outputWatts": 275,
+      "netWatts": 620,
+      "batteryPercentage": 41
+    },
+    {
+      "timestamp": "2026-12-04T17:00:00.000Z",
+      "label": "04/12 14:00",
+      "solarWatts": 633,
+      "outputWatts": 239,
+      "netWatts": 394,
+      "batteryPercentage": 44
+    },
+    {
+      "timestamp": "2026-12-04T18:00:00.000Z",
+      "label": "04/12 15:00",
+      "solarWatts": 607,
+      "outputWatts": 381,
+      "netWatts": 226,
+      "batteryPercentage": 48
+    },
+    {
+      "timestamp": "2026-12-04T19:00:00.000Z",
+      "label": "04/12 16:00",
+      "solarWatts": 450,
+      "outputWatts": 291,
+      "netWatts": 159,
+      "batteryPercentage": 50
+    },
+    {
+      "timestamp": "2026-12-04T20:00:00.000Z",
+      "label": "04/12 17:00",
+      "solarWatts": 144,
+      "outputWatts": 241,
+      "netWatts": -97,
+      "batteryPercentage": 54
+    },
+    {
+      "timestamp": "2026-12-04T21:00:00.000Z",
+      "label": "04/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 557,
+      "netWatts": -557,
+      "batteryPercentage": 60
+    },
+    {
+      "timestamp": "2026-12-04T22:00:00.000Z",
+      "label": "04/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 442,
+      "netWatts": -442,
+      "batteryPercentage": 62
+    },
+    {
+      "timestamp": "2026-12-04T23:00:00.000Z",
+      "label": "04/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 646,
+      "netWatts": -646,
+      "batteryPercentage": 67
+    },
+    {
+      "timestamp": "2026-12-05T00:00:00.000Z",
+      "label": "04/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 452,
+      "netWatts": -452,
+      "batteryPercentage": 70
+    },
+    {
+      "timestamp": "2026-12-05T01:00:00.000Z",
+      "label": "04/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 391,
+      "netWatts": -391,
+      "batteryPercentage": 73
+    },
+    {
+      "timestamp": "2026-12-05T02:00:00.000Z",
+      "label": "04/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 269,
+      "netWatts": -269,
+      "batteryPercentage": 77
+    },
+    {
+      "timestamp": "2026-12-05T03:00:00.000Z",
+      "label": "05/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 312,
+      "netWatts": -312,
+      "batteryPercentage": 80
+    },
+    {
+      "timestamp": "2026-12-05T04:00:00.000Z",
+      "label": "05/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 162,
+      "netWatts": -162,
+      "batteryPercentage": 83
+    },
+    {
+      "timestamp": "2026-12-05T05:00:00.000Z",
+      "label": "05/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 196,
+      "netWatts": -196,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-05T06:00:00.000Z",
+      "label": "05/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 213,
+      "netWatts": -213,
+      "batteryPercentage": 87
+    },
+    {
+      "timestamp": "2026-12-05T07:00:00.000Z",
+      "label": "05/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 299,
+      "netWatts": -299,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-05T08:00:00.000Z",
+      "label": "05/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 468,
+      "netWatts": -468,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-05T09:00:00.000Z",
+      "label": "05/12 06:00",
+      "solarWatts": 57,
+      "outputWatts": 448,
+      "netWatts": -391,
+      "batteryPercentage": 90
+    },
+    {
+      "timestamp": "2026-12-05T10:00:00.000Z",
+      "label": "05/12 07:00",
+      "solarWatts": 305,
+      "outputWatts": 340,
+      "netWatts": -35,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-05T11:00:00.000Z",
+      "label": "05/12 08:00",
+      "solarWatts": 438,
+      "outputWatts": 322,
+      "netWatts": 116,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-05T12:00:00.000Z",
+      "label": "05/12 09:00",
+      "solarWatts": 716,
+      "outputWatts": 266,
+      "netWatts": 450,
+      "batteryPercentage": 85
+    },
+    {
+      "timestamp": "2026-12-05T13:00:00.000Z",
+      "label": "05/12 10:00",
+      "solarWatts": 726,
+      "outputWatts": 399,
+      "netWatts": 327,
+      "batteryPercentage": 84
+    },
+    {
+      "timestamp": "2026-12-05T14:00:00.000Z",
+      "label": "05/12 11:00",
+      "solarWatts": 677,
+      "outputWatts": 341,
+      "netWatts": 336,
+      "batteryPercentage": 80
+    },
+    {
+      "timestamp": "2026-12-05T15:00:00.000Z",
+      "label": "05/12 12:00",
+      "solarWatts": 772,
+      "outputWatts": 324,
+      "netWatts": 448,
+      "batteryPercentage": 79
+    },
+    {
+      "timestamp": "2026-12-05T16:00:00.000Z",
+      "label": "05/12 13:00",
+      "solarWatts": 754,
+      "outputWatts": 400,
+      "netWatts": 354,
+      "batteryPercentage": 76
+    },
+    {
+      "timestamp": "2026-12-05T17:00:00.000Z",
+      "label": "05/12 14:00",
+      "solarWatts": 708,
+      "outputWatts": 214,
+      "netWatts": 494,
+      "batteryPercentage": 72
+    },
+    {
+      "timestamp": "2026-12-05T18:00:00.000Z",
+      "label": "05/12 15:00",
+      "solarWatts": 586,
+      "outputWatts": 232,
+      "netWatts": 354,
+      "batteryPercentage": 70
+    },
+    {
+      "timestamp": "2026-12-05T19:00:00.000Z",
+      "label": "05/12 16:00",
+      "solarWatts": 410,
+      "outputWatts": 410,
+      "netWatts": 0,
+      "batteryPercentage": 65
+    },
+    {
+      "timestamp": "2026-12-05T20:00:00.000Z",
+      "label": "05/12 17:00",
+      "solarWatts": 125,
+      "outputWatts": 210,
+      "netWatts": -85,
+      "batteryPercentage": 62
+    },
+    {
+      "timestamp": "2026-12-05T21:00:00.000Z",
+      "label": "05/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 617,
+      "netWatts": -617,
+      "batteryPercentage": 57
+    },
+    {
+      "timestamp": "2026-12-05T22:00:00.000Z",
+      "label": "05/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 556,
+      "netWatts": -556,
+      "batteryPercentage": 52
+    },
+    {
+      "timestamp": "2026-12-05T23:00:00.000Z",
+      "label": "05/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 584,
+      "netWatts": -584,
+      "batteryPercentage": 49
+    },
+    {
+      "timestamp": "2026-12-06T00:00:00.000Z",
+      "label": "05/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 310,
+      "netWatts": -310,
+      "batteryPercentage": 46
+    },
+    {
+      "timestamp": "2026-12-06T01:00:00.000Z",
+      "label": "05/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 249,
+      "netWatts": -249,
+      "batteryPercentage": 43
+    },
+    {
+      "timestamp": "2026-12-06T02:00:00.000Z",
+      "label": "05/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 267,
+      "netWatts": -267,
+      "batteryPercentage": 40
+    },
+    {
+      "timestamp": "2026-12-06T03:00:00.000Z",
+      "label": "06/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 285,
+      "netWatts": -285,
+      "batteryPercentage": 37
+    },
+    {
+      "timestamp": "2026-12-06T04:00:00.000Z",
+      "label": "06/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 391,
+      "netWatts": -391,
+      "batteryPercentage": 35
+    },
+    {
+      "timestamp": "2026-12-06T05:00:00.000Z",
+      "label": "06/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 229,
+      "netWatts": -229,
+      "batteryPercentage": 31
+    },
+    {
+      "timestamp": "2026-12-06T06:00:00.000Z",
+      "label": "06/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 297,
+      "netWatts": -297,
+      "batteryPercentage": 30
+    },
+    {
+      "timestamp": "2026-12-06T07:00:00.000Z",
+      "label": "06/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 354,
+      "netWatts": -354,
+      "batteryPercentage": 28
+    },
+    {
+      "timestamp": "2026-12-06T08:00:00.000Z",
+      "label": "06/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 324,
+      "netWatts": -324,
+      "batteryPercentage": 29
+    },
+    {
+      "timestamp": "2026-12-06T09:00:00.000Z",
+      "label": "06/12 06:00",
+      "solarWatts": 54,
+      "outputWatts": 411,
+      "netWatts": -357,
+      "batteryPercentage": 27
+    },
+    {
+      "timestamp": "2026-12-06T10:00:00.000Z",
+      "label": "06/12 07:00",
+      "solarWatts": 292,
+      "outputWatts": 382,
+      "netWatts": -90,
+      "batteryPercentage": 30
+    },
+    {
+      "timestamp": "2026-12-06T11:00:00.000Z",
+      "label": "06/12 08:00",
+      "solarWatts": 530,
+      "outputWatts": 433,
+      "netWatts": 97,
+      "batteryPercentage": 29
+    },
+    {
+      "timestamp": "2026-12-06T12:00:00.000Z",
+      "label": "06/12 09:00",
+      "solarWatts": 724,
+      "outputWatts": 265,
+      "netWatts": 459,
+      "batteryPercentage": 31
+    },
+    {
+      "timestamp": "2026-12-06T13:00:00.000Z",
+      "label": "06/12 10:00",
+      "solarWatts": 626,
+      "outputWatts": 305,
+      "netWatts": 321,
+      "batteryPercentage": 32
+    },
+    {
+      "timestamp": "2026-12-06T14:00:00.000Z",
+      "label": "06/12 11:00",
+      "solarWatts": 863,
+      "outputWatts": 321,
+      "netWatts": 542,
+      "batteryPercentage": 35
+    },
+    {
+      "timestamp": "2026-12-06T15:00:00.000Z",
+      "label": "06/12 12:00",
+      "solarWatts": 868,
+      "outputWatts": 236,
+      "netWatts": 632,
+      "batteryPercentage": 38
+    },
+    {
+      "timestamp": "2026-12-06T16:00:00.000Z",
+      "label": "06/12 13:00",
+      "solarWatts": 884,
+      "outputWatts": 136,
+      "netWatts": 748,
+      "batteryPercentage": 41
+    },
+    {
+      "timestamp": "2026-12-06T17:00:00.000Z",
+      "label": "06/12 14:00",
+      "solarWatts": 722,
+      "outputWatts": 219,
+      "netWatts": 503,
+      "batteryPercentage": 44
+    },
+    {
+      "timestamp": "2026-12-06T18:00:00.000Z",
+      "label": "06/12 15:00",
+      "solarWatts": 537,
+      "outputWatts": 291,
+      "netWatts": 246,
+      "batteryPercentage": 47
+    },
+    {
+      "timestamp": "2026-12-06T19:00:00.000Z",
+      "label": "06/12 16:00",
+      "solarWatts": 357,
+      "outputWatts": 269,
+      "netWatts": 88,
+      "batteryPercentage": 53
+    },
+    {
+      "timestamp": "2026-12-06T20:00:00.000Z",
+      "label": "06/12 17:00",
+      "solarWatts": 180,
+      "outputWatts": 320,
+      "netWatts": -140,
+      "batteryPercentage": 55
+    },
+    {
+      "timestamp": "2026-12-06T21:00:00.000Z",
+      "label": "06/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 455,
+      "netWatts": -455,
+      "batteryPercentage": 58
+    },
+    {
+      "timestamp": "2026-12-06T22:00:00.000Z",
+      "label": "06/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 576,
+      "netWatts": -576,
+      "batteryPercentage": 62
+    },
+    {
+      "timestamp": "2026-12-06T23:00:00.000Z",
+      "label": "06/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 528,
+      "netWatts": -528,
+      "batteryPercentage": 67
+    },
+    {
+      "timestamp": "2026-12-07T00:00:00.000Z",
+      "label": "06/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 446,
+      "netWatts": -446,
+      "batteryPercentage": 70
+    },
+    {
+      "timestamp": "2026-12-07T01:00:00.000Z",
+      "label": "06/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 209,
+      "netWatts": -209,
+      "batteryPercentage": 73
+    },
+    {
+      "timestamp": "2026-12-07T02:00:00.000Z",
+      "label": "06/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 345,
+      "netWatts": -345,
+      "batteryPercentage": 77
+    },
+    {
+      "timestamp": "2026-12-07T03:00:00.000Z",
+      "label": "07/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 344,
+      "netWatts": -344,
+      "batteryPercentage": 81
+    },
+    {
+      "timestamp": "2026-12-07T04:00:00.000Z",
+      "label": "07/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 400,
+      "netWatts": -400,
+      "batteryPercentage": 82
+    },
+    {
+      "timestamp": "2026-12-07T05:00:00.000Z",
+      "label": "07/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 290,
+      "netWatts": -290,
+      "batteryPercentage": 84
+    },
+    {
+      "timestamp": "2026-12-07T06:00:00.000Z",
+      "label": "07/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 305,
+      "netWatts": -305,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-07T07:00:00.000Z",
+      "label": "07/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 378,
+      "netWatts": -378,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-07T08:00:00.000Z",
+      "label": "07/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 392,
+      "netWatts": -392,
+      "batteryPercentage": 89
+    },
+    {
+      "timestamp": "2026-12-07T09:00:00.000Z",
+      "label": "07/12 06:00",
+      "solarWatts": 48,
+      "outputWatts": 382,
+      "netWatts": -334,
+      "batteryPercentage": 87
+    },
+    {
+      "timestamp": "2026-12-07T10:00:00.000Z",
+      "label": "07/12 07:00",
+      "solarWatts": 270,
+      "outputWatts": 180,
+      "netWatts": 90,
+      "batteryPercentage": 89
+    },
+    {
+      "timestamp": "2026-12-07T11:00:00.000Z",
+      "label": "07/12 08:00",
+      "solarWatts": 380,
+      "outputWatts": 442,
+      "netWatts": -62,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-07T12:00:00.000Z",
+      "label": "07/12 09:00",
+      "solarWatts": 668,
+      "outputWatts": 440,
+      "netWatts": 228,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-07T13:00:00.000Z",
+      "label": "07/12 10:00",
+      "solarWatts": 780,
+      "outputWatts": 276,
+      "netWatts": 504,
+      "batteryPercentage": 85
+    },
+    {
+      "timestamp": "2026-12-07T14:00:00.000Z",
+      "label": "07/12 11:00",
+      "solarWatts": 857,
+      "outputWatts": 356,
+      "netWatts": 501,
+      "batteryPercentage": 82
+    },
+    {
+      "timestamp": "2026-12-07T15:00:00.000Z",
+      "label": "07/12 12:00",
+      "solarWatts": 899,
+      "outputWatts": 179,
+      "netWatts": 720,
+      "batteryPercentage": 79
+    },
+    {
+      "timestamp": "2026-12-07T16:00:00.000Z",
+      "label": "07/12 13:00",
+      "solarWatts": 849,
+      "outputWatts": 401,
+      "netWatts": 448,
+      "batteryPercentage": 76
+    },
+    {
+      "timestamp": "2026-12-07T17:00:00.000Z",
+      "label": "07/12 14:00",
+      "solarWatts": 793,
+      "outputWatts": 276,
+      "netWatts": 517,
+      "batteryPercentage": 73
+    },
+    {
+      "timestamp": "2026-12-07T18:00:00.000Z",
+      "label": "07/12 15:00",
+      "solarWatts": 600,
+      "outputWatts": 253,
+      "netWatts": 347,
+      "batteryPercentage": 69
+    },
+    {
+      "timestamp": "2026-12-07T19:00:00.000Z",
+      "label": "07/12 16:00",
+      "solarWatts": 324,
+      "outputWatts": 314,
+      "netWatts": 10,
+      "batteryPercentage": 64
+    },
+    {
+      "timestamp": "2026-12-07T20:00:00.000Z",
+      "label": "07/12 17:00",
+      "solarWatts": 170,
+      "outputWatts": 292,
+      "netWatts": -122,
+      "batteryPercentage": 61
+    },
+    {
+      "timestamp": "2026-12-07T21:00:00.000Z",
+      "label": "07/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 472,
+      "netWatts": -472,
+      "batteryPercentage": 57
+    },
+    {
+      "timestamp": "2026-12-07T22:00:00.000Z",
+      "label": "07/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 478,
+      "netWatts": -478,
+      "batteryPercentage": 53
+    },
+    {
+      "timestamp": "2026-12-07T23:00:00.000Z",
+      "label": "07/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 546,
+      "netWatts": -546,
+      "batteryPercentage": 48
+    },
+    {
+      "timestamp": "2026-12-08T00:00:00.000Z",
+      "label": "07/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 364,
+      "netWatts": -364,
+      "batteryPercentage": 46
+    },
+    {
+      "timestamp": "2026-12-08T01:00:00.000Z",
+      "label": "07/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 427,
+      "netWatts": -427,
+      "batteryPercentage": 42
+    },
+    {
+      "timestamp": "2026-12-08T02:00:00.000Z",
+      "label": "07/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 259,
+      "netWatts": -259,
+      "batteryPercentage": 39
+    },
+    {
+      "timestamp": "2026-12-08T03:00:00.000Z",
+      "label": "08/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 270,
+      "netWatts": -270,
+      "batteryPercentage": 36
+    },
+    {
+      "timestamp": "2026-12-08T04:00:00.000Z",
+      "label": "08/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 396,
+      "netWatts": -396,
+      "batteryPercentage": 34
+    },
+    {
+      "timestamp": "2026-12-08T05:00:00.000Z",
+      "label": "08/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 233,
+      "netWatts": -233,
+      "batteryPercentage": 32
+    },
+    {
+      "timestamp": "2026-12-08T06:00:00.000Z",
+      "label": "08/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 429,
+      "netWatts": -429,
+      "batteryPercentage": 29
+    },
+    {
+      "timestamp": "2026-12-08T07:00:00.000Z",
+      "label": "08/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 367,
+      "netWatts": -367,
+      "batteryPercentage": 29
+    },
+    {
+      "timestamp": "2026-12-08T08:00:00.000Z",
+      "label": "08/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 284,
+      "netWatts": -284,
+      "batteryPercentage": 28
+    },
+    {
+      "timestamp": "2026-12-08T09:00:00.000Z",
+      "label": "08/12 06:00",
+      "solarWatts": 56,
+      "outputWatts": 345,
+      "netWatts": -289,
+      "batteryPercentage": 28
+    },
+    {
+      "timestamp": "2026-12-08T10:00:00.000Z",
+      "label": "08/12 07:00",
+      "solarWatts": 258,
+      "outputWatts": 263,
+      "netWatts": -5,
+      "batteryPercentage": 28
+    },
+    {
+      "timestamp": "2026-12-08T11:00:00.000Z",
+      "label": "08/12 08:00",
+      "solarWatts": 521,
+      "outputWatts": 207,
+      "netWatts": 314,
+      "batteryPercentage": 30
+    },
+    {
+      "timestamp": "2026-12-08T12:00:00.000Z",
+      "label": "08/12 09:00",
+      "solarWatts": 691,
+      "outputWatts": 253,
+      "netWatts": 438,
+      "batteryPercentage": 31
+    },
+    {
+      "timestamp": "2026-12-08T13:00:00.000Z",
+      "label": "08/12 10:00",
+      "solarWatts": 784,
+      "outputWatts": 319,
+      "netWatts": 465,
+      "batteryPercentage": 31
+    },
+    {
+      "timestamp": "2026-12-08T14:00:00.000Z",
+      "label": "08/12 11:00",
+      "solarWatts": 716,
+      "outputWatts": 398,
+      "netWatts": 318,
+      "batteryPercentage": 34
+    },
+    {
+      "timestamp": "2026-12-08T15:00:00.000Z",
+      "label": "08/12 12:00",
+      "solarWatts": 769,
+      "outputWatts": 466,
+      "netWatts": 303,
+      "batteryPercentage": 38
+    },
+    {
+      "timestamp": "2026-12-08T16:00:00.000Z",
+      "label": "08/12 13:00",
+      "solarWatts": 698,
+      "outputWatts": 279,
+      "netWatts": 419,
+      "batteryPercentage": 41
+    },
+    {
+      "timestamp": "2026-12-08T17:00:00.000Z",
+      "label": "08/12 14:00",
+      "solarWatts": 618,
+      "outputWatts": 227,
+      "netWatts": 391,
+      "batteryPercentage": 45
+    },
+    {
+      "timestamp": "2026-12-08T18:00:00.000Z",
+      "label": "08/12 15:00",
+      "solarWatts": 561,
+      "outputWatts": 311,
+      "netWatts": 250,
+      "batteryPercentage": 47
+    },
+    {
+      "timestamp": "2026-12-08T19:00:00.000Z",
+      "label": "08/12 16:00",
+      "solarWatts": 396,
+      "outputWatts": 346,
+      "netWatts": 50,
+      "batteryPercentage": 51
+    },
+    {
+      "timestamp": "2026-12-08T20:00:00.000Z",
+      "label": "08/12 17:00",
+      "solarWatts": 158,
+      "outputWatts": 271,
+      "netWatts": -113,
+      "batteryPercentage": 55
+    },
+    {
+      "timestamp": "2026-12-08T21:00:00.000Z",
+      "label": "08/12 18:00",
+      "solarWatts": 0,
+      "outputWatts": 573,
+      "netWatts": -573,
+      "batteryPercentage": 61
+    },
+    {
+      "timestamp": "2026-12-08T22:00:00.000Z",
+      "label": "08/12 19:00",
+      "solarWatts": 0,
+      "outputWatts": 526,
+      "netWatts": -526,
+      "batteryPercentage": 64
+    },
+    {
+      "timestamp": "2026-12-08T23:00:00.000Z",
+      "label": "08/12 20:00",
+      "solarWatts": 0,
+      "outputWatts": 534,
+      "netWatts": -534,
+      "batteryPercentage": 66
+    },
+    {
+      "timestamp": "2026-12-09T00:00:00.000Z",
+      "label": "08/12 21:00",
+      "solarWatts": 0,
+      "outputWatts": 255,
+      "netWatts": -255,
+      "batteryPercentage": 71
+    },
+    {
+      "timestamp": "2026-12-09T01:00:00.000Z",
+      "label": "08/12 22:00",
+      "solarWatts": 0,
+      "outputWatts": 314,
+      "netWatts": -314,
+      "batteryPercentage": 75
+    },
+    {
+      "timestamp": "2026-12-09T02:00:00.000Z",
+      "label": "08/12 23:00",
+      "solarWatts": 0,
+      "outputWatts": 266,
+      "netWatts": -266,
+      "batteryPercentage": 77
+    },
+    {
+      "timestamp": "2026-12-09T03:00:00.000Z",
+      "label": "09/12 00:00",
+      "solarWatts": 0,
+      "outputWatts": 394,
+      "netWatts": -394,
+      "batteryPercentage": 81
+    },
+    {
+      "timestamp": "2026-12-09T04:00:00.000Z",
+      "label": "09/12 01:00",
+      "solarWatts": 0,
+      "outputWatts": 165,
+      "netWatts": -165,
+      "batteryPercentage": 81
+    },
+    {
+      "timestamp": "2026-12-09T05:00:00.000Z",
+      "label": "09/12 02:00",
+      "solarWatts": 0,
+      "outputWatts": 327,
+      "netWatts": -327,
+      "batteryPercentage": 84
+    },
+    {
+      "timestamp": "2026-12-09T06:00:00.000Z",
+      "label": "09/12 03:00",
+      "solarWatts": 0,
+      "outputWatts": 216,
+      "netWatts": -216,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-09T07:00:00.000Z",
+      "label": "09/12 04:00",
+      "solarWatts": 0,
+      "outputWatts": 308,
+      "netWatts": -308,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-09T08:00:00.000Z",
+      "label": "09/12 05:00",
+      "solarWatts": 0,
+      "outputWatts": 305,
+      "netWatts": -305,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-09T09:00:00.000Z",
+      "label": "09/12 06:00",
+      "solarWatts": 44,
+      "outputWatts": 358,
+      "netWatts": -314,
+      "batteryPercentage": 86
+    },
+    {
+      "timestamp": "2026-12-09T10:00:00.000Z",
+      "label": "09/12 07:00",
+      "solarWatts": 336,
+      "outputWatts": 279,
+      "netWatts": 57,
+      "batteryPercentage": 88
+    },
+    {
+      "timestamp": "2026-12-09T11:00:00.000Z",
+      "label": "09/12 08:00",
+      "solarWatts": 514,
+      "outputWatts": 180,
+      "netWatts": 334,
+      "batteryPercentage": 87
+    },
+    {
+      "timestamp": "2026-12-09T12:00:00.000Z",
+      "label": "09/12 09:00",
+      "solarWatts": 693,
+      "outputWatts": 348,
+      "netWatts": 345,
+      "batteryPercentage": 85
+    },
+    {
+      "timestamp": "2026-12-09T13:00:00.000Z",
+      "label": "09/12 10:00",
+      "solarWatts": 756,
+      "outputWatts": 413,
+      "netWatts": 343,
+      "batteryPercentage": 83
+    },
+    {
+      "timestamp": "2026-12-09T14:00:00.000Z",
+      "label": "09/12 11:00",
+      "solarWatts": 835,
+      "outputWatts": 145,
+      "netWatts": 690,
+      "batteryPercentage": 82
+    },
+    {
+      "timestamp": "2026-12-09T15:00:00.000Z",
+      "label": "09/12 12:00",
+      "solarWatts": 792,
+      "outputWatts": 353,
+      "netWatts": 439,
+      "batteryPercentage": 79
+    },
+    {
+      "timestamp": "2026-12-09T16:00:00.000Z",
+      "label": "09/12 13:00",
+      "solarWatts": 683,
+      "outputWatts": 266,
+      "netWatts": 417,
+      "batteryPercentage": 77
+    },
+    {
+      "timestamp": "2026-12-09T17:00:00.000Z",
+      "label": "09/12 14:00",
+      "solarWatts": 549,
+      "outputWatts": 305,
+      "netWatts": 244,
+      "batteryPercentage": 71
+    },
+    {
+      "timestamp": "2026-12-09T18:00:00.000Z",
+      "label": "09/12 15:00",
+      "solarWatts": 507,
+      "outputWatts": 342,
+      "netWatts": 165,
+      "batteryPercentage": 69
+    },
+    {
+      "timestamp": "2026-12-09T19:00:00.000Z",
+      "label": "09/12 16:00",
+      "solarWatts": 365,
+      "outputWatts": 414,
+      "netWatts": -49,
+      "batteryPercentage": 65
+    },
+    {
+      "timestamp": "2026-12-09T20:00:00.000Z",
+      "label": "09/12 17:00",
+      "solarWatts": 95,
+      "outputWatts": 374,
+      "netWatts": -279,
+      "batteryPercentage": 59
+    }
+  ]
+}

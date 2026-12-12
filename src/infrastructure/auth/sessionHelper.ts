@@ -13,12 +13,66 @@ export const SLIDING_REFRESH_THRESHOLD_MS = 29 * 24 * 60 * 60 * 1000;
 /** Intervalo mínimo entre "touches" de Session.lastSeenAt (evita escrita a cada request). */
 export const SESSION_TOUCH_INTERVAL_MS = 60 * 1000;
 
+export type AuthTransport = "cookie" | "bearer";
+
 export interface ExtractedSessionMeta {
   identity: UserIdentity;
   expiresAt: number;
   tokenVersion: number;
   /** Claim jti da sessão, quando emitida com registro de sessão. */
   jti: string | null;
+  /** Transporte efetivo já validado pela extração (Bearer nunca faz downgrade para cookie). */
+  transport: AuthTransport;
+}
+
+/**
+ * Transporte validado por requisição, registrado somente após extração bem-sucedida.
+ * É esse resultado (não a mera presença do header) que isenta o CSRF para Bearer.
+ */
+const validatedTransportByRequest = new WeakMap<object, AuthTransport>();
+
+export function hasBearerAuthorization(request: NextApiRequest): boolean {
+  const rawHeader = request.headers?.authorization;
+  const headerValue = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+  return typeof headerValue === "string" && /^Bearer\s+/i.test(headerValue.trim());
+}
+
+/**
+ * Indica se o Bearer apresentado tem formato de token de sessão do WattFlow
+ * (payload base64url com escopo `session`/`mobile_access`), sem verificar a assinatura.
+ * Usado para não confundir tentativas de Bearer de cron com credencial de usuário
+ * (a validação criptográfica continua integral na extração).
+ */
+export function hasBearerSessionToken(request: NextApiRequest): boolean {
+  const rawHeader = request.headers?.authorization;
+  const headerValue = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+  if (typeof headerValue !== "string") {
+    return false;
+  }
+  const match = /^Bearer\s+([^\s]+)$/i.exec(headerValue.trim());
+  if (!match) {
+    return false;
+  }
+  const parts = match[1].trim().split(".");
+  if (parts.length !== 2 || !parts[0]) {
+    return false;
+  }
+  try {
+    const payload: unknown = JSON.parse(Buffer.from(parts[0], "base64url").toString("utf8"));
+    if (typeof payload !== "object" || payload === null) {
+      return false;
+    }
+    const scope = (payload as { scope?: unknown }).scope;
+    return scope === "session" || scope === "mobile_access";
+  } catch {
+    return false;
+  }
+}
+
+function firstHeaderValue(request: NextApiRequest, name: string): string | null {
+  const rawHeader = request.headers?.[name];
+  const value = Array.isArray(rawHeader) ? rawHeader[0] : rawHeader;
+  return typeof value === "string" ? value : null;
 }
 
 const MIN_AUTH_SECRET_LENGTH = 32;
@@ -40,8 +94,24 @@ export function getAuthenticationTokenService(): AuthenticationTokenService {
  * - Exige correspondência exata entre Origin (ou Referer como fallback) e Host.
  * - Rejeita requisições cross-site sinalizadas via Sec-Fetch-Site ou sem cabeçalho de origem.
  */
-export function validateCsrfOrigin(request: NextApiRequest): boolean {
-  const method = (request.method || "GET").toUpperCase();
+export function validateCsrfOrigin(
+  request: NextApiRequest,
+  transport?: AuthTransport
+): boolean {
+  return validateCsrfOriginForMethod(request, transport);
+}
+
+function validateCsrfOriginForMethod(
+  request: NextApiRequest,
+  transport?: AuthTransport,
+  methodOverride?: string
+): boolean {
+  // Bearer já validado pela extração é imune a CSRF baseado em Origin (H2/B-03).
+  const effectiveTransport = transport ?? validatedTransportByRequest.get(request);
+  if (effectiveTransport === "bearer") {
+    return true;
+  }
+  const method = methodOverride ?? (request.method || "GET").toUpperCase();
   if (SAFE_HTTP_METHODS.has(method)) {
     return true;
   }
@@ -82,9 +152,18 @@ export function validateCsrfOrigin(request: NextApiRequest): boolean {
 
 export function enforceCsrfProtection(
   request: NextApiRequest,
-  response: NextApiResponse
+  response: NextApiResponse,
+  transport?: AuthTransport
 ): boolean {
-  if (validateCsrfOrigin(request)) {
+  const effectiveTransport = transport ?? validatedTransportByRequest.get(request);
+  // Método seguro (GET/HEAD/OPTIONS) pula a checagem em validateCsrfOrigin, mas
+  // quem chama este enforcer explicitamente (GET de CHALLENGE em passkey.ts) quer Origin válido:
+  // valida como se mutável fosse, sem exigir Origin no GET puro das demais rotas.
+  const isSafeMethod = SAFE_HTTP_METHODS.has((request.method || "GET").toUpperCase());
+  const ok = isSafeMethod
+    ? validateCsrfOriginForMethod(request, effectiveTransport, "POST")
+    : validateCsrfOrigin(request, effectiveTransport);
+  if (ok) {
     return true;
   }
 
@@ -147,20 +226,37 @@ export async function extractSessionWithMetaFromRequest(
   request: NextApiRequest,
   databaseClient: PrismaClient = prisma
 ): Promise<ExtractedSessionMeta | null> {
-  const cookieHeader = request.headers?.cookie;
-  if (!cookieHeader) {
-    return null;
-  }
+  const authorizationHeader = firstHeaderValue(request, "authorization");
+  const hasBearer = authorizationHeader !== null && /^Bearer\s+/i.test(authorizationHeader.trim());
 
-  const parsedCookies = parseCookiesFromHeader(cookieHeader);
-  const rawCookieToken = parsedCookies[SESSION_COOKIE_NAME];
-  if (!rawCookieToken) {
-    return null;
+  let rawToken: string;
+  let transport: AuthTransport;
+  if (hasBearer) {
+    const bearerToken = authorizationHeader.trim().replace(/^Bearer\s+/i, "").trim();
+    if (!bearerToken) {
+      return null;
+    }
+    rawToken = bearerToken;
+    transport = "bearer";
+  } else {
+    const cookieHeader = request.headers?.cookie;
+    if (!cookieHeader) {
+      return null;
+    }
+    const parsedCookies = parseCookiesFromHeader(cookieHeader);
+    const rawCookieToken = parsedCookies[SESSION_COOKIE_NAME];
+    if (!rawCookieToken) {
+      return null;
+    }
+    rawToken = rawCookieToken;
+    transport = "cookie";
   }
 
   const service = getAuthenticationTokenService();
-  const tokenValue = new UserSessionToken(rawCookieToken);
-  const inspectedToken = service.inspectSessionToken(tokenValue);
+  const inspectedToken =
+    transport === "bearer"
+      ? service.inspectBearerAccessToken(rawToken)
+      : service.inspectSessionToken(new UserSessionToken(rawToken));
   if (!inspectedToken) {
     return null;
   }
@@ -202,11 +298,13 @@ export async function extractSessionWithMetaFromRequest(
   try {
     const currentEmail = new UserEmail(persistedUser.email);
     const currentIdentity = new UserIdentity(persistedUser.id, currentEmail, currentDbTokenVersion);
+    validatedTransportByRequest.set(request, transport);
     return {
       identity: currentIdentity,
       expiresAt: inspectedToken.expiresAt,
       tokenVersion: currentDbTokenVersion,
       jti: tokenJti,
+      transport,
     };
   } catch {
     return null;

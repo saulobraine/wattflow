@@ -1,0 +1,111 @@
+{
+  "range": "year",
+  "summary": {
+    "totalSolarGeneratedKwh": 2959.78,
+    "totalConsumedKwh": 2570.06,
+    "netEnergyKwh": 389.72,
+    "peakSolarWatts": 1053,
+    "peakOutputWatts": 750,
+    "averageBatteryPercentage": 72,
+    "estimatedSavingsBrl": 2723,
+    "gridAvoidancePercentage": 100
+  },
+  "points": [
+    {
+      "timestamp": "2026-01-01T03:00:00.000Z",
+      "label": "Jan/26",
+      "solarWatts": 350,
+      "outputWatts": 283,
+      "netWatts": 67,
+      "batteryPercentage": 72
+    },
+    {
+      "timestamp": "2026-02-01T03:00:00.000Z",
+      "label": "Fev/26",
+      "solarWatts": 348,
+      "outputWatts": 287,
+      "netWatts": 61,
+      "batteryPercentage": 73
+    },
+    {
+      "timestamp": "2026-03-01T03:00:00.000Z",
+      "label": "Mar/26",
+      "solarWatts": 351,
+      "outputWatts": 285,
+      "netWatts": 66,
+      "batteryPercentage": 78
+    },
+    {
+      "timestamp": "2026-04-01T03:00:00.000Z",
+      "label": "Abr/26",
+      "solarWatts": 350,
+      "outputWatts": 285,
+      "netWatts": 65,
+      "batteryPercentage": 75
+    },
+    {
+      "timestamp": "2026-05-01T03:00:00.000Z",
+      "label": "Mai/26",
+      "solarWatts": 350,
+      "outputWatts": 283,
+      "netWatts": 67,
+      "batteryPercentage": 72
+    },
+    {
+      "timestamp": "2026-06-01T03:00:00.000Z",
+      "label": "Jun/26",
+      "solarWatts": 350,
+      "outputWatts": 285,
+      "netWatts": 65,
+      "batteryPercentage": 72
+    },
+    {
+      "timestamp": "2026-07-01T03:00:00.000Z",
+      "label": "Jul/26",
+      "solarWatts": 349,
+      "outputWatts": 287,
+      "netWatts": 62,
+      "batteryPercentage": 78
+    },
+    {
+      "timestamp": "2026-08-01T03:00:00.000Z",
+      "label": "Ago/26",
+      "solarWatts": 347,
+      "outputWatts": 285,
+      "netWatts": 62,
+      "batteryPercentage": 76
+    },
+    {
+      "timestamp": "2026-09-01T03:00:00.000Z",
+      "label": "Set/26",
+      "solarWatts": 350,
+      "outputWatts": 285,
+      "netWatts": 65,
+      "batteryPercentage": 73
+    },
+    {
+      "timestamp": "2026-10-01T03:00:00.000Z",
+      "label": "Out/26",
+      "solarWatts": 353,
+      "outputWatts": 283,
+      "netWatts": 70,
+      "batteryPercentage": 70
+    },
+    {
+      "timestamp": "2026-11-01T03:00:00.000Z",
+      "label": "Nov/26",
+      "solarWatts": 279,
+      "outputWatts": 333,
+      "netWatts": -54,
+      "batteryPercentage": 63
+    },
+    {
+      "timestamp": "2026-12-01T03:00:00.000Z",
+      "label": "Dez/26",
+      "solarWatts": 278,
+      "outputWatts": 339,
+      "netWatts": -61,
+      "batteryPercentage": 60
+    }
+  ]
+}

@@ -112,6 +112,8 @@ export function Layout({ children, title }: LayoutProps) {
         <Head>
           <title>{browserTitle}</title>
           <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+          <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+          <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
           <link rel="alternate icon" href="/favicon.ico" />
         </Head>
         <div
@@ -133,6 +135,8 @@ export function Layout({ children, title }: LayoutProps) {
       <Head>
         <title>{browserTitle}</title>
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+        <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+        <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
         <link rel="alternate icon" href="/favicon.ico" />
       </Head>
       <div className="min-h-screen flex flex-col bg-background text-on-surface app-shell">
@@ -166,14 +170,9 @@ export function Layout({ children, title }: LayoutProps) {
                   aria-hidden="true"
                 />
               </div>
-              <div className="flex items-center gap-2">
-                <span className="font-bold text-lg tracking-tight text-[#DDE3EA]">
-                  WattFlow
-                </span>
-                <span className="hidden sm:inline-block font-mono text-[10px] font-semibold tracking-wider px-1.5 py-0.5 rounded-[4px] bg-[#182026] text-[#10B981] border border-[#222F3E] uppercase">
-                  v2.4 Pro
-                </span>
-              </div>
+              <span className="font-bold text-lg tracking-tight text-[#DDE3EA]">
+                WattFlow
+              </span>
             </TransitionLink>
 
             {/* Nav como 3º item direto do header (mock: logo | nav | ações) para o `justify-between` centralizar a nav */}
@@ -330,6 +329,7 @@ export function Layout({ children, title }: LayoutProps) {
             </span>
             <p>
               <strong className="font-semibold text-slate-300">wattflow</strong> - desenvolvido com ♥ por Braine
+              <span className="text-slate-500"> • v2.4 Pro</span>
             </p>
           </div>
         </footer>

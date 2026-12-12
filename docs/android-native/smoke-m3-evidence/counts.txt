@@ -1,0 +1,28 @@
+﻿branch=feat/android-native head=c837815 (working tree com fixes M3)
+GATE-BANCO: postgresql: 127.0.0.1 55439 /wattflow_f5dg_test (55432 ocupada por fatia paralela wattflow-f5d-pg, intocada)
+=== GET0 defaults ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":90,"turnOffThreshold":30,"isAutomationActive":true,"hysteresisWindowMinutes":12,"updatedAt":"2026-12-09T12:39:05.620Z"}}
+=== GET1 seed 88/33 ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":88,"turnOffThreshold":33,"isAutomationActive":true,"hysteresisWindowMinutes":12,"updatedAt":"2026-12-09T12:39:06.158Z"}}
+=== proxy log (copia %TEMP% logavel, segmento unico success) ===
+Smoke Android em http://127.0.0.1:3001 (success)
+Req POST /api/auth/login key=-
+Req GET /api/automations key=-
+Req POST /api/automations key=4d4c2114-7a09-42d0-8130-8f034587faba
+Req POST /api/automations key=38efde7c-a8d5-41af-b935-43158c5358d9
+Req GET /api/automations key=-
+Req GET /api/automations key=-
+Req GET /api/automations key=-
+=== backend POST /api/automations linhas ===
+POST /api/automations 200 in 32ms
+POST /api/automations 200 in 38ms
+POST /api/automations 200 in 24ms
+POST /api/automations 409 in 36ms
+=== GET3 pos-A2 ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":95,"turnOffThreshold":33,"isAutomationActive":true,"hysteresisWindowMinutes":12,"updatedAt":"2026-12-09T12:40:15.249Z"}}
+=== A3 other-actor resp ===
+{"success":true,"message":"Automations saved successfully.","data":{"turnOnThreshold":66,"turnOffThreshold":33,"isAutomationActive":true,"hysteresisWindowMinutes":12,"updatedAt":"2026-12-09T12:40:45.336Z"}}
+=== A3 GET pos-conflito (66 intacto) ===
+{"success":true,"message":"Automations loaded successfully.","data":{"turnOnThreshold":66,"turnOffThreshold":33,"isAutomationActive":true,"hysteresisWindowMinutes":12,"updatedAt":"2026-12-09T12:40:45.336Z"}}
+=== proxy religado pos-A5 (zero POST enfileirados) ===
+Smoke Android em http://127.0.0.1:3001 (success)

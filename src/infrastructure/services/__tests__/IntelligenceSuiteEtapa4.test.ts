@@ -25,6 +25,8 @@ import { OrchestratorConfiguration } from "../../../domain/models/OrchestratorCo
 const {
   mockFindUniqueConfig,
   mockCreateConfig,
+  // SEN-44 (F7C): handler de appliances busca a config via upsert atomico.
+  mockUpsertConfig,
   mockFindManyAppliances,
   mockCreateManyAppliances,
   mockCreateAppliance,
@@ -34,6 +36,7 @@ const {
 } = vi.hoisted(() => ({
   mockFindUniqueConfig: vi.fn(),
   mockCreateConfig: vi.fn(),
+  mockUpsertConfig: vi.fn(),
   mockFindManyAppliances: vi.fn(),
   mockCreateManyAppliances: vi.fn(),
   mockCreateAppliance: vi.fn(),
@@ -47,6 +50,7 @@ vi.mock("../../database/prismaClient", () => ({
     userConfiguration: {
       findUnique: mockFindUniqueConfig,
       create: mockCreateConfig,
+      upsert: mockUpsertConfig,
     },
     applianceLoadProfile: {
       findMany: mockFindManyAppliances,
@@ -285,6 +289,12 @@ describe("Suíte de Inteligência Operacional - Etapa 4 (Backend)", () => {
         batteryCapacityWh: 2048,
         applianceProfiles: [],
       });
+      mockUpsertConfig.mockResolvedValue({
+        id: "config-etapa4-new",
+        userId: "user-etapa4",
+        batteryCapacityWh: 2048,
+        applianceProfiles: [],
+      });
 
       const mockCreatedDefaults = [
         { id: "app-1", name: "Geladeira Inverter", category: "ESSENTIAL", averageWatts: 100, isActiveInSimulation: false, icon: "Refrigerator", createdAt: new Date(), updatedAt: new Date() },
@@ -319,6 +329,11 @@ describe("Suíte de Inteligência Operacional - Etapa 4 (Backend)", () => {
         userId: "user-etapa4",
         applianceProfiles: [],
       });
+      mockUpsertConfig.mockResolvedValue({
+        id: "config-etapa4",
+        userId: "user-etapa4",
+        applianceProfiles: [],
+      });
       mockUpdateManyAppliances.mockResolvedValue({ count: 1 });
 
       const { req, res } = createMockReqRes("POST", {
@@ -338,6 +353,11 @@ describe("Suíte de Inteligência Operacional - Etapa 4 (Backend)", () => {
 
     it("remove um aparelho por ID via DELETE", async () => {
       mockFindUniqueConfig.mockResolvedValue({
+        id: "config-etapa4",
+        userId: "user-etapa4",
+        applianceProfiles: [],
+      });
+      mockUpsertConfig.mockResolvedValue({
         id: "config-etapa4",
         userId: "user-etapa4",
         applianceProfiles: [],

@@ -1,0 +1,48 @@
+branch=feat/android-native @ 55beab5 (fixture F6A commitado; F7D +3 linhas nao commitado)
+fixture_sha256_pos-F7D=bcde7eba205f928cd73b5752dd5ba2a88b53c7edd39f3a75bf98c28de29d5d44 node_check_exit=0
+git diff vs HEAD: e2e/fixtures/android-proxy.mjs 3 insertions (ALLOWED_UPSTREAM_PATHS +2 paths POST-only; upstreamWrites +2 entradas POST discover/test-notification)
+S-P2 consistencia asseverada no patch: upstreamWrites n=4, upstreamReads n=8, authPaths n=9, pages n=8, fixtureMethods n=9 — todos subconjuntos de ALLOWED_UPSTREAM_PATHS (fora_da_allowlist=[] em todos)
+PREFLIGHT host=127.0.0.1 port=55445 db=wattflow_f7d_test allowlist=True porta_livre=True
+GATE postgresql://wattflow@127.0.0.1:55445/wattflow_f7d_test (redigido)
+schema migrate diff->psql (11 tabelas); ENCRYPTION_KEY formato_ok=True (aleatoria 32B so no descartavel); proxy do REPO na 3001; conta sintetica register=201 login=200 sessao mobile emitida (so em %TEMP%)
+
+--- probes via proxy do repo 3001 (com sessao mobile, exceto onde indicado) ---
+discover-sem-creds POST -> 400 backend Credenciais da EcoFlow (Access Key e Secret Key) ausentes. (nunca 404 do proxy)
+testnotif-enum-off POST {channel:SMS} -> 400 backend Canal de notificacao invalido. Utilize TELEGRAM, WHATSAPP ou WEB_PUSH.
+testnotif-telegram-vazio POST {channel:TELEGRAM} -> 400 backend Preencha o Bot Token e o Chat ID do Telegram antes de realizar o teste.
+discover-sem-auth POST -> 401 backend tipado Nao autenticado. Por favor, realize login.
+testnotif-sem-auth POST -> 401 backend tipado Nao autenticado. Faca login para testar as notificacoes.
+discover-com-creds-fake POST (apos seed ficticio via POST /api/settings pelo proxy -> 200) -> 400 backend [EcoFlow] Erro ao listar dispositivos: accessKey is invalid devices=[] count=0 (chave ficticia; nenhum segredo real)
+settings-seed-proxy POST -> 200 Credenciais e configuracoes salvas (regressao settings passthrough)
+automations-post-proxy POST versionado -> 200 Automations saved successfully (regressao automations passthrough)
+
+--- negativos ---
+GET /api/devices/discover -> 404 proxy Rota fora do smoke sintetico.
+GET /api/test-notification -> 404 proxy Rota fora do smoke sintetico.
+GET /api/nao-existe -> 404 proxy Rota fora do smoke sintetico.
+
+--- backend linhas discover/test-notification/settings/automations ---
+POST /api/devices/discover 400 in 638ms
+POST /api/test-notification 400 in 255ms
+POST /api/test-notification 400 in 26ms
+POST /api/devices/discover 401 in 12ms
+POST /api/test-notification 401 in 5ms
+GET /api/settings 200 in 772ms
+POST /api/settings 200 in 48ms
+POST /api/devices/discover 400 in 1226ms
+GET /api/automations 200 in 334ms
+POST /api/automations 200 in 31ms
+
+--- regressao modos test-control (proxy log) ---
+[proxy-out.log]
+Smoke Android em http://127.0.0.1:3001 (success)
+Controle sintÃ©tico #1: ECOFLOW_TELEMETRY (success)
+[proxy-failure-out.log]
+Smoke Android em http://127.0.0.1:3001 (failure)
+Controle sintÃ©tico #1: ECOFLOW_TELEMETRY (failure)
+[proxy-ratelimit-out.log]
+Smoke Android em http://127.0.0.1:3001 (rate-limit)
+Controle sintÃ©tico #1: ECOFLOW_TELEMETRY (rate-limit)
+tc-ratelimit: HTTP 429 + Retry-After: 30
+
+teardown: proxy+backend encerrados pelos pidfiles; container wattflow-f7d-pg + volume wattflow_f7d_pgdata removidos; %TEMP% f7d-evidence apagado; portas 3000/3001/55445 livres conferidas; 55432 fatia paralela (wattflow-f5d-pg) e demais containers intocados; emulador nao usado nesta missao.

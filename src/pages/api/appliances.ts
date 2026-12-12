@@ -25,6 +25,8 @@ export interface ApplianceItem {
 export interface AppliancesApiResponse {
   success: boolean;
   message?: string;
+  // SEN-44 (F7C): codigo machine-readable (ex.: duplicate_appliance_name).
+  error?: string;
   data?: {
     appliances: ApplianceItem[];
     totalSimulatedWatts: number;
@@ -94,30 +96,49 @@ export default async function handleAppliances(
   });
 
   try {
-    // 1. Obtém ou inicializa a configuração do usuário
-    let config = await prisma.userConfiguration.findUnique({
-      where: { userId: sessionUserId },
-      include: { applianceProfiles: { orderBy: { createdAt: "asc" } } },
-    });
-
-    if (!config) {
-      config = await prisma.userConfiguration.create({
-        data: { userId: sessionUserId },
+    // 1. Obtém ou inicializa a configuração do usuário (SEN-44/F7C: upsert no
+    // userId único; o upsert do Prisma faz SELECT+INSERT, então dois GETs
+    // simultâneos no 1o uso ainda colidem no INSERT — P2002 cai para a
+    // leitura da linha vencedora, como no fallback M3-B1 das automations).
+    const loadConfigWithProfiles = () =>
+      prisma.userConfiguration.findUnique({
+        where: { userId: sessionUserId },
         include: { applianceProfiles: { orderBy: { createdAt: "asc" } } },
       });
+    let config: NonNullable<Awaited<ReturnType<typeof loadConfigWithProfiles>>>;
+    try {
+      config = await prisma.userConfiguration.upsert({
+        where: { userId: sessionUserId },
+        update: {},
+        create: { userId: sessionUserId },
+        include: { applianceProfiles: { orderBy: { createdAt: "asc" } } },
+      });
+    } catch (upsertError: unknown) {
+      const code = (upsertError as { code?: unknown })?.code;
+      if (code !== "P2002") {
+        throw upsertError;
+      }
+      const winner = await loadConfigWithProfiles();
+      if (!winner) {
+        throw upsertError;
+      }
+      config = winner;
     }
 
     // 2. Processa GET
     if (request.method === "GET") {
       let appliances = config.applianceProfiles;
 
-      // Auto-Seed se vazio
+      // Auto-Seed se vazio. SEN-44 (F7C): skipDuplicates + unique
+      // (userConfigurationId, name) tornam o seed replay idempotente sob
+      // GETs concorrentes no 1o uso (sem duplicar os defaults).
       if (appliances.length === 0) {
         await prisma.applianceLoadProfile.createMany({
           data: DEFAULT_APPLIANCES.map((item) => ({
             ...item,
             userConfigurationId: config.id,
           })),
+          skipDuplicates: true,
         });
 
         appliances = await prisma.applianceLoadProfile.findMany({
@@ -224,16 +245,31 @@ export default async function handleAppliances(
       }
 
       const { name, category, averageWatts, isActiveInSimulation, icon } = createParse.data;
-      const created = await prisma.applianceLoadProfile.create({
-        data: {
-          userConfigurationId: config.id,
-          name,
-          category,
-          averageWatts,
-          isActiveInSimulation: isActiveInSimulation ?? false,
-          icon: icon || "Zap",
-        },
-      });
+      let created: Awaited<ReturnType<typeof prisma.applianceLoadProfile.create>>;
+      try {
+        created = await prisma.applianceLoadProfile.create({
+          data: {
+            userConfigurationId: config.id,
+            name,
+            category,
+            averageWatts,
+            isActiveInSimulation: isActiveInSimulation ?? false,
+            icon: icon || "Zap",
+          },
+        });
+      } catch (createError: unknown) {
+        const code = (createError as { code?: unknown })?.code;
+        if (code === "P2002") {
+          // SEN-44 (F7C): nome ja existe nesta configuracao (constraint unica).
+          response.status(409).json({
+            success: false,
+            error: "duplicate_appliance_name",
+            message: "Já existe um aparelho com esse nome para esta configuração.",
+          });
+          return;
+        }
+        throw createError;
+      }
 
       response.status(201).json({
         success: true,

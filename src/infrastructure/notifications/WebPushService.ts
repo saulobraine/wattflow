@@ -31,9 +31,9 @@ export interface SendPushResult {
 }
 
 declare global {
-  // eslint-disable-next-line no-var
+   
   var __wattflowVapidKeys: { publicKey: string; privateKey: string } | undefined;
-  // eslint-disable-next-line no-var
+   
   var __wattflowInMemorySubscriptions: Map<string, WebPushSubscriptionData> | undefined;
 }
 

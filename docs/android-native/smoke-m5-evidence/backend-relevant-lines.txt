@@ -1,0 +1,49 @@
+○ Compiling /api/settings ...
+✓ Compiled /api/settings in 599ms (255 modules)
+GET /api/settings 401 in 3845ms
+GET /api/settings 200 in 29ms
+GET /api/settings 200 in 80ms
+✓ Compiled /api/battery/health in 157ms (258 modules)
+GET /api/battery/health 404 in 407ms
+GET /api/settings 200 in 69ms
+GET /api/settings 200 in 23ms
+GET /api/battery/health 404 in 45ms
+✓ Compiled /api/devices/discover in 185ms (251 modules)
+POST /api/devices/discover 400 in 278ms
+POST /api/devices/discover 400 in 1315ms
+GET /api/settings 200 in 116ms
+POST /api/settings 200 in 68ms
+GET /api/settings 200 in 21ms
+GET /api/settings 200 in 15ms
+GET /api/settings 200 in 22ms
+GET /api/settings 200 in 16ms
+POST /api/settings 200 in 55ms
+GET /api/settings 200 in 16ms
+GET /api/settings 200 in 21ms
+POST /api/settings 200 in 27ms
+POST /api/settings 409 in 28ms
+GET /api/settings 200 in 16ms
+GET /api/settings 200 in 14ms
+GET /api/battery/health 200 in 57ms
+✓ Compiled /api/test-notification in 132ms (251 modules)
+POST /api/test-notification 400 in 258ms
+GET /api/battery/health 200 in 45ms
+✓ Compiled /api/appliances in 176ms (240 modules)
+GET /api/appliances 200 in 436ms
+✓ Compiled /api/battery/health in 69ms (249 modules)
+GET /api/settings 200 in 297ms
+GET /api/battery/health 200 in 293ms
+GET /api/appliances 200 in 54ms
+GET /api/appliances 200 in 30ms
+POST /api/appliances 400 in 31ms
+GET /api/appliances 200 in 23ms
+POST /api/appliances 200 in 31ms
+GET /api/appliances 200 in 22ms
+POST /api/appliances 400 in 27ms
+GET /api/appliances 200 in 30ms
+GET /api/appliances 200 in 24ms
+POST /api/appliances 409 in 73ms
+GET /api/appliances 200 in 26ms
+DELETE /api/appliances?id=091887f7-83f9-4dff-a0f9-7b3ac9effbf4 200 in 52ms
+GET /api/appliances 200 in 28ms
+GET /api/appliances 200 in 28ms

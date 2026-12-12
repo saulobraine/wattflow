@@ -1,0 +1,32 @@
+branch=feat/android-native @ 55beab5 (working tree M4+F6M+F6P+F6S nao commitado)
+fix F6S no APK: exportDispatcher (Dispatchers.IO) + withContext confinando chamada+leitura+retry no helper; simbolos exportDispatcher/WattFlowStats/logExportFailure presentes no dex
+PREFLIGHT host=127.0.0.1 port=55444 db=wattflow_f6u_test allowlist=True porta_livre=True
+GATE postgresql://wattflow@127.0.0.1:55444/wattflow_f6u_test (redigido)
+schema migrate diff->psql (11 tabelas); backend chave aleatoria 32B; SEM proxy (reverse 3000 direto)
+SEED receita F6I/F6O/F6R: 11 logs + 4 hourly + 3 daily + config/capex via POST payback; probes: payback savings=6.05 curve=38; export24h direto 200 BOM=True 6668B; baselines antes dos toques do app: statistics/export=1 reports/export=0
+protocolo por toque: adb logcat -c antes do toque; ~3-5s depois coleta filtrada WattFlowStats + dump UI + delta backend
+
+--- regressao chips ---
+24h resumo=24 horas pontos=96 | 30d resumo=30 dias pontos=180 pico=1.250W | volta 24h pontos=96
+
+--- R5c CSV ---
+tap1 (unico): gets 1->2 delta=1 chooser=True exportError=False logWattFlowStats=0 (recorte r5c-tap1 vazio) | chooser: Sharing 1 file | estatisticas-24h.csv | Quick Share | Drive | Gmail
+arquivo byte-true: bytes=6668 bom=ef bb bf linhas=97 header=Data_Hora,Bateria_SOC_Percent,Geracao_Solar_Watts,Consumo_Residencial_Watts,Saldo_Liquido_Watts,Fonte_Ativa,Faixa_Tarifaria,Economia_Estimada_BRL
+sequencia R5c: [success no 1o toque] PASS limpo (protocolo para no 1o sucesso)
+
+--- R6c PDF ---
+tap1 (unico): gets 0->1 delta=1 exportError=False logWattFlowStats=0 (recorte r6c-tap1 vazio)
+preview: Relatorio (pagina do servidor) + WebView presente + texto O servidor entrega o relatorio como pagina para impressao — o PDF e gerado localmente pelo sistema + botao Imprimir em PDF
+tap Imprimir em PDF: preview do sistema abriu (Select a printer | Summary, copies 1, paper size Letter | Page 1 of 1)
+sequencia R6c: [success no 1o toque] PASS limpo
+
+--- backend linhas exports ---
+GET /api/statistics/export?range=24h 200 in 230ms
+GET /api/statistics/export?range=24h&format=csv 200 in 144ms
+GET /api/reports/export?period=24h&format=pdf 200 in 268ms
+
+contagens finais backend: statistics/export=2 reports/export=1
+
+fechamento do diagnostico: F6R classificou NetworkOnMainThreadException em 6/6 toques falhos (leitura do corpo na Main via viewModelScope, apesar do use{}); F6S confina chamada+leitura+retry a Dispatchers.IO e o F6U confirma zero divergencia: 1o toque dos dois exports com delta=1, zero linhas WattFlowStats de falha, chooser/preview/PrintManager alcancados. Retry F6M (IOException) permanece como rede de seguranca sem disparar (delta=1).
+
+teardown: backend encerrado pelo pidfile; reverse tcp:3000 removido; container wattflow-f6u-pg + volume removidos; %TEMP% f6u-evidence apagado; portas 3000/55444 livres conferidas; 55432 paralela e emulador intocados.

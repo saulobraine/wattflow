@@ -1,6 +1,9 @@
 import type { NextApiRequest, NextApiResponse } from "next";
 import { prisma } from "../../infrastructure/database/prismaClient";
-import { extractUserFromRequest } from "../../infrastructure/auth/sessionHelper";
+import {
+  extractUserFromRequest,
+  hasBearerAuthorization,
+} from "../../infrastructure/auth/sessionHelper";
 import { LiveTelemetryService } from "../../infrastructure/services/LiveTelemetryService";
 import { EcoFlowMqttStreamService } from "../../infrastructure/services/EcoFlowMqttStreamService";
 import { buildKioskTelemetryExtras } from "../../lib/kioskTelemetry";
@@ -81,6 +84,15 @@ export default async function handleDashboardStatus(
   }
 
   if (!sessionUser) {
+    // B-05: Authorization presente e inválido/expirado é 401, nunca defaults públicos.
+    if (hasBearerAuthorization(request)) {
+      response.status(401).json({
+        success: false,
+        isAuthenticated: false,
+        message: "Credencial Bearer inválida ou expirada.",
+      });
+      return;
+    }
     response.status(200).json({
       success: true,
       isAuthenticated: false,
